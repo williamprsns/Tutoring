@@ -1,0 +1,319 @@
+Refine the existing William Parsons tutoring website substantially.
+
+The current design should move AWAY from looking like a fully fledged tutoring company, premium tutoring agency, startup landing page, or professional services business.
+
+This is deliberately much simpler:
+
+**It is a personal webpage for a recent school graduate on his gap year who did well academically and is offering tutoring/help to younger students.**
+
+William is not trying to imply that he is a professionally qualified teacher, an established tutoring company, or someone with decades of teaching experience.
+
+His credibility should come naturally from:
+
+* his recent academic results,
+* the fact that he has literally just completed these exams,
+* his understanding of the current student experience,
+* his personal approach to helping students,
+* and his willingness to adapt to the individual.
+
+The tone and DESIGN should communicate humility and simplicity, not merely the wording.
+
+---
+
+# OVERALL VISUAL DIRECTION
+
+Redesign the whole site as a **minimal, Notion-style personal page**.
+
+Think:
+
+* Notion personal page
+* clean academic profile
+* simple personal website
+* readable document
+* understated CV/profile page
+
+NOT:
+
+* tutoring agency
+* corporate landing page
+* coaching business
+* luxury service
+* SaaS startup
+* highly designed portfolio
+
+Use:
+
+* white or extremely light warm-grey background
+* almost-black text
+* muted grey secondary text
+* one restrained accent colour for links, preferably dark blue
+* system font / Inter / similarly clean sans-serif
+* lots of whitespace
+* narrow readable content column, around 760–850px
+* simple horizontal rules
+* extremely subtle borders if necessary
+* minimal or no animation
+* normal text links rather than large marketing buttons
+* no gradients
+* no drop shadows
+* no decorative illustrations
+* no statistic cards
+* no giant full-screen hero
+* no dark corporate footer
+* no excessive rounded cards
+* no icons unless genuinely useful
+
+The page should almost feel like someone has opened an unusually polished Notion page that William sends to parents who ask about tutoring.
+
+It should load quickly and be extremely easy to read on a phone.
+
+---
+
+# SITE STRUCTURE
+
+Make this primarily ONE PAGE.
+
+Do not create lots of separate routes or subject pages.
+
+Do not use a large navigation menu.
+
+At most, have a tiny simple header:
+
+**William Parsons**
+
+and on the right:
+
+About · Subjects · Contact
+
+These can simply anchor-scroll down the same page.
+
+On mobile, they can disappear entirely if necessary rather than creating an elaborate hamburger menu.
+
+The whole page should have approximately these sections:
+
+1. Short introduction
+2. Academic background
+3. What I can help with
+4. How I tutor
+5. A short "about me"
+6. Contact
+
+That is enough.
+
+Do NOT add:
+
+* testimonials until real testimonials exist
+* blog
+* pricing tables
+* packages
+* FAQ accordion unless genuinely necessary
+* separate "For Parents" page
+* sales funnels
+* newsletter
+* booking software
+* elaborate legal footer
+
+---
+
+# TOP OF PAGE
+
+Start with a very simple personal header.
+
+Include a small natural portrait placeholder, around 90–120px, rather than a large hero photograph.
+
+Beside or beneath it:
+
+# William Parsons
+
+**Maths, Further Maths, Physics, Economics & SAT tutoring**
+
+Then:
+
+> I'm currently taking a gap year after leaving Eton College in 2026. I offer online tutoring to GCSE, A-Level and SAT students, particularly where I think my recent experience of the same exams can be useful.
+
+Then one restrained line of academic evidence:
+
+**4 A*s at A Level · 800/800 SAT Math · 8 grade 9s at GCSE**
+
+Then a small text link:
+
+**Get in touch →**
+
+Do not turn the academic results into oversized visual statistics.
+
+They should simply reassure the reader.
+
+---
+
+# SHORT INTRODUCTION
+
+Use this copy or something extremely close to it:
+
+## Why I tutor
+
+> I only recently finished school myself, which is a large part of what I think I can offer as a tutor.
+>
+> I remember what it feels like to encounter these topics for the first time, prepare for the current specifications, work out which revision techniques actually help, and make the transition from understanding a topic in class to being able to answer difficult questions under exam conditions.
+>
+> I'm not a qualified teacher and don't try to present myself as one. Instead, I hope to be a useful additional source of explanation, questioning and support for students who would benefit from someone slightly further along the same path.
+
+IMPORTANT:
+Keep the sentence acknowledging that William is not a qualified teacher.
+
+This is important to the character of the page.
+
+It should make him seem more trustworthy, not less credible.
+
+---
+
+# ACADEMIC BACKGROUND
+
+Use a simple heading:
+
+## Academic background
+
+Do not use cards.
+
+Use a clean list/table-like layout.
+
+### A Levels — Eton College, 2026
+
+Mathematics — **A***
+Further Mathematics — **A***
+Physics — **A***
+Economics — **A***
+
+### SAT
+
+Math — **800/800, first attempt**
+
+### GCSE
+
+**8 grade 9s and 2 grade 8s**
+
+Including:
+Mathematics — **9**
+Physics — **9**
+
+### Cambridge Economics admissions
+
+Use the following wording carefully:
+
+> I applied to read Economics at Queens' College, Cambridge. My TMUA score was in the **highest quintile of applicants to Queens' College**, and my average interview score was in the **second-highest quintile**. My application was subsequently placed in the Winter Pool.
+
+IMPORTANT ACCURACY RULES:
+
+DO NOT write:
+
+* "top quintile of Cambridge Economics applicants"
+* "top 20% of Cambridge applicants"
+* "Cambridge top-quintile candidate"
+* anything suggesting admission or an offer
+
+The feedback letter says that William was one of 63 Economics applicants to Queens' College; 30 were interviewed and seven offers were made.
+
+It specifically states:
+
+"their TMUA score placed them in the highest quintile of all applicants to Queens' College"
+
+and:
+
+"William's average interview score placed them in the second highest quintile."
+
+The application was placed into the Winter Pool but did not ultimately receive an offer.
+
+The public website does not need to emphasise the unsuccessful outcome, but it must NEVER imply that William was admitted to Cambridge.
+
+The purpose of mentioning this is simply to show that William has recent first-hand experience of competitive Economics admissions and the TMUA/interview process.
+
+Do not use the University of Cambridge or Queens' College logo.
+
+---
+
+# WHAT I CAN HELP WITH
+
+Heading:
+
+## What I can help with
+
+Keep this very clean.
+
+Use simple bold subject names followed by one sentence.
+
+### A-Level Mathematics
+
+**Edexcel — A***
+
+Help with individual topics, harder problem-solving, exam technique, timing and identifying where marks are being lost.
+
+### A-Level Further Mathematics
+
+**OCR A — A***
+
+Particularly useful for students who understand the basic methods but find unfamiliar or multi-stage questions difficult.
+
+### A-Level Physics
+
+**Eduqas — A***
+
+Conceptual understanding, mathematical problem-solving and approaching exam questions from first principles.
+
+### A-Level Economics
+
+**Edexcel A — A***
+
+Economic reasoning, chains of analysis, diagrams, application, evaluation and essay structure.
+
+### GCSE Mathematics
+
+**Grade 9**
+
+From strengthening fundamentals to helping strong students push towards grades 8–9.
+
+### SAT Math
+
+**800/800 on first attempt**
+
+Particularly relevant to UK or international students applying to American universities who are strong at maths but unfamiliar with Digital SAT strategy and question style.
+
+At the bottom add:
+
+> These are the specifications I studied myself. I'm happy to discuss closely related exam boards where the underlying content overlaps, but will always be clear about where I have direct experience.
+
+---
+
+# HOW I TUTOR
+
+Heading:
+
+## How I tutor
+
+This should be the most distinctive part of the page.
+
+Do NOT turn this into four colourful cards.
+
+It should read naturally as several short paragraphs.
+
+Use approximately this copy:
+
+> I don't follow a comprehensive pre-written programme with every student. I would rather work out what is actually preventing that particular student from progressing and adapt as that changes over time.
+>
+> A large part of my approach is therefore based on questions. Rather than spending an hour talking at a student, I'll ask them to explain why they took a particular step, what assumption they are making, what would happen if part of the problem changed, or how they might check whether their answer makes sense.
+>
+> This is partly a Socratic approach: questioning is often the easiest way to discover whether somebody genuinely understands an idea or has simply learnt a procedure for answering a familiar type of question.
+>
+> Some lessons might therefore involve going back and rebuilding an idea from first principles. Others might consist almost entirely of difficult exam questions. Near an exam, the emphasis might move towards timing, technique and recurring mistakes.
+>
+> Where useful, I'll suggest targeted material or questions to work through outside lessons rather than setting work for the sake of it.
+
+Then add a small subheading:
+
+### Between lessons
+
+And:
+
+> I also don't want the relationship to exist for only one hour each week. Students are welcome to send me short questions if they get stuck between lessons, and I'm happy to stay in contact with parents where appropriate so that I understand how things are progressing at school and what might need attention next.
+>
+> Obviously this isn't intended to mean 24-hour instant support, but I want students to feel comfortable asking for help rather than saving every small problem until the next lesson.
+
+This should feel warm and
