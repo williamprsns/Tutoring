@@ -1,0 +1,678 @@
+Create a complete, polished, responsive personal tutoring website for an independent tutor named **William Parsons**.
+
+The website should feel premium, academic, personal, modern, calm and trustworthy. It should NOT look like a generic tutoring marketplace, startup landing page, children's education website, or flashy personal portfolio.
+
+The primary audience is:
+
+1. Parents of ambitious GCSE and A-Level students in the UK.
+2. UK/international students preparing for the SAT.
+3. Students aiming for high grades who may already understand much of their course but need help with difficult questions, reasoning, exam technique, confidence, structure or specific weaknesses.
+
+The central positioning is:
+
+**A recent high-performing student who has just gone through the same exams as his tutees, offering highly personalised, question-led tutoring rather than following a rigid generic programme.**
+
+The website should communicate intelligence and academic credibility without arrogance.
+
+---
+
+# DESIGN DIRECTION
+
+Use a sophisticated, understated academic style.
+
+The design should feel somewhere between:
+
+* a high-end independent school website,
+* a modern professional services website,
+* and a clean university faculty/personal academic page.
+
+Avoid:
+
+* cartoon icons,
+* bright primary colours,
+* excessive gradients,
+* stock photos of children,
+* huge blobs,
+* cheesy education imagery,
+* trophy graphics,
+* overuse of badges,
+* overly corporate sales language.
+
+Preferred visual style:
+
+* warm off-white / ivory background,
+* very dark navy or charcoal text,
+* restrained deep blue or burgundy accent,
+* subtle grey dividers,
+* serif display font for major headings,
+* clean sans-serif body font,
+* generous spacing,
+* subtle hover effects,
+* very light animations only,
+* rounded corners only where tasteful,
+* strong typography,
+* excellent mobile responsiveness.
+
+The site should feel credible enough that a parent would comfortably forward the URL to another parent.
+
+Include a dark navy footer.
+
+---
+
+# SITE STRUCTURE
+
+Create a single-page website with navigation links that smoothly scroll to:
+
+Home
+About
+Subjects
+How I Tutor
+For Parents
+Results
+FAQ
+Contact
+
+Also create separate detail pages/routes if useful for:
+
+* A-Level Mathematics
+* Further Mathematics
+* Physics
+* Economics
+* SAT Math
+
+But the homepage must work perfectly on its own.
+
+Sticky navigation on desktop.
+
+On mobile, use a clean hamburger menu.
+
+Primary CTA throughout:
+
+**Book an introductory conversation**
+
+Secondary CTA:
+
+**Ask a question**
+
+Do not use "Buy Now" or e-commerce language.
+
+---
+
+# HERO SECTION
+
+Use a clean two-column layout on desktop.
+
+Left side:
+
+Small eyebrow text:
+
+**ONLINE PRIVATE TUTORING**
+
+Large headline:
+
+**Tutoring built around the student, not a lesson plan.**
+
+Supporting copy:
+
+> Personalised online tutoring in Mathematics, Further Mathematics, Physics, Economics and SAT Math from a recent Eton graduate with 4 A*s at A Level and an 800 SAT Math score.
+
+Under that, show subjects in understated text:
+
+**A-Level Mathematics · Further Mathematics · Physics · Economics · GCSE Mathematics · SAT Math**
+
+Then primary button:
+
+**Book an introductory conversation**
+
+Secondary text-link button:
+
+**How I tutor**
+
+Below the buttons, show three clean credibility points:
+
+**4 A*s at A Level**
+
+**800/800 SAT Math — first attempt**
+
+**Eton College, 2026**
+
+Right side:
+Use a professional portrait placeholder for William.
+
+Do not use a fake AI-generated person. Create an elegant image placeholder/component ready for a real portrait upload.
+
+Add a subtle caption underneath:
+
+**William Parsons**
+
+---
+
+# CREDENTIAL STRIP
+
+Immediately beneath the hero, create an elegant full-width credibility section.
+
+Show four large statistics:
+
+**4 A***
+A-Level results
+
+**800 / 800**
+SAT Math, first attempt
+
+**8 Grade 9s**
+at GCSE
+
+**Top Quintile**
+TMUA performance*
+
+Then beneath the statistics, in smaller text:
+
+> Mathematics A* · Further Mathematics A* · Physics A* · Economics A*
+
+And a small footnote under the Top Quintile statistic:
+
+> *Exact Cambridge applicant-group wording to be confirmed before publication.
+
+IMPORTANT:
+Keep this placeholder/qualification because I want to verify the exact scope of the Cambridge ranking before publishing it.
+
+Do not make an unsupported claim that this ranking applies to all Cambridge Economics applicants.
+
+---
+
+# INTRODUCTION / WHY THIS APPROACH
+
+Heading:
+
+**I sat these exams recently enough to remember what learning them actually feels like.**
+
+Body:
+
+> Many tutors know their subjects extremely well. My advantage is slightly different: I have only recently gone through the same specifications, revision cycles, difficult questions and exam pressures as the students I teach.
+>
+> I remember which concepts initially felt unintuitive, which revision methods wasted time, how marks are actually lost under pressure, and what finally made difficult topics click.
+>
+> My aim is not simply to explain content. It is to understand how each student thinks, identify where their reasoning breaks down, and help them become more independent and confident problem-solvers.
+
+Add a small highlighted statement:
+
+**I want students to need me less over time, not more.**
+
+---
+
+# HOW I TUTOR SECTION
+
+Heading:
+
+**A highly personalised, question-led approach**
+
+Intro:
+
+> I do not follow one fixed programme for every student. Two people studying the same specification can struggle for completely different reasons, so lessons adapt continually as their needs change.
+
+Create four elegant cards or columns.
+
+## Card 1
+
+Title:
+
+**Diagnose first**
+
+Text:
+
+> I use questions, short problems and discussion to work out exactly where understanding begins to break down. Often the real difficulty is one step earlier than the student initially thinks.
+
+## Card 2
+
+Title:
+
+**Learn through questions**
+
+Text:
+
+> I rarely want a student simply to watch me solve a problem. I ask questions such as: Why does that step work? What assumption are we making? How could you check that answer? What changes if this condition changes?
+>
+> This question-led, Socratic style helps students develop reasoning rather than memorising methods.
+
+## Card 3
+
+Title:
+
+**Adapt continuously**
+
+Text:
+
+> Lessons respond to the student's current schoolwork, upcoming exams, recent mistakes and changing priorities. Some weeks may require rebuilding a concept from first principles; others may focus almost entirely on difficult exam questions or timing.
+
+## Card 4
+
+Title:
+
+**Support between lessons**
+
+Text:
+
+> Where useful, I set targeted material between sessions and students can send me short questions when they get stuck. I also like to remain in appropriate contact with parents so that progress, priorities and concerns can be discussed openly.
+
+Add a small note underneath:
+
+> For younger students, communication arrangements can be agreed with parents from the outset.
+
+---
+
+# SUBJECTS SECTION
+
+Heading:
+
+**Subjects**
+
+Intro:
+
+> I focus on subjects I have studied recently and at a high level myself.
+
+Create six subject cards.
+
+## A-Level Mathematics
+
+Badge:
+
+**Edexcel · A***
+
+Text:
+
+> Support ranging from rebuilding core understanding to tackling difficult unfamiliar problems, improving speed, reducing careless errors and refining exam technique.
+
+Button:
+
+**View Mathematics tutoring**
+
+---
+
+## A-Level Further Mathematics
+
+Badge:
+
+**OCR A · A***
+
+Text:
+
+> Particularly suited to students who understand standard methods but want help developing the deeper problem-solving ability required by the hardest questions.
+
+Button:
+
+**View Further Mathematics tutoring**
+
+---
+
+## A-Level Physics
+
+Badge:
+
+**Eduqas · A***
+
+Text:
+
+> Conceptual understanding, mathematical problem solving and exam technique, with an emphasis on understanding why physical relationships work rather than merely learning equations.
+
+Button:
+
+**View Physics tutoring**
+
+---
+
+## A-Level Economics
+
+Badge:
+
+**Edexcel A · A***
+
+Text:
+
+> Help with economic reasoning, diagrams, chains of analysis, application, evaluation and essay structure. I place particular emphasis on turning interesting economic ideas into answers that actually earn marks.
+
+Button:
+
+**View Economics tutoring**
+
+---
+
+## GCSE Mathematics
+
+Badge:
+
+**Grade 9**
+
+Text:
+
+> For students aiming to strengthen fundamentals, improve confidence or push from a strong grade toward an 8 or 9.
+
+Button:
+
+**View GCSE Mathematics tutoring**
+
+---
+
+## SAT Math
+
+Badge:
+
+**800 / 800 · First Attempt**
+
+Text:
+
+> Especially suited to UK and international students applying to US universities who are academically strong but unfamiliar with the format, timing and strategy of the Digital SAT.
+
+Button:
+
+**View SAT Math tutoring**
+
+---
+
+# RESULTS / ACADEMIC BACKGROUND SECTION
+
+Heading:
+
+**Academic background**
+
+Use a tasteful timeline or structured list.
+
+Include:
+
+### A Levels
+
+Eton College, 2026
+
+Mathematics — A*
+Further Mathematics — A*
+Physics — A*
+Economics — A*
+
+### SAT
+
+Math — 800/800 on first attempt
+
+Optional supporting line:
+
+> Prepared independently alongside school and other commitments.
+
+### GCSEs
+
+8 grade 9s and 2 grade 8s
+
+Include explicitly:
+
+Mathematics — 9
+Physics — 9
+
+Do not unnecessarily list every GCSE subject unless easily editable later.
+
+### Cambridge Economics admissions
+
+Show:
+
+**TMUA performance: highest quintile / first quintile**
+
+**Interview performance: second quintile**
+
+BUT place a visible internal note/comment in the code saying:
+
+"Confirm exact Cambridge comparison group before publishing. Do not imply Cambridge-wide ranking unless verified."
+
+For public-facing temporary copy, use:
+
+> Strong performance in the Cambridge Economics admissions process, including first-quintile TMUA and second-quintile interview feedback within the relevant applicant group.
+
+Make that sentence easy to edit.
+
+---
+
+# ABOUT SECTION
+
+Heading:
+
+**About me**
+
+Use the following copy:
+
+> I graduated from Eton College in 2026 after studying Mathematics, Further Mathematics, Physics and Economics at A Level.
+>
+> I have always enjoyed subjects where understanding comes from questioning assumptions and working from first principles. That has drawn me towards mathematics, economics, modelling and problem-solving both inside and outside school.
+>
+> Alongside my academic work, I have pursued projects and work experience across economics, finance, technology and quantitative modelling. I also built TreeNav, a digital guide and mapping platform for outdoor visitor attractions.
+>
+> During my gap year, I am continuing my own academic interests while tutoring students who are going through many of the exams and challenges I have only recently completed myself.
+>
+> Because I am close in age to many of the students I teach, I hope I can offer something slightly different from a traditional tutor: enough distance to guide them, but enough recent experience to understand the pressures, habits and frustrations of their current academic life.
+
+Then add:
+
+**Languages**
+
+English — fluent
+
+Mandarin Chinese — conversational
+
+Do not oversell Mandarin fluency.
+
+---
+
+# FOR PARENTS SECTION
+
+Use a subtly different background.
+
+Heading:
+
+**For parents**
+
+Intro:
+
+> Effective tuition works best when the tutor, student and parent understand what they are trying to achieve.
+
+Create four points.
+
+### Clear goals
+
+> At the beginning, I like to understand the student's current level, confidence, school situation and objectives rather than assume that grades alone tell the whole story.
+
+### Regular communication
+
+> I am happy to remain in direct contact with parents and provide concise updates on progress, recurring weaknesses or areas that may need more attention.
+
+### Flexible support
+
+> Tuition can change as the school year changes. A student may need conceptual teaching one month, exam preparation the next, and targeted help with a particular topic after that.
+
+### Independence
+
+> My aim is not to create reliance on weekly tutoring. The best outcome is a student who becomes more confident diagnosing problems, thinking independently and managing their own learning.
+
+Add CTA:
+
+**Arrange an introductory conversation**
+
+Supporting line:
+
+> The first conversation is an opportunity for both parent and student to decide whether the fit feels right.
+
+---
+
+# PRICING SECTION
+
+Do NOT list a rigid fixed hourly rate.
+
+Heading:
+
+**Fees**
+
+Use:
+
+> Tuition fees are agreed following an introductory conversation and depend on the subject, level and type of support required.
+>
+> I also keep a limited number of reduced-fee places for families for whom the standard rate would make regular tuition difficult. Please feel free to ask about this confidentially.
+
+Do NOT say fees depend on the perceived ability, potential or "prospect" of the child.
+
+Optional small text:
+
+> There is no charge for an initial introductory conversation.
+
+Do not imply a free full lesson unless explicitly changed later.
+
+---
+
+# TESTIMONIALS SECTION
+
+Create this section but allow it to be hidden until testimonials exist.
+
+Heading:
+
+**What students and parents say**
+
+Include three elegant placeholder testimonial cards in the code but DO NOT show fake testimonials publicly.
+
+Developer note:
+
+"Keep section hidden until genuine testimonials are supplied."
+
+Each testimonial component should support:
+
+* quote
+* parent/student designation
+* subject
+* optional result/improvement
+
+---
+
+# FAQ SECTION
+
+Create an accordion.
+
+Questions and answers:
+
+### Do you tutor entirely online?
+
+> Yes. Lessons are designed to work effectively online, allowing students to continue consistently wherever they are based.
+
+### Which exam boards do you teach?
+
+> My own recent A-Level experience is Edexcel Mathematics, OCR A Further Mathematics, Eduqas Physics and Edexcel Economics A. I can also support students following closely related specifications where the content overlaps, but I am always transparent about where my first-hand exam-board experience lies.
+
+### Do you teach students who are already getting high grades?
+
+> Yes. Much of my tutoring is designed for exactly this situation: students who broadly understand the course but want help tackling harder questions, developing stronger reasoning, eliminating avoidable mistakes or moving from a good grade to an exceptional one.
+
+### Do you only tutor very high-achieving students?
+
+> No. The approach adapts to the individual. Some students need extension and difficult problem-solving; others need confidence and a clearer understanding of the fundamentals.
+
+### Do you set homework?
+
+> When it is useful. I prefer targeted practice chosen for a specific reason rather than large amounts of work for its own sake.
+
+### Can students contact you between lessons?
+
+> Students can send short academic questions between sessions within the communication arrangements agreed with the student and parent. Longer pieces of work are normally addressed during lessons.
+
+### Do you offer Mandarin-language tutoring?
+
+> Lessons are primarily conducted in English. I speak conversational Mandarin and can use it where helpful for clarification or communication, but I do not advertise myself as a fully bilingual academic tutor.
+
+### How long are lessons?
+
+> Most lessons are approximately one hour, although the best arrangement can be discussed depending on the student's age, subject and needs.
+
+### Do you offer reduced-fee tuition?
+
+> I keep a limited number of reduced-fee places where regular tuition would otherwise be financially difficult. Families are welcome to ask confidentially.
+
+---
+
+# CONTACT SECTION
+
+Heading:
+
+**Start with a conversation**
+
+Copy:
+
+> Good tutoring depends heavily on fit. Before arranging regular lessons, I prefer to speak briefly with the student and/or parent to understand what they are looking for and whether I am likely to be useful.
+
+Create a contact form with:
+
+Parent / Student name
+Student's year group
+Subject
+Exam board
+Current grade or approximate level
+Target / goal
+What would you most like help with?
+Preferred contact method
+Email
+Phone / WhatsApp optional
+Anything else I should know?
+
+Checkbox:
+
+**I am the student or the student's parent/guardian and consent to being contacted about tutoring.**
+
+Primary button:
+
+**Request an introductory conversation**
+
+Also show:
+
+LinkedIn icon/link placeholder
+
+Email placeholder
+
+Do not display a personal phone number by default.
+
+---
+
+# REFERRAL SECTION
+
+Place directly before the footer.
+
+Heading:
+
+**Know someone who might benefit?**
+
+Copy:
+
+> Personal recommendations mean a great deal to me. If you know a student or family who might find this style of tutoring useful, I would be very grateful if you shared this page with them.
+
+Button:
+
+**Copy website link**
+
+Also include native share functionality on mobile if straightforward.
+
+---
+
+# FOOTER
+
+Dark navy.
+
+Include:
+
+William Parsons Tutoring
+
+Online Mathematics · Further Mathematics · Physics · Economics · SAT Math
+
+Navigation links
+
+LinkedIn
+
+Email
+
+Small legal links:
+Privacy
+Safeguarding
+Terms
+
+Footer copyright:
+© current year William Parsons. All rights reserved.
+
+---
+
+# SAFEGUARDING /

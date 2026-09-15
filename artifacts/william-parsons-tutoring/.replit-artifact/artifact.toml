@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "William Parsons Tutoring"
+description = "A premium, personal tutoring website for GCSE and A-Level students, SAT Math learners, and their parents, with subject guidance, academic background, FAQs, and an introductory conversation request form."
+version = "1.0.0"
+id = "artifacts/william-parsons-tutoring"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18694
+
+[services.development]
+run = "pnpm --filter @workspace/william-parsons-tutoring run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/william-parsons-tutoring", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/william-parsons-tutoring/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18694"
+BASE_PATH = "/"
