@@ -145,15 +145,12 @@ a:focus-visible {
 .portrait-placeholder {
   width: 104px;
   height: 104px;
-  display: grid;
-  place-items: center;
+  display: block;
   margin-bottom: 28px;
-  border: 1px dashed hsl(var(--input));
+  border: 1px solid hsl(var(--border));
   border-radius: 50%;
-  color: hsl(var(--muted-foreground));
-  background: hsl(42 14% 96%);
-  font-size: 0.82rem;
-  letter-spacing: 0.08em;
+  object-fit: cover;
+  object-position: center 30%;
 }
 
 .eyebrow {

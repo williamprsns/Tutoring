@@ -67,9 +67,11 @@ function Header() {
 function Hero() {
   return (
     <section className="hero" id="top" aria-labelledby="page-title">
-      <div className="portrait-placeholder" aria-label="Portrait placeholder">
-        <span aria-hidden="true">WP</span>
-      </div>
+      <img
+        className="portrait-placeholder"
+        src={`${import.meta.env.BASE_URL}william-parsons-profile.jpg`}
+        alt="William Parsons"
+      />
       <p className="eyebrow">Online tutoring</p>
       <h1 id="page-title">William Parsons</h1>
       <p className="hero-subtitle">
