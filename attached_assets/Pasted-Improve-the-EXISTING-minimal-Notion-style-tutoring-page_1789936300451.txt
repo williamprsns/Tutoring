@@ -1,0 +1,886 @@
+Improve the EXISTING minimal Notion-style tutoring page. Do not redesign it into a larger website.
+
+The goal is to add a polished **English / Simplified Chinese language toggle** while preserving the current personal, understated, one-page character.
+
+This is NOT a tutoring company website.
+
+It is still simply:
+
+**William Parsons' personal page explaining who he is, what he recently studied, and how he may be able to help younger students.**
+
+The bilingual functionality should make the page particularly useful when it is shared with Chinese parents whose children:
+
+* attend British schools,
+* are preparing to enter the British secondary-school system,
+* study GCSE / IGCSE / A-Level style qualifications,
+* or are preparing for SAT Math alongside a British education.
+
+However, do NOT portray William as:
+
+* an admissions consultant,
+* a UK-school placement specialist,
+* a professional teacher,
+* a fully bilingual Mandarin tutor,
+* or someone guaranteeing entrance to British schools or universities.
+
+His value is his **very recent first-hand experience of British secondary education and examinations**.
+
+---
+
+# 1. LANGUAGE TOGGLE
+
+Add a very minimal language toggle in the top-right of the existing header.
+
+Use:
+
+**EN · 中文**
+
+or:
+
+**English / 中文**
+
+Prefer the visually quieter option that best fits the current Notion-like design.
+
+It should look like a text control rather than a large switch.
+
+For example:
+
+William Parsons                                      EN · 中文
+
+The active language may be slightly darker/bolder.
+
+No flags.
+
+Do NOT use British or Chinese flag icons.
+
+When clicked:
+
+* instantly change all visible page content,
+* preserve the user's scroll position where practical,
+* do not reload unnecessarily,
+* remember the chosen language using localStorage,
+* default to English unless a Chinese language preference has already been stored.
+
+Ideally also support shareable URLs such as:
+
+`?lang=en`
+
+and
+
+`?lang=zh`
+
+without making routing complicated.
+
+Use **Simplified Chinese (简体中文)**.
+
+---
+
+# 2. NAME / BACKGROUND MICROCOPY
+
+Under:
+
+# William Parsons
+
+add one very small, muted line.
+
+English:
+
+**Irish–Chinese background · born in Beijing**
+
+Chinese:
+
+**中爱家庭背景 · 生于北京**
+
+Use approximately the same styling as metadata or a Notion page subtitle:
+
+* small
+* grey
+* understated
+* not a badge
+* not bold
+* not presented as a major qualification.
+
+Do NOT write:
+
+"Father Irish, Mother Chinese"
+
+in the final interface.
+
+The purpose of this line is simply to explain naturally why William has some familiarity with Chinese language/culture.
+
+---
+
+# 3. IMPORTANT LANGUAGE POSITIONING
+
+Do NOT describe William as:
+
+* bilingual,
+* native Mandarin speaker,
+* fluent in Chinese.
+
+His Mandarin is conversational and weaker than his English.
+
+In English, retain:
+
+**Languages: English; conversational Mandarin Chinese.**
+
+And:
+
+> Lessons would normally be conducted in English, but I can use some Mandarin where it helps with explanation or communication.
+
+In Chinese, use:
+
+**语言：英语；可使用普通话进行日常沟通和辅助解释。**
+
+Then:
+
+> 课程通常会以英语进行——这也更接近英国学校和考试的实际环境。如果有概念需要进一步解释，或家长更方便使用中文沟通，我也可以使用普通话辅助，但我并不把自己定位为完全双语的学术导师。
+
+This is important.
+
+The Chinese copy must be completely transparent about William's level of Mandarin.
+
+---
+
+# 4. DIFFERENT CONTENT STRATEGY FOR CHINESE VERSION
+
+Do NOT simply machine-translate each English paragraph.
+
+The Chinese version should contain the SAME factual information, qualifications and tutoring philosophy, but reorganise the emphasis slightly for Chinese/international parents.
+
+English reader priorities:
+
+1. Who is William?
+2. Did he do well academically?
+3. How does he tutor?
+4. Would my child like working with him?
+
+Chinese-parent priorities should approximately be:
+
+1. Does he understand the British school/exam system?
+2. What did he personally study and achieve?
+3. How recently did he experience it?
+4. How does he work with students?
+5. Will I, as a parent, understand what is happening?
+6. Is he making realistic claims about what he can offer?
+
+Do NOT stereotype Chinese parents or make the copy excessively focused on grades.
+
+The tone should remain:
+
+* thoughtful,
+* academically serious,
+* personal,
+* humble,
+* straightforward.
+
+---
+
+# 5. ENGLISH TOP SECTION
+
+Keep the existing English opening approximately:
+
+# William Parsons
+
+**Irish–Chinese background · born in Beijing**
+
+**Maths, Further Maths, Physics, Economics & SAT tutoring**
+
+> I'm currently taking a gap year after leaving Eton College in 2026. I offer online tutoring to GCSE, A-Level and SAT students, particularly where I think my recent experience of the same exams can be useful.
+
+**4 A*s at A Level · 800/800 SAT Math · 8 grade 9s at GCSE**
+
+**Get in touch →**
+
+Do not make this more commercial.
+
+---
+
+# 6. CHINESE TOP SECTION
+
+Do NOT translate the headline mechanically.
+
+Use:
+
+# William Parsons
+
+**中爱家庭背景 · 生于北京**
+
+**英国中学课程与考试辅导**
+
+Then:
+
+> 我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年。我主要为正在学习英国中学课程的学生提供数学、进阶数学、物理、经济以及 SAT Math 的线上辅导。
+>
+> 我并不是职业教师。我的优势更多来自于自己刚刚经历过这些课程和考试，因此对现在的课程内容、复习过程、考试压力，以及学生容易卡住的地方仍有非常直接的认识。
+
+Then the quiet credential line:
+
+**A Level 四门 A* · SAT Math 首考 800/800 · GCSE 八门 9 分**
+
+Then:
+
+**联系我 →**
+
+Do not call Eton:
+
+* 英国第一名校
+* 顶级贵族学校
+* 精英学校
+
+Simply use its established Chinese name:
+
+**伊顿公学（Eton College）**
+
+Let the fact speak for itself.
+
+---
+
+# 7. ENGLISH "WHY I TUTOR"
+
+Retain the existing English copy.
+
+Heading:
+
+## Why I tutor
+
+> I only recently finished school myself, which is a large part of what I think I can offer as a tutor.
+>
+> I remember what it feels like to encounter these topics for the first time, prepare for the current specifications, work out which revision techniques actually help, and make the transition from understanding a topic in class to being able to answer difficult questions under exam conditions.
+>
+> I'm not a qualified teacher and don't try to present myself as one. Instead, I hope to be a useful additional source of explanation, questioning and support for students who would benefit from someone slightly further along the same path.
+
+---
+
+# 8. CHINESE EQUIVALENT
+
+Instead of literally calling this "为什么我做家教", use the more natural heading:
+
+## 我能提供什么
+
+Use:
+
+> 我自己才刚刚结束英国的中学学习，所以我能提供的帮助与经验丰富的职业教师并不完全相同。
+>
+> 我还很清楚地记得第一次接触这些内容时哪些地方最难理解，也记得从“课堂上听懂”到“能够在考试中独立解决陌生题目”之间存在多大的差别。
+>
+> 我熟悉最近的课程、考试题型、复习方式以及备考时容易浪费时间的地方。我希望自己可以成为学校课堂之外的一个补充：帮助学生把没有真正想明白的地方找出来，再一步一步解决。
+>
+> 我并不是持证教师，也不希望把自己包装成职业教育专家。对一些学生而言，我的价值恰恰在于，我只是比他们早几年经历了同样的学习和考试过程。
+
+This paragraph is central to the Chinese positioning.
+
+---
+
+# 9. ACADEMIC BACKGROUND — ENGLISH
+
+Keep the existing simple list.
+
+## Academic background
+
+### A Levels — Eton College, 2026
+
+Mathematics — **A***
+
+Further Mathematics — **A***
+
+Physics — **A***
+
+Economics — **A***
+
+### SAT
+
+Math — **800/800, first attempt**
+
+### GCSE
+
+**8 grade 9s and 2 grade 8s**
+
+Including:
+
+Mathematics — **9**
+
+Physics — **9**
+
+### Cambridge Economics admissions
+
+> I applied to read Economics at Queens' College, Cambridge. My TMUA score was in the **highest quintile of applicants to Queens' College**, and my average interview score was in the **second-highest quintile**. My application was subsequently placed in the Winter Pool.
+
+Do not imply admission.
+
+---
+
+# 10. ACADEMIC BACKGROUND — CHINESE
+
+Use:
+
+## 学习经历
+
+Before the qualifications, include one very short explanatory sentence:
+
+> 以下主要列出的是我自己近期参加过的英国考试，因此也是我最熟悉的课程体系。
+
+Then:
+
+### A Level — 伊顿公学，2026
+
+数学 Mathematics — **A***
+
+进阶数学 Further Mathematics — **A***
+
+物理 Physics — **A***
+
+经济 Economics — **A***
+
+### SAT
+
+SAT Math — **800/800，首次参加考试**
+
+### GCSE
+
+**8 门 9 分，2 门 8 分**
+
+其中包括：
+
+数学 — **9**
+
+物理 — **9**
+
+### 剑桥大学经济学申请经历
+
+Use:
+
+> 我曾申请剑桥大学皇后学院（Queens' College, Cambridge）经济学专业。在该学院申请者中，我的 TMUA 成绩位于**最高 20% 区间（highest quintile）**，平均面试成绩位于**第二高 20% 区间**。之后，我的申请进入了剑桥 Winter Pool（冬季调剂池）。
+
+Then add a small muted line:
+
+> 我把这段经历列在这里，是因为它让我对英国大学经济学申请中的入学测试与面试有直接体验，并不代表我提供大学申请顾问服务。
+
+IMPORTANT:
+
+Do not claim:
+
+* Cambridge admission
+* top 20% of all Cambridge Economics applicants
+* Cambridge offer
+* admissions expertise.
+
+The comparison group is **applicants to Queens' College**.
+
+---
+
+# 11. SUBJECTS — CHINESE AUDIENCE ADAPTATION
+
+English keeps:
+
+## What I can help with
+
+Chinese heading:
+
+## 我主要辅导的课程
+
+Add a muted sentence:
+
+> 我最熟悉的是自己刚刚完成的考试局和课程，但很多核心内容也与其他英国考试局高度重合。
+
+Then:
+
+### A-Level Mathematics
+
+**Edexcel · A***
+
+Chinese:
+
+### A Level 数学
+
+**Edexcel · A***
+
+> 可以针对具体薄弱章节、较难的综合题、解题速度、考试技巧以及经常丢分的环节进行练习。
+
+---
+
+### A-Level Further Mathematics
+
+**OCR A · A***
+
+Chinese:
+
+### A Level 进阶数学
+
+**OCR A · A***
+
+> 比较适合已经掌握基础方法，但在陌生题、多步骤推理或较复杂问题上容易卡住的学生。
+
+---
+
+### Physics
+
+**Eduqas · A***
+
+Chinese:
+
+### A Level 物理
+
+**Eduqas · A***
+
+> 我会比较重视概念本身和数学推导，而不只是记公式，希望学生理解为什么一个关系成立，再去处理考试题。
+
+---
+
+### Economics
+
+**Edexcel A · A***
+
+Chinese:
+
+### A Level 经济
+
+**Edexcel A · A***
+
+> 可以帮助学生梳理经济逻辑、因果链、图表、应用、评价以及 Essay 结构，尤其关注如何把“有想法”转化成真正能够得分的答案。
+
+---
+
+### GCSE Mathematics
+
+Chinese:
+
+### GCSE 数学
+
+**Grade 9**
+
+> 可以从补足基础开始，也可以帮助已经成绩不错的学生进一步冲击 8–9 分。
+
+---
+
+### SAT Math
+
+Chinese:
+
+### SAT Math
+
+**800/800 · 首考**
+
+> 尤其适合在英国或国际学校就读、数学基础不错，但对 Digital SAT 的题型、时间安排或答题策略不熟悉的学生。
+
+---
+
+# 12. ADD ONE VERY USEFUL CHINESE-ONLY NOTE
+
+Immediately after the subject list in Chinese, add this muted paragraph:
+
+> 如果您不确定孩子目前学习的是哪个考试局（Exam Board），或者不知道我是否适合他的课程，也没有关系。可以先把课程名称、最近的一份试卷或正在学习的内容告诉我，我会坦率地说明哪些方面我可以帮助，哪些方面可能更适合找其他老师。
+
+This is strategically important.
+
+It reassures a parent who may not understand:
+
+* Edexcel
+* OCR
+* Eduqas
+* GCSE versus IGCSE
+* different British specifications
+
+without turning the page into a guide to the British education system.
+
+Do NOT add a giant explanation of every UK qualification.
+
+---
+
+# 13. HOW I TUTOR — ENGLISH
+
+Retain the current philosophy.
+
+Heading:
+
+## How I tutor
+
+Keep the existing ideas:
+
+* no rigid comprehensive programme
+* identify what is actually causing difficulty
+* question-led learning
+* Socratic method
+* adapt from first principles to exam questions
+* targeted work between lessons.
+
+---
+
+# 14. HOW I TUTOR — CHINESE
+
+Heading:
+
+## 我的辅导方式
+
+Use natural Chinese rather than directly translating "Socratic".
+
+Start with:
+
+> 我不会要求每个学生都按照同一套完整课程从头走到尾。学校已经在提供课程，我更希望找到这个学生此刻真正需要帮助的地方。
+
+Then:
+
+> 所以在课上，我会问很多问题。我可能会让学生解释为什么选择某一步、某个公式为什么可以使用、如果条件发生变化答案会怎样改变，或者他们如何自己检查一个答案是否合理。
+>
+> 这样做的目的并不是故意增加难度，而是判断学生到底是“真正理解了”，还是只是记住了一种熟悉题型的做法。
+
+Then:
+
+> 这和苏格拉底式的提问有一些相似：通过不断追问，找到思维真正断开的那个位置。一旦找到，往往比单纯再讲一遍整个章节有效得多。
+
+Then:
+
+> 因此，每次课可能很不一样。有时需要从最基础的概念重新建立理解；有时可以直接集中做高难度考试题；临近考试时，也可能主要处理时间分配、答题技巧和反复出现的失分问题。
+
+Then:
+
+> 如果有必要，我也会在课后给学生一些有针对性的题目或材料，但不会为了“布置作业”而布置大量练习。
+
+---
+
+# 15. BETWEEN-LESSON SUPPORT — CHINESE
+
+English remains as currently written.
+
+Chinese:
+
+### 课外沟通
+
+> 我也不希望辅导只存在于每周固定的一小时里。如果学生在两次课之间遇到一个简短的问题，可以发给我；很多时候，一个及时的小提示就可以避免一个问题拖上一整周。
+>
+> 如果家长希望了解整体进度，我也愿意保持适当沟通，尤其是在考试前、学校反馈发生变化，或者学习重点需要调整的时候。
+>
+> 当然，这并不代表 24 小时即时回复，而是希望学生遇到问题时可以比较自然地寻求帮助。
+
+This is an important value proposition for Chinese parents.
+
+---
+
+# 16. ADD A SUBTLE CHINESE-PARENT COMMUNICATION POINT
+
+Do NOT create another large section.
+
+Under the between-lessons paragraph, add a muted line:
+
+> 对未成年学生，我也很欢迎家长参与最初目标的沟通，并在之后需要时了解整体学习情况；但具体学习过程仍会尽量让学生自己承担责任、建立独立性。
+
+This balances:
+
+* parental visibility
+  with
+* student independence.
+
+Do NOT position tuition as parents monitoring everything the student does.
+
+---
+
+# 17. ABOUT ME — ENGLISH
+
+Keep existing:
+
+## A little about me
+
+> Outside schoolwork, most of my interests sit somewhere around economics, mathematics, finance, technology and building things.
+>
+> I've undertaken work experience across economics and finance and built TreeNav, a digital guide and mapping platform for outdoor visitor attractions. During my gap year I'm continuing these interests, working on my university applications and travelling where possible.
+>
+> Tutoring fits naturally alongside that: it lets me keep working with subjects I genuinely enjoy while hopefully making the rather recent experience I've gained useful to somebody else.
+
+---
+
+# 18. ABOUT ME — CHINESE
+
+Do not directly translate "A little about me".
+
+Use:
+
+## 关于我
+
+Then:
+
+> 在学校课程之外，我最感兴趣的领域大多与经济、数学、金融、科技以及自己动手做项目有关。
+>
+> 我曾在经济与金融相关机构进行工作体验，也自己开发过 TreeNav——一个为户外景点提供地图、路线和内容介绍的数字平台。
+>
+> 间隔年期间，我会继续这些兴趣、准备大学申请，并在条件允许时旅行和接触不同的环境。做辅导对我来说也很自然：既可以继续接触我真正喜欢的学科，也可以把自己不久前才获得的学习经验真正用到别人身上。
+
+Do not expand this into William's full CV.
+
+---
+
+# 19. CONTACT — ENGLISH
+
+Keep existing minimal contact section.
+
+## Get in touch
+
+> If you think I might be useful to you or your child, feel free to get in touch. I'm very happy to have a short conversation first about what they're studying, where they're finding difficulty and whether I seem like the right fit.
+
+---
+
+# 20. CONTACT — CHINESE
+
+Heading:
+
+## 联系我
+
+Use:
+
+> 如果您觉得这种辅导方式可能适合您的孩子，可以先联系我简单聊一聊。您不需要一开始就决定是否长期上课。
+>
+> 我更希望先了解学生目前在学什么、哪里比较困难、学校最近在做什么，以及他自己希望得到什么帮助，再判断我是否真的适合。
+
+Then contact details.
+
+If a WeChat ID is later supplied in configuration, allow the Chinese page to display:
+
+**微信：[...]**
+
+But:
+
+* keep WeChat hidden by default,
+* NEVER invent a WeChat account,
+* do not show the field unless `wechat` has a real configured value.
+
+English can continue showing:
+
+* Email
+* LinkedIn
+
+Chinese may show:
+
+* Email
+* 微信, if configured
+* LinkedIn as a quieter secondary link
+
+---
+
+# 21. FEES — ENGLISH
+
+Keep current understated sentence:
+
+> Fees can be discussed depending on the subject and circumstances; I'm also happy to be flexible where cost would otherwise make tutoring difficult.
+
+---
+
+# 22. FEES — CHINESE
+
+Do NOT translate this in a way that sounds like bargaining.
+
+Use:
+
+> 费用可以在了解科目、学习阶段和具体需求后再沟通。如果费用会成为持续辅导的实际困难，也可以私下和我说明，我会在条件允许的情况下尽量灵活处理。
+
+Do NOT use:
+
+* 面议价格
+* 可砍价
+* 优惠
+* 套餐
+
+Do not create pricing tiers.
+
+---
+
+# 23. REFERRAL LINE
+
+English:
+
+> If you know someone who might find this useful, please feel free to send them this page.
+
+Chinese:
+
+> 如果您身边也有正在学习这些课程、可能需要帮助的学生，也欢迎把这个页面转发给他们。
+
+Keep this tiny and muted.
+
+---
+
+# 24. DESIGN DIFFERENCES BETWEEN LANGUAGES
+
+The Chinese version should NOT suddenly become a Chinese commercial tutoring website.
+
+Maintain EXACTLY the same visual philosophy:
+
+* white/light grey
+* one narrow reading column
+* black/grey typography
+* blue text links
+* no bright red/gold
+* no Chinese-style decorative graphics
+* no banners
+* no QR-code marketing section
+* no oversized credentials
+* no popups
+* no floating customer-service buttons.
+
+The bilingualism itself should feel calm and natural.
+
+Chinese typography:
+
+Use a strong system stack such as:
+
+`Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif`
+
+Increase Chinese body line-height slightly compared with English if necessary for readability.
+
+Avoid excessively bold Chinese headings.
+
+---
+
+# 25. PAGE ORDER
+
+English order can remain:
+
+1. Intro
+2. Why I tutor
+3. Academic background
+4. What I can help with
+5. How I tutor
+6. About
+7. Contact
+
+For Chinese, slightly change the order to:
+
+1. Intro
+2. What I can offer / recent UK-school perspective
+3. Academic background
+4. Subjects
+5. Tutoring approach
+6. About
+7. Contact
+
+Do NOT add extra navigation just because the order differs.
+
+The same minimal anchor links can work in both languages.
+
+---
+
+# 26. TRANSLATION ARCHITECTURE
+
+Do this properly in code.
+
+Create a structured bilingual content object such as:
+
+```ts
+const content = {
+  en: {
+    ...
+  },
+  zh: {
+    ...
+  }
+}
+```
+
+Do NOT scatter ternary translations throughout every component.
+
+Keep all text editable in one place.
+
+Use the same components/layout for both languages.
+
+Allow a few language-specific blocks or ordering differences where specified above.
+
+Store:
+
+* name
+* backgroundLine
+* intro
+* credentials
+* academicBackground
+* subjects
+* tutoringMethod
+* languages
+* about
+* contact
+* fees
+* referral
+
+separately for English and Chinese.
+
+---
+
+# 27. IMPORTANT ACCURACY / ETHICS RULES
+
+The Chinese version must not become more boastful than the English one.
+
+Do not translate credentials into culturally stronger claims.
+
+For example:
+
+English:
+"Eton College"
+
+Chinese:
+"伊顿公学"
+
+NOT:
+"英国最顶尖的贵族学校伊顿公学"
+
+English:
+"800 SAT Math"
+
+Chinese:
+"SAT Math 800/800"
+
+NOT:
+"SAT 数学满分名师"
+
+English:
+"Cambridge Economics applicant"
+
+Chinese:
+"曾申请剑桥大学皇后学院经济学"
+
+NOT:
+"剑桥级经济导师"
+
+English:
+"conversational Mandarin"
+
+Chinese:
+"可使用普通话进行日常沟通和辅助解释"
+
+NOT:
+"中英双语教学"
+
+English:
+"recent school graduate"
+
+Chinese:
+"刚结束英国中学阶段学习"
+
+NOT:
+"英国教育专家"
+
+---
+
+# 28. CORE STRATEGY
+
+The two pages should lead to slightly different but compatible conclusions.
+
+An English parent should think:
+
+**"He is very bright, recently did these exams, seems thoughtful, and may connect well with my child."**
+
+A Chinese parent should think:
+
+**"He understands the British school and exam environment from the inside, has very recent strong results, can communicate with both my child and me, and is refreshingly realistic about what he can and cannot offer."**
+
+Neither reader should think:
+
+**"This is a tutoring company."**
+
+Neither reader should think:
+
+**"This teenager is pretending to be a professional teacher."**
+
+Neither reader should think:
+
+**"He is selling access to Eton or Cambridge."**
+
+The site should instead communicate:
+
+**"I recently went through this system myself. I did well, I enjoyed it, and if my experience is useful to your child, I would be happy to help."**
+
+That should remain the governing principle of every design and copy decision.

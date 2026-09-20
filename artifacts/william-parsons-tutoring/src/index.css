@@ -19,33 +19,34 @@
 }
 
 :root {
-  --background: 45 20% 98%;
-  --foreground: 220 18% 14%;
-  --border: 40 10% 86%;
-  --input: 40 10% 78%;
-  --ring: 213 32% 37%;
-  --card: 45 20% 99%;
-  --card-foreground: 220 18% 14%;
-  --primary: 213 32% 31%;
-  --primary-foreground: 45 20% 98%;
-  --muted: 40 8% 47%;
-  --muted-foreground: 40 8% 42%;
-  --app-font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --background: 42 24% 98%;
+  --foreground: 218 20% 15%;
+  --border: 40 13% 87%;
+  --input: 40 13% 77%;
+  --ring: 213 34% 42%;
+  --card: 42 22% 99%;
+  --card-foreground: 218 20% 15%;
+  --primary: 213 35% 32%;
+  --primary-foreground: 42 24% 98%;
+  --muted: 38 9% 47%;
+  --muted-foreground: 38 9% 42%;
+  --app-font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --radius: 0.2rem;
 }
 
 .dark {
-  --background: 220 18% 14%;
-  --foreground: 45 20% 98%;
-  --border: 220 12% 29%;
-  --input: 220 12% 38%;
+  --background: 218 20% 15%;
+  --foreground: 42 24% 98%;
+  --border: 218 12% 29%;
+  --input: 218 12% 38%;
   --ring: 205 42% 69%;
-  --card: 220 16% 18%;
-  --card-foreground: 45 20% 98%;
+  --card: 218 16% 18%;
+  --card-foreground: 42 24% 98%;
   --primary: 205 42% 69%;
-  --primary-foreground: 220 18% 14%;
-  --muted: 40 8% 65%;
-  --muted-foreground: 40 8% 70%;
+  --primary-foreground: 218 20% 15%;
+  --muted: 38 8% 65%;
+  --muted-foreground: 38 8% 70%;
 }
 
 * {
@@ -107,7 +108,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 22px;
 }
 
 .site-name {
@@ -116,9 +117,17 @@ a:focus-visible {
   font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
+  white-space: nowrap;
 }
 
-.site-nav {
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.site-nav,
+.language-toggle {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -135,6 +144,35 @@ a:focus-visible {
 .site-nav a:focus-visible {
   color: hsl(var(--primary));
   text-decoration: underline;
+}
+
+.language-toggle {
+  gap: 0;
+  white-space: nowrap;
+}
+
+.language-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  font-size: inherit;
+  line-height: 1.4;
+}
+
+.language-button:hover,
+.language-button.active {
+  color: hsl(var(--foreground));
+}
+
+.language-button.active {
+  font-weight: 650;
+}
+
+.language-divider {
+  padding: 0 6px;
+  color: hsl(var(--border));
 }
 
 .hero {
@@ -169,12 +207,18 @@ p {
 }
 
 h1 {
-  margin-bottom: 12px;
+  margin-bottom: 7px;
   color: hsl(var(--foreground));
   font-size: clamp(2.3rem, 8vw, 3.4rem);
   font-weight: 650;
   letter-spacing: -0.045em;
   line-height: 1.08;
+}
+
+.background-line {
+  margin-bottom: 17px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.82rem;
 }
 
 .hero-subtitle {
@@ -190,6 +234,14 @@ h1 {
   color: hsl(var(--muted-foreground));
   font-size: 1rem;
   line-height: 1.75;
+}
+
+.hero-introduction p {
+  margin: 0 0 18px;
+}
+
+.hero-introduction p:last-child {
+  margin-bottom: 0;
 }
 
 .evidence-line {
@@ -247,9 +299,23 @@ h1 {
   margin-bottom: 0;
 }
 
+.language-note {
+  margin-top: 24px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.88rem !important;
+  font-style: italic;
+}
+
 .academic-list,
 .subject-list {
   border-top: 1px solid hsl(var(--border));
+}
+
+.academic-intro {
+  max-width: 700px;
+  margin: 0 0 24px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.94rem;
 }
 
 .academic-row {
@@ -270,10 +336,14 @@ h1 {
 }
 
 .academic-row p {
-  margin: 0;
+  margin: 0 0 5px;
   color: hsl(var(--muted-foreground));
   font-size: 0.94rem;
   line-height: 1.75;
+}
+
+.academic-row p:last-child {
+  margin-bottom: 0;
 }
 
 strong {
@@ -392,6 +462,10 @@ strong {
   font-size: 0.94rem;
 }
 
+.contact-details {
+  margin-top: 38px;
+}
+
 .site-footer {
   padding: 20px 0 34px;
   color: hsl(var(--muted-foreground));
@@ -408,13 +482,32 @@ strong {
   color: inherit;
 }
 
-@media (max-width: 600px) {
+.language-zh {
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+}
+
+.language-zh .prose p,
+.language-zh .academic-row p,
+.language-zh .subject-row > p:last-child {
+  line-height: 1.92;
+}
+
+.language-zh .hero-introduction {
+  line-height: 1.9;
+}
+
+@media (max-width: 680px) {
   .page-width {
     width: min(100% - 32px, 820px);
   }
 
   .header-inner {
     min-height: 58px;
+  }
+
+  .header-tools {
+    gap: 13px;
   }
 
   .site-nav {
