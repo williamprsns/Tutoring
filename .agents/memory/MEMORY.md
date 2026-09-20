@@ -1,0 +1,1 @@
+- [Contact form client pattern](contact-form-client-pattern.md) — use generated request functions when this standalone page has no React Query provider.

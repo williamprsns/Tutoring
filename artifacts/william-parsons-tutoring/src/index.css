@@ -269,6 +269,12 @@ h1 {
   color: hsl(213 38% 24%);
 }
 
+.text-button:disabled {
+  color: hsl(var(--muted-foreground));
+  cursor: wait;
+  text-decoration-color: hsl(var(--border));
+}
+
 .content-section {
   padding: 72px 0 76px;
   border-bottom: 1px solid hsl(var(--border));
@@ -442,6 +448,13 @@ strong {
 
 .submit-button {
   margin-top: 2px;
+}
+
+.form-error {
+  margin: 10px 0 14px;
+  color: hsl(0 48% 38%);
+  font-size: 0.9rem;
+  line-height: 1.6;
 }
 
 .success-message {

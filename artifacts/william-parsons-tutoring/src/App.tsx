@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { submitContactMessage } from "@workspace/api-client-react";
 
 type Language = "en" | "zh";
 type Paragraph = string | TextPart[];
@@ -60,8 +61,13 @@ type PageContent = {
     labels: { name: string; email: string; student: string };
     placeholder: string;
     submit: string;
+    sending: string;
     successTitle: string;
     successBody: string;
+    deliveryNote: string;
+    deliveryError: string;
+    emailAddress: string;
+    wechat?: string;
     sendAnother: string;
     fees: string;
     referral: string;
@@ -238,8 +244,12 @@ const content: Record<Language, PageContent> = {
       },
       placeholder: "Year group, subject and what you would like help with",
       submit: "Send message",
-      successTitle: "Thank you for getting in touch.",
-      successBody: "I'll read your note and reply as soon as I can.",
+      sending: "Sending message…",
+      successTitle: "Your message has been sent.",
+      successBody: "It has been sent to william1.parsons@outlook.com. I'll reply as soon as I can.",
+      deliveryNote: "The Send message button sends these details directly to my inbox. You can also email me directly at",
+      deliveryError: "The form could not send your message. Please email me directly instead.",
+      emailAddress: "william1.parsons@outlook.com",
       sendAnother: "Send another message",
       fees: "Fees can be discussed depending on the subject and circumstances; I'm also happy to be flexible where cost would otherwise make tutoring difficult.",
       referral: "If you know someone who might find this useful, please feel free to send them this page.",
@@ -417,8 +427,13 @@ const content: Record<Language, PageContent> = {
       },
       placeholder: "年级、科目，以及希望获得哪些帮助",
       submit: "发送消息",
+      sending: "正在发送…",
       successTitle: "感谢您的联系。",
-      successBody: "我会阅读您的留言，并尽快回复。",
+      successBody: "留言已发送至 william1.parsons@outlook.com，我会尽快回复。",
+      deliveryNote: "点击“发送消息”后，表单内容会直接发送到我的邮箱。您也可以直接发送电子邮件至",
+      deliveryError: "表单暂时无法发送消息。您可以改为直接发送电子邮件。",
+      emailAddress: "william1.parsons@outlook.com",
+      wechat: "微信：wxid_755zrxdq19u612",
       sendAnother: "发送另一条消息",
       fees: "费用可以在了解科目、学习阶段和具体需求后再沟通。如果费用会成为持续辅导的实际困难，也可以私下和我说明，我会在条件允许的情况下尽量灵活处理。",
       referral: "如果您身边也有正在学习这些课程、可能需要帮助的学生，也欢迎把这个页面转发给他们。",
@@ -624,12 +639,36 @@ function AboutMe({ text }: { text: PageContent["about"] }) {
   );
 }
 
-function Contact({ text }: { text: PageContent["contact"] }) {
+function Contact({
+  text,
+  language,
+}: {
+  text: PageContent["contact"];
+  language: Language;
+}) {
   const [submitted, setSubmitted] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+    const formData = new FormData(event.currentTarget);
+    setErrorMessage(null);
+    setIsSubmitting(true);
+
+    try {
+      await submitContactMessage({
+          name: String(formData.get("name") ?? ""),
+          email: String(formData.get("email") ?? ""),
+          studentDetails: String(formData.get("student-details") ?? ""),
+          language,
+      });
+      setSubmitted(true);
+    } catch {
+      setErrorMessage(text.deliveryError);
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -672,12 +711,31 @@ function Contact({ text }: { text: PageContent["contact"] }) {
               data-testid="textarea-student-details"
             />
           </div>
-          <button className="text-button submit-button" type="submit" data-testid="button-submit-contact">
-            {text.submit} <span aria-hidden="true">→</span>
+          {errorMessage ? (
+            <p className="form-error" role="alert">
+              {errorMessage}
+            </p>
+          ) : null}
+          <button
+            className="text-button submit-button"
+            type="submit"
+            disabled={isSubmitting}
+            data-testid="button-submit-contact"
+          >
+            {isSubmitting ? text.sending : text.submit}{" "}
+            <span aria-hidden="true">→</span>
           </button>
         </form>
       )}
       <div className="contact-details">
+        <p className="note">
+          {text.deliveryNote}{" "}
+          <a className="text-link" href={`mailto:${text.emailAddress}`}>
+            {text.emailAddress}
+          </a>
+          .
+        </p>
+        {text.wechat ? <p className="note">{text.wechat}</p> : null}
         <p className="note">{text.fees}</p>
         <p className="note">{text.referral}</p>
       </div>
@@ -711,7 +769,7 @@ function App() {
     subjects: <Subjects text={text.subjects} />,
     tutoring: <HowITutor text={text.tutoring} />,
     about: <AboutMe text={text.about} />,
-    contact: <Contact text={text.contact} />,
+    contact: <Contact text={text.contact} language={language} />,
   };
 
   return (
