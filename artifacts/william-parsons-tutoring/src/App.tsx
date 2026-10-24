@@ -26,6 +26,7 @@ type Subject = {
 type PageContent = {
   name: string;
   metaTitle: string;
+  metaDescription: string;
   languageLabel: string;
   languageOptions: { en: string; zh: string };
   nav: { about: string; subjects: string; contact: string; pageNavigation: string };
@@ -79,7 +80,9 @@ type PageContent = {
 const content: Record<Language, PageContent> = {
   en: {
     name: "William Parsons",
-    metaTitle: "William Parsons — Online tutoring",
+    metaTitle: "William Parsons | Online GCSE, A-Level & SAT Tutoring",
+    metaDescription:
+      "Online tutoring in A-Level Mathematics, Further Mathematics, Physics and Economics, GCSE Mathematics and SAT Math, informed by recent exam experience.",
     languageLabel: "Language",
     languageOptions: { en: "EN", zh: "中文" },
     nav: {
@@ -259,7 +262,9 @@ const content: Record<Language, PageContent> = {
   },
   zh: {
     name: "William Parsons",
-    metaTitle: "William Parsons — 线上辅导",
+    metaTitle: "William Parsons｜英国中学课程线上辅导",
+    metaDescription:
+      "提供英国 A Level 数学、进阶数学、物理、经济、GCSE 数学及 SAT Math 线上辅导，结合近期亲身学习与考试经验。",
     languageLabel: "语言",
     languageOptions: { en: "EN", zh: "中文" },
     nav: {
@@ -469,9 +474,6 @@ function Header({
   return (
     <header className="site-header">
       <div className="page-width header-inner">
-        <a className="site-name" href="#top" data-testid="link-site-name">
-          {text.name}
-        </a>
         <div className="header-tools">
           <nav className="site-nav" aria-label={text.nav.pageNavigation}>
             <a href="#about" data-testid="link-nav-about">
@@ -751,7 +753,25 @@ function App() {
     window.localStorage.setItem("william-language", language);
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
     document.title = text.metaTitle;
-  }, [language, text.metaTitle]);
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute("content", text.metaDescription);
+    document
+      .querySelector('meta[property="og:title"]')
+      ?.setAttribute("content", text.metaTitle);
+    document
+      .querySelector('meta[property="og:description"]')
+      ?.setAttribute("content", text.metaDescription);
+    document
+      .querySelector('meta[name="twitter:title"]')
+      ?.setAttribute("content", text.metaTitle);
+    document
+      .querySelector('meta[name="twitter:description"]')
+      ?.setAttribute("content", text.metaDescription);
+    document
+      .querySelector('meta[property="og:locale"]')
+      ?.setAttribute("content", language === "zh" ? "zh_CN" : "en_GB");
+  }, [language, text.metaDescription, text.metaTitle]);
 
   function handleLanguageChange(nextLanguage: Language) {
     if (nextLanguage === language) return;
