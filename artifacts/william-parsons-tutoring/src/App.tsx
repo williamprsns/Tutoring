@@ -1,5 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { submitContactMessage } from "@workspace/api-client-react";
+import { Link, Route, Router, Switch, useLocation } from "wouter";
+import { LevelPage, ResourcesHome } from "@/pages/ResourcesPages";
 
 type Language = "en" | "zh";
 type Paragraph = string | TextPart[];
@@ -175,7 +177,7 @@ const content: Record<Language, PageContent> = {
       items: [
         {
           name: "A-Level Mathematics",
-          result: "Edexcel — A*",
+          result: "OCR A — A*",
           description:
             "Help with individual topics, harder problem-solving, exam technique, timing and identifying where marks are being lost.",
         },
@@ -362,7 +364,7 @@ const content: Record<Language, PageContent> = {
       items: [
         {
           name: "A Level 数学",
-          result: "Edexcel · A*",
+          result: "OCR A · A*",
           description: "可以针对具体薄弱章节、较难的综合题、解题速度、考试技巧以及经常丢分的环节进行练习。",
         },
         {
@@ -462,6 +464,21 @@ function renderParagraph(paragraph: Paragraph): ReactNode {
   );
 }
 
+function SideSwitch({ language }: { language: Language }) {
+  const [location] = useLocation();
+  const onResources = location.startsWith("/resources");
+  return (
+    <nav className="side-switch" aria-label="Site sections">
+      <Link href="/" className={onResources ? "" : "active"} data-testid="link-side-profile">
+        {language === "zh" ? "简介" : "Profile"}
+      </Link>
+      <Link href="/resources" className={onResources ? "active" : ""} data-testid="link-side-resources">
+        {language === "zh" ? "学习资源" : "Resources"}
+      </Link>
+    </nav>
+  );
+}
+
 function Header({
   language,
   text,
@@ -471,9 +488,13 @@ function Header({
   text: PageContent;
   onLanguageChange: (language: Language) => void;
 }) {
+  const [location] = useLocation();
+  const onResources = location.startsWith("/resources");
   return (
     <header className="site-header">
-      <div className="page-width header-inner">
+      <div className="page-width header-inner with-switch">
+        <SideSwitch language={language} />
+        {onResources ? null : (
         <div className="header-tools">
           <nav className="site-nav" aria-label={text.nav.pageNavigation}>
             <a href="#about" data-testid="link-nav-about">
@@ -512,6 +533,7 @@ function Header({
             </button>
           </div>
         </div>
+        )}
       </div>
     </header>
   );
@@ -796,10 +818,16 @@ function App() {
     <div className={`site-shell ${language === "zh" ? "language-zh" : ""}`}>
       <Header language={language} text={text} onLanguageChange={handleLanguageChange} />
       <main className="page-width">
-        <Hero text={text} />
-        {text.sectionOrder.map((section) => (
-          <div key={section}>{sections[section]}</div>
-        ))}
+        <Switch>
+          <Route path="/resources" component={ResourcesHome} />
+          <Route path="/resources/:level" component={LevelPage} />
+          <Route>
+            <Hero text={text} />
+            {text.sectionOrder.map((section) => (
+              <div key={section}>{sections[section]}</div>
+            ))}
+          </Route>
+        </Switch>
       </main>
       <footer className="site-footer">
         <div className="page-width">
@@ -813,4 +841,13 @@ function App() {
   );
 }
 
-export default App;
+function AppWithRouter() {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  return (
+    <Router base={base}>
+      <App />
+    </Router>
+  );
+}
+
+export default AppWithRouter;

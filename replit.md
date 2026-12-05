@@ -43,3 +43,11 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+
+## Resources section (Dec 2026)
+
+- The site has two sides: Profile (`/`, the original page in `App.tsx`) and Resources (`/resources`, `/resources/:level`).
+- All resource content lives in `artifacts/william-parsons-tutoring/src/data/resources.ts` (levels → subjects → core resources + topics).
+- Games from lessons live in `src/data/games.ts`. Add one entry per game; it appears on its level page under its subject.
+- Pages: `src/pages/ResourcesPages.tsx`. Styles: the "Resources pages" block at the end of `src/index.css`.
+- Code is written in GitHub (williamprsns/Tutoring); Replit pulls for previews and publishing.
