@@ -200,12 +200,15 @@ const ks2Papers: Paper[] = [
 
 const ma = "https://www.m-a.org.uk/resources/";
 const pmcPapers: Paper[] = [
-  { label: "November 2022", url: `${ma}Primary%20Mathematics%20Challenge%2022.pdf` },
-  { label: "November 2021", url: `${ma}PMC%20November%202021.pdf` },
-  { label: "November 2018", url: `${ma}PMC%20November%202018%20v8.1.pdf` },
-  { label: "November 2015", url: `${ma}PMC%20Nov%202015%20v10%20Final%20no%20shading.pdf` },
-  { label: "Bonus round, February 2020", url: `${ma}PMC%20February%202020.pdf` },
-  { label: "Bonus round, February 2019", url: `${ma}PMC%20February%202019.pdf` },
+  { group: "2022", label: "Paper", url: `${ma}Primary%20Mathematics%20Challenge%2022.pdf` },
+  { group: "2022", label: "Answers and notes", url: `${ma}Answersandnotesnov22v2.pdf` },
+  { group: "2021", label: "Paper", url: `${ma}PMC%20November%202021.pdf` },
+  { group: "2021", label: "Answers and notes", url: `${ma}PMC%20November%202021%20Answers%20and%20Notes.pdf` },
+  { group: "2020", label: "Paper", url: `${ma}PMC%20November%202020%20v6.2%20(002).pdf` },
+  { group: "2020", label: "Answers and notes", url: `${ma}PMC%20November%202020%20Answers%20Notes%20v6.2.pdf` },
+  { group: "2018", label: "Paper", url: `${ma}PMC%20November%202018%20v8.1.pdf` },
+  { group: "2018", label: "Answers and notes", url: `${ma}Nov18%20Answers%20and%20Notes.pdf` },
+  { group: "2015", label: "Paper", url: `${ma}PMC%20Nov%202015%20v10%20Final%20no%20shading.pdf` },
 ];
 
 const uat = "https://uat-wp.s3.eu-west-2.amazonaws.com/wp-content/uploads/";
@@ -598,6 +601,7 @@ const thirteenPlus: Level = {
         "Stage 1 is the ISEB Common Pre-Test, taken in the autumn of Year 6, together with a reference from the boy's current school.",
         "Stage 2 is Eton's own assessment, usually called the Eton List Test: a one-hour adaptive online test developed with Cambridge, which aims to measure potential rather than what has already been taught. Strong candidates also have an interview with a housemaster.",
         "Boys offered a conditional place then confirm it in Year 8 by passing Common Entrance, Eton's own entrance exams or the King's Scholarship.",
+        "Some boys are offered a Waiting List place instead, and are reassessed with another interview and online test in the summer of Year 7.",
         "There are no official past papers for the List Test. The best preparation is broad: confident mental maths, unfamiliar puzzles, wide reading and being comfortable explaining your thinking out loud.",
       ],
       personal:

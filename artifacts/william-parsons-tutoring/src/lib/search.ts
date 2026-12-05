@@ -152,7 +152,7 @@ export function buildIndex(): SearchDoc[] {
         context: level.tag,
         body: `${panel.body.join(" ")} ${panel.personal ?? ""}`,
         keywords: ["advice", "entrance", "admissions", "list test", "interview"],
-        href: `/resources/${level.id}#${panel.id}`,
+        href: `/resources/${level.id}?panel=${panel.id}`,
         external: false,
       });
       for (const link of panel.links ?? []) {
@@ -209,7 +209,7 @@ export function buildIndex(): SearchDoc[] {
           push({
             id: `paper:${paper.url}`,
             type: "paper",
-            title: `${resource.name}: ${paper.group ? `${paper.group} ` : ""}${paper.label}`,
+            title: `${resource.name}: ${paper.group && !paper.label.includes(paper.group) ? `${paper.group} ` : ""}${paper.label}`,
             context: subjectContext,
             body: "",
             keywords: ["pdf", "papers", "past paper", resource.by ?? ""],
@@ -280,26 +280,29 @@ export function buildIndex(): SearchDoc[] {
 
 function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
+  // Optimal string alignment distance (Levenshtein + adjacent transpositions).
+  let prevPrev: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i];
-    let rowMin = cur[0];
+    let rowMin = i;
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
-      // Damerau transposition
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
-        cur[j] = Math.min(cur[j], prev[j - 2 + 0] !== undefined ? (prev as number[])[j - 2] + 1 : cur[j]);
-      }
-      rowMin = Math.min(rowMin, cur[j]);
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prevPrev[j - 2] + 1);
+      cur[j] = v;
+      if (v < rowMin) rowMin = v;
     }
     if (rowMin > max) return max + 1;
+    prevPrev = prev;
     prev = cur;
   }
   return prev[b.length];
 }
 
 function tokenScore(q: string, fieldTokens: string[], fieldText: string): number {
+  // Numbers (years, paper numbers) must match exactly: 2019 is not 2016.
+  if (/^\d+$/.test(q)) return fieldTokens.includes(q) ? 1 : 0;
   let best = 0;
   for (const t of fieldTokens) {
     if (t === q) return 1;
@@ -358,6 +361,7 @@ export function createSearcher(docs: SearchDoc[]) {
     for (const p of prepared) {
       let total = 0;
       let misses = 0;
+      let numberMissed = false;
       for (const q of raw) {
         const alternatives = [q, ...(SYNONYMS[q] ?? [])];
         let best = 0;
@@ -367,17 +371,22 @@ export function createSearcher(docs: SearchDoc[]) {
             if (s > best) best = s;
           }
         }
-        if (best === 0) misses++;
+        if (best === 0) {
+          misses++;
+          if (/^\d+$/.test(q)) numberMissed = true;
+        }
         total += best;
       }
       const allowedMisses = raw.length >= 4 ? 1 : 0;
-      if (misses > allowedMisses || total === 0) continue;
+      if (numberMissed || misses > allowedMisses || total === 0) continue;
       if (phrase.length >= 3 && p.titleText.includes(phrase)) total += 2;
       total = total / raw.length + TYPE_BONUS[p.doc.type] - misses * 0.8;
       results.push({ ...p.doc, score: total });
     }
     results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
-    return results.slice(0, limit);
+    // Drop weak fuzzy matches when there are strong ones.
+    const top = results[0]?.score ?? 0;
+    return results.filter((r) => r.score >= top * 0.5).slice(0, limit);
   };
 }
 
