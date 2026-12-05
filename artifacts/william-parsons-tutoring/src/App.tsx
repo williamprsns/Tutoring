@@ -82,9 +82,9 @@ type PageContent = {
 const content: Record<Language, PageContent> = {
   en: {
     name: "William Parsons",
-    metaTitle: "William Parsons | Online GCSE, A-Level & SAT Tutoring",
+    metaTitle: "William Parsons | Online Tutoring from 11+ to A-Level, SAT & TMUA",
     metaDescription:
-      "Online maths and science tutoring from 11+ and Common Entrance to GCSE, A-Level, SAT and TMUA, with games built around each student and free study resources.",
+      "Online tutoring in maths, physics and economics, from 11+ and Common Entrance to GCSE, A-Level, SAT and TMUA, with free study resources and learning games built around each student.",
     languageLabel: "Language",
     languageOptions: { en: "EN", zh: "中文" },
     nav: {
@@ -96,9 +96,9 @@ const content: Record<Language, PageContent> = {
     hero: {
       eyebrow: "Online tutoring",
       backgroundLine: "Irish–Chinese background · born in Beijing",
-      subtitle: "Maths & science tutoring, from 11+ to A-Level",
+      subtitle: "Maths, Physics & Economics tutoring, from 11+ to A-Level",
       introduction: [
-        "I left Eton College in 2026 and am taking a gap year. I offer online maths and science tutoring for students preparing for the 11+, Common Entrance, GCSE and A-Level, as well as the SAT and TMUA.",
+        "I left Eton College in 2026 and am taking a gap year. I offer online tutoring in maths, the sciences and economics for students preparing for the 11+, Common Entrance, GCSE and A-Level, as well as the SAT and TMUA.",
       ],
       credentials: "4 A*s at A Level · 800/800 SAT Math · 8 grade 9s at GCSE",
       cta: "Get in touch",
@@ -277,9 +277,9 @@ const content: Record<Language, PageContent> = {
   },
   zh: {
     name: "William Parsons",
-    metaTitle: "William Parsons｜英国中学课程线上辅导",
+    metaTitle: "William Parsons｜从 11+ 到 A Level、SAT 与 TMUA 的线上辅导",
     metaDescription:
-      "提供从 11+、Common Entrance 到 GCSE、A Level、SAT 和 TMUA 的数学与科学线上辅导，并为每位学生设计学习游戏、提供免费学习资源。",
+      "提供从 11+、Common Entrance 到 GCSE、A Level、SAT 和 TMUA 的数学、物理和经济线上辅导，并为每位学生设计学习游戏、提供免费学习资源。",
     languageLabel: "语言",
     languageOptions: { en: "EN", zh: "中文" },
     nav: {
@@ -291,9 +291,9 @@ const content: Record<Language, PageContent> = {
     hero: {
       eyebrow: "线上辅导",
       backgroundLine: "中爱家庭背景 · 生于北京",
-      subtitle: "数学与科学辅导，从 11+ 到 A Level",
+      subtitle: "数学、物理与经济辅导，从 11+ 到 A Level",
       introduction: [
-        "我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年。我为准备 11+、Common Entrance、GCSE 和 A Level，以及 SAT 和 TMUA 的学生提供数学和科学线上辅导。",
+        "我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年。我为准备 11+、Common Entrance、GCSE 和 A Level，以及 SAT 和 TMUA 的学生提供数学、科学和经济的线上辅导。",
       ],
       credentials: "A Level 四门 A* · SAT Math 首考 800/800 · GCSE 八门 9 分",
       cta: "联系我",
