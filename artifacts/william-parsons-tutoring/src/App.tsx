@@ -98,7 +98,7 @@ const content: Record<Language, PageContent> = {
       backgroundLine: "Irish–Chinese background · born in Beijing",
       subtitle: "Maths & science tutoring, from 11+ to A-Level",
       introduction: [
-        "I left Eton College in 2026 and I'm taking a gap year, building AI platforms as a freelancer. I tutor maths and science online, from 11+ and Common Entrance up to A-Level, the SAT and the TMUA.",
+        "I left Eton College in 2026 and am taking a gap year. I offer online maths and science tutoring for students preparing for the 11+, Common Entrance, GCSE and A-Level, as well as the SAT and TMUA.",
       ],
       credentials: "4 A*s at A Level · 800/800 SAT Math · 8 grade 9s at GCSE",
       cta: "Get in touch",
@@ -111,9 +111,9 @@ const content: Record<Language, PageContent> = {
     why: {
       heading: "Why I tutor",
       paragraphs: [
-        "I only finished school in June 2026, so I still remember these exams from the inside: the topic that took three attempts to click, the revision that turned out to be a wasted evening, and the odd gap between understanding something in class and answering it against the clock.",
-        "I'm not a qualified teacher, and I won't pretend to be one. I'm someone a few years further along the same path who still finds these subjects fascinating, and I'd like my students to find them fascinating too.",
-        "Grades matter, of course. But I'd rather a student finished with me wanting to carry on with the subject than merely relieved it's over. In my experience the grades tend to follow the wanting, not the other way round.",
+        "I finished school in June 2026, so I know the current exams and specifications well. I remember which topics students tend to find hardest, which revision methods actually help, and how different it is to understand something in class compared with answering an unfamiliar question under exam conditions.",
+        "I'm not a qualified teacher. What I can offer is recent first-hand experience of the same path, along with a genuine enthusiasm for these subjects that I hope to pass on.",
+        "Good results matter, and I take them seriously. I've also found that students who enjoy a subject and understand why it matters tend to work harder and achieve more, so building that interest is a central part of how I tutor.",
       ],
     },
     academic: {
@@ -229,25 +229,25 @@ const content: Record<Language, PageContent> = {
     tutoring: {
       heading: "How I tutor",
       paragraphs: [
-        "I don't follow a pre-written programme. Every student gets stuck somewhere different, so my first job is to find out where, and the plan changes as they do.",
-        "With older students, most of a lesson is questions. Why did you take that step? What are you assuming? What happens if this number changes? How would you know if your answer were wrong? It's a Socratic habit, and it's the quickest way I know to tell whether someone understands an idea or has only learnt the routine for a familiar question.",
-        "Younger students are different. A ten-year-old often has no reason yet to care about fractions, and stuffing them with practice questions before they have one rarely works. So I start with the student: what they love and what they do when nobody's making them work. Then I look for the maths and science hiding inside it, with small rewards along the way and plenty of questions worth arguing about. Once the curiosity is there, the concepts and the practice go in far more easily.",
-        "Games are a big part of this. My work at the moment is building AI platforms, and I built my own app, TreeNav, before that, so I can turn a lesson into a small game quite quickly. The student designs it with me. If they love football, the questions might become penalties; if they love space, each right answer might fuel a rocket. Underneath, they're exam-style questions, and once they're comfortable we take the same skills on to real past papers.",
-        "Near an exam the emphasis shifts to timing, technique, and the mistakes that keep coming back.",
+        "I don't follow a fixed programme. Each student finds different things difficult, so I start by working out where they are, and adapt the plan as they progress.",
+        "For older students, I teach largely through questions: asking them to explain each step, the assumptions they're making, and how they would check their answer. This Socratic approach quickly shows whether a student truly understands an idea or has only memorised a method for a familiar question.",
+        "For younger students, I begin by building their interest in the subject. Many haven't yet discovered why maths or science is worth learning, and practice questions alone rarely change that. I take time to get to know each student, link topics to what they already enjoy, and use small rewards, puzzles and games to make learning engaging. Once that interest is in place, new concepts and regular practice become much easier.",
+        "Games are a particular part of my approach. Alongside tutoring, I build software and AI tools, so I can create a short learning game around what we've covered in a lesson. The student helps design it around their own interests, while the questions inside are exam-style. Once they're confident, we move on to real past papers.",
+        "As exams approach, the focus shifts to timing, exam technique and the mistakes that tend to recur.",
       ],
       betweenHeading: "Between lessons",
       betweenParagraphs: [
-        "I'd like to be more than an hour a week. I try to get to know my students properly, and they're welcome to message me whenever they're stuck or want something more to practise. I'll reply as quickly as I can, and if the right resource doesn't exist, I'll find it or make it.",
-        "Every topic has a page in my free study resources, with the notes, papers and simulations I'd point a student to. Any game we build together goes there too, so they can play it in their own time (and, ideally, forget it was ever homework).",
-        "I'm happy to keep parents in the loop as well, so we both know how things are going at school and what needs attention next.",
+        "I aim to build a close working relationship with each student that extends beyond the weekly lesson. Students are welcome to message me whenever they're stuck or would like more practice, and I'll reply as soon as I can, pointing them to the right resources or preparing new ones where needed.",
+        "My free study resources section is organised by level and topic, with recommended notes, past papers and interactive simulations. Any games we build together are added there too, so students can practise in their own time.",
+        "I'm also happy to keep parents regularly updated on progress, and on what we'll be focusing on next.",
       ],
     },
     about: {
       heading: "A little about me",
       paragraphs: [
-        "These days I work for myself, building AI platforms for clients. Before that I built TreeNav, a digital guide and map for outdoor visitor attractions, and I've made a fair few smaller platforms since, from a behavioural economics laboratory to a model of how many fish you'll catch.",
-        "Outside work I read philosophy and economics, play the piano, and run rather further than is strictly sensible. I've also done work experience in economics and finance, and this year I'm applying to university and travelling where I can.",
-        "Tutoring sits happily in the middle of all that. It keeps me close to subjects I love, and the games give me an excuse to build something new with every student.",
+        "Alongside tutoring, I work as a self-employed developer building AI platforms for clients. I previously founded TreeNav, a digital guide and mapping platform for outdoor visitor attractions, and have built several other web platforms, including a behavioural economics research tool.",
+        "I've also completed work experience in economics and finance. During my gap year I'm applying to university and travelling where possible.",
+        "Tutoring brings these interests together: it lets me keep working with subjects I enjoy, and to use what I've learnt about building software to make learning more engaging for my students.",
       ],
     },
     contact: {
@@ -293,7 +293,7 @@ const content: Record<Language, PageContent> = {
       backgroundLine: "中爱家庭背景 · 生于北京",
       subtitle: "数学与科学辅导，从 11+ 到 A Level",
       introduction: [
-        "我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年，以自由职业者身份开发 AI 平台。我提供数学和科学的线上辅导，从 11+ 和 Common Entrance 一直到 A Level、SAT 和 TMUA。",
+        "我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年。我为准备 11+、Common Entrance、GCSE 和 A Level，以及 SAT 和 TMUA 的学生提供数学和科学线上辅导。",
         "我并不是职业教师。我的优势更多来自于自己刚刚经历过这些课程和考试，因此对现在的课程内容、复习过程、考试压力，以及学生容易卡住的地方仍有非常直接的认识。",
       ],
       credentials: "A Level 四门 A* · SAT Math 首考 800/800 · GCSE 八门 9 分",
@@ -307,9 +307,9 @@ const content: Record<Language, PageContent> = {
     why: {
       heading: "我能提供什么",
       paragraphs: [
-        "我2026年6月才刚刚中学毕业，所以对这些考试仍然记忆犹新：哪个知识点要学三遍才真正明白，哪种复习方法其实是浪费时间，以及“课堂上听懂”和“考试时在时间压力下做对”之间那段奇怪的距离。",
-        "我不是持证教师，也不会假装是。我只是比学生早几年走过同一条路，而且至今仍然觉得这些学科非常有意思。我希望我的学生也能有同样的感受。",
-        "成绩当然重要。但我更希望学生在结束辅导时，是想继续学下去，而不只是松了一口气。在我看来，成绩往往会跟着兴趣而来，而不是反过来。",
+        "我于2026年6月中学毕业，因此对现行的考试和课程大纲非常熟悉。我清楚学生通常觉得哪些知识点最难、哪些复习方法真正有效，也明白“课堂上听懂”与“在考试中独立解答陌生题目”之间的差别。",
+        "我不是持证教师。我能提供的是对同一条学习道路的近期亲身经验，以及对这些学科真诚的热爱，并希望把这份热爱传递给学生。",
+        "好成绩很重要，我也非常重视。同时我发现，当学生真正喜欢一门学科、明白学习它的意义时，往往会更加投入，取得更好的成绩。因此，培养学习兴趣是我辅导中的核心部分。",
       ],
     },
     academic: {
@@ -420,26 +420,26 @@ const content: Record<Language, PageContent> = {
     tutoring: {
       heading: "我的辅导方式",
       paragraphs: [
-        "我不会让每个学生都走同一套预先写好的课程。每个学生卡住的地方都不一样，所以我首先要找到问题在哪里，之后的计划也会随着学生的进步而调整。",
-        "对于年龄较大的学生，课上大部分时间是提问：为什么走这一步？你在假设什么？如果这个数字变了会怎样？你怎么知道自己的答案是不是错了？这是一种苏格拉底式的习惯，也是我所知道的、判断学生是真正理解了一个概念，还是只记住了某类题目做法的最快方法。",
-        "年龄较小的学生则不一样。一个十岁的孩子往往还没有理由去在乎分数，在他找到理由之前就塞给他大量练习题，通常效果不好。所以我会先了解学生本人：他喜欢什么，没人逼他学习的时候他会做什么。然后我会在这些兴趣里寻找藏在其中的数学和科学，配合一些小小的奖励，以及很多值得讨论的问题。一旦好奇心被激发出来，概念和练习都会容易吸收得多。",
-        "游戏是其中很重要的一部分。我目前的工作是开发 AI 平台，之前也自己开发过 TreeNav 这个应用，所以我可以比较快地把一节课的内容变成一个小游戏。游戏由学生和我一起设计：如果他喜欢足球，题目可能变成点球；如果他喜欢太空，每答对一题也许就能为火箭加一次燃料。游戏背后其实都是考试风格的题目，等学生熟悉之后，我们再把同样的能力用到真正的历年真题上。",
-        "临近考试时，重点会转向时间分配、答题技巧，以及那些反复出现的错误。",
+        "我不采用固定的课程安排。每个学生的难点都不同，所以我会先了解学生目前的水平，再根据他的进步不断调整计划。",
+        "对于年龄较大的学生，我主要通过提问来教学：请他们解释每一步的理由、所做的假设，以及如何检验答案。这种苏格拉底式的方法能很快看出学生是真正理解了概念，还是只记住了某类熟悉题目的做法。",
+        "对于年龄较小的学生，我会先培养他们对学科的兴趣。很多孩子还没有意识到数学和科学为什么值得学习，而单靠练习题很难改变这一点。我会花时间了解每一位学生，把知识点和他们已经喜欢的事物联系起来，并通过小奖励、谜题和游戏让学习变得有趣。兴趣建立起来之后，新的概念和日常练习都会容易得多。",
+        "游戏是我教学方法中很有特色的一部分。除了辅导，我也开发软件和 AI 工具，因此可以围绕课上内容制作简短的学习游戏。学生会根据自己的兴趣参与设计，而游戏中的题目都是考试风格的。等学生有了信心，我们再过渡到真正的历年真题。",
+        "临近考试时，重点会转向时间分配、答题技巧，以及经常重复出现的错误。",
       ],
       betweenHeading: "课外沟通",
       betweenParagraphs: [
-        "我不希望辅导只是每周的一个小时。我会努力真正了解每一位学生，学生遇到问题，或者想多做一些练习时，随时都可以给我发消息。我会尽快回复；如果找不到合适的资料，我会去找，或者自己做一份。",
-        "我的免费学习资源页面按知识点整理了我会推荐的笔记、真题和模拟实验。我们一起做的游戏也会放在那里，学生可以在课外自己玩（最好玩到忘了这其实是作业）。",
-        "我也很乐意与家长保持沟通，让我们都了解学生在学校的情况，以及接下来需要注意什么。",
+        "我希望与每位学生建立超越每周课堂的紧密联系。学生遇到问题或希望多做练习时，随时可以给我发消息。我会尽快回复，为他们推荐合适的资料，必要时也会专门准备新的练习。",
+        "我的免费学习资源页面按阶段和知识点整理，包括推荐的笔记、历年真题和互动模拟实验。我们一起制作的游戏也会放在那里，方便学生课后自主练习。",
+        "我也很乐意定期向家长反馈学习进展，以及接下来的学习重点。",
       ],
       parentNote: "对未成年学生，我也很欢迎家长参与最初目标的沟通，并在之后需要时了解整体学习情况；但具体学习过程仍会尽量让学生自己承担责任、建立独立性。",
     },
     about: {
       heading: "关于我",
       paragraphs: [
-        "我现在是自由职业者，为客户开发 AI 平台。在此之前，我开发了 TreeNav，一个为户外景点提供数字导览和地图的平台；之后也做过不少小型平台，从行为经济学实验室，到预测钓鱼能钓到多少鱼的模型。",
-        "工作之外，我读哲学和经济学，弹钢琴，也会跑一些远得有点不太理智的长跑。我曾在经济和金融领域做过工作体验，今年我正在申请大学，并在条件允许时旅行。",
-        "辅导正好处在这一切的中间：它让我继续接触自己热爱的学科，而那些游戏也让我有理由和每一位学生一起做出新的东西。",
+        "除了辅导，我也以自由职业者身份为客户开发 AI 平台。我曾创办 TreeNav，一个为户外景点提供数字导览和地图的平台，也开发过其他几个网络平台，包括一个行为经济学研究工具。",
+        "我曾在经济和金融领域完成工作体验。间隔年期间，我正在申请大学，并在条件允许时旅行。",
+        "辅导把这些兴趣结合在一起：让我继续接触自己喜欢的学科，也能把开发软件的经验用于让学生的学习更加有趣。",
       ],
     },
     contact: {
