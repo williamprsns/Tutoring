@@ -770,11 +770,13 @@ function Contact({
 function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const text = useMemo(() => content[language], [language]);
+  const [location] = useLocation();
+  const onResources = location.startsWith("/resources");
 
   useEffect(() => {
     window.localStorage.setItem("william-language", language);
     document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
-    document.title = text.metaTitle;
+    if (!onResources) document.title = text.metaTitle;
     document
       .querySelector('meta[name="description"]')
       ?.setAttribute("content", text.metaDescription);
@@ -793,7 +795,7 @@ function App() {
     document
       .querySelector('meta[property="og:locale"]')
       ?.setAttribute("content", language === "zh" ? "zh_CN" : "en_GB");
-  }, [language, text.metaDescription, text.metaTitle]);
+  }, [language, onResources, text.metaDescription, text.metaTitle]);
 
   function handleLanguageChange(nextLanguage: Language) {
     if (nextLanguage === language) return;
