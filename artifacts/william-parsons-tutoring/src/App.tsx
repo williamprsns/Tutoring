@@ -84,7 +84,7 @@ const content: Record<Language, PageContent> = {
     name: "William Parsons",
     metaTitle: "William Parsons | Online GCSE, A-Level & SAT Tutoring",
     metaDescription:
-      "Online tutoring in A-Level Mathematics, Further Mathematics, Physics and Economics, GCSE Mathematics and SAT Math, informed by recent exam experience.",
+      "Online maths and science tutoring from 11+ and Common Entrance to GCSE, A-Level, SAT and TMUA, with games built around each student and free study resources.",
     languageLabel: "Language",
     languageOptions: { en: "EN", zh: "中文" },
     nav: {
@@ -96,9 +96,9 @@ const content: Record<Language, PageContent> = {
     hero: {
       eyebrow: "Online tutoring",
       backgroundLine: "Irish–Chinese background · born in Beijing",
-      subtitle: "Maths, Further Maths, Physics, Economics & SAT tutoring",
+      subtitle: "Maths & science tutoring, from 11+ to A-Level",
       introduction: [
-        "I'm currently taking a gap year after leaving Eton College in 2026. I offer online tutoring to GCSE, A-Level and SAT students, particularly where I think my recent experience of the same exams can be useful.",
+        "I left Eton College in 2026 and I'm taking a gap year, building AI platforms as a freelancer. I tutor maths and science online, from 11+ and Common Entrance up to A-Level, the SAT and the TMUA.",
       ],
       credentials: "4 A*s at A Level · 800/800 SAT Math · 8 grade 9s at GCSE",
       cta: "Get in touch",
@@ -111,9 +111,9 @@ const content: Record<Language, PageContent> = {
     why: {
       heading: "Why I tutor",
       paragraphs: [
-        "I only recently finished school myself, which is a large part of what I think I can offer as a tutor.",
-        "I remember what it feels like to encounter these topics for the first time, prepare for the current specifications, work out which revision techniques actually help, and make the transition from understanding a topic in class to being able to answer difficult questions under exam conditions.",
-        "I'm not a qualified teacher and don't try to present myself as one. Instead, I hope to be a useful additional source of explanation, questioning and support for students who would benefit from someone slightly further along the same path.",
+        "I only finished school in June 2026, so I still remember these exams from the inside: the topic that took three attempts to click, the revision that turned out to be a wasted evening, and the odd gap between understanding something in class and answering it against the clock.",
+        "I'm not a qualified teacher, and I won't pretend to be one. I'm someone a few years further along the same path who still finds these subjects fascinating, and I'd like my students to find them fascinating too.",
+        "Grades matter, of course. But I'd rather a student finished with me wanting to carry on with the subject than merely relieved it's over. In my experience the grades tend to follow the wanting, not the other way round.",
       ],
     },
     academic: {
@@ -200,6 +200,12 @@ const content: Record<Language, PageContent> = {
             "Economic reasoning, chains of analysis, diagrams, application, evaluation and essay structure.",
         },
         {
+          name: "11+ and 13+ Maths & Science",
+          result: "ISEB Pre-Test · Common Entrance",
+          description:
+            "For younger students, including those aiming for schools like Eton: the Pre-Test and Common Entrance syllabus, taught through games, puzzles and their own interests.",
+        },
+        {
           name: "GCSE Mathematics",
           result: "Grade 9",
           description:
@@ -211,30 +217,37 @@ const content: Record<Language, PageContent> = {
           description:
             "Particularly relevant to UK or international students applying to American universities who are strong at maths but unfamiliar with Digital SAT strategy and question style.",
         },
+        {
+          name: "TMUA",
+          result: "Top quintile at Queens', Cambridge",
+          description:
+            "Speed, logic and proof for Paper 2, and the resources that actually helped me, for Cambridge, LSE, Imperial and other applicants.",
+        },
       ],
       note: "These are the specifications I studied myself. I'm happy to discuss closely related exam boards where the underlying content overlaps, but will always be clear about where I have direct experience.",
     },
     tutoring: {
       heading: "How I tutor",
       paragraphs: [
-        "I don't follow a comprehensive pre-written programme with every student. I would rather work out what is actually preventing that particular student from progressing and adapt as that changes over time.",
-        "A large part of my approach is therefore based on questions. Rather than spending an hour talking at a student, I'll ask them to explain why they took a particular step, what assumption they are making, what would happen if part of the problem changed, or how they might check whether their answer makes sense.",
-        "This is partly a Socratic approach: questioning is often the easiest way to discover whether somebody genuinely understands an idea or has simply learnt a procedure for answering a familiar type of question.",
-        "Some lessons might therefore involve going back and rebuilding an idea from first principles. Others might consist almost entirely of difficult exam questions. Near an exam, the emphasis might move towards timing, technique and recurring mistakes.",
-        "Where useful, I'll suggest targeted material or questions to work through outside lessons rather than setting work for the sake of it.",
+        "I don't follow a pre-written programme. Every student gets stuck somewhere different, so my first job is to find out where, and the plan changes as they do.",
+        "With older students, most of a lesson is questions. Why did you take that step? What are you assuming? What happens if this number changes? How would you know if your answer were wrong? It's a Socratic habit, and it's the quickest way I know to tell whether someone understands an idea or has only learnt the routine for a familiar question.",
+        "Younger students are different. A ten-year-old often has no reason yet to care about fractions, and stuffing them with practice questions before they have one rarely works. So I start with the student: what they love and what they do when nobody's making them work. Then I look for the maths and science hiding inside it, with small rewards along the way and plenty of questions worth arguing about. Once the curiosity is there, the concepts and the practice go in far more easily.",
+        "Games are a big part of this. My work at the moment is building AI platforms, and I built my own app, TreeNav, before that, so I can turn a lesson into a small game quite quickly. The student designs it with me. If they love football, the questions might become penalties; if they love space, each right answer might fuel a rocket. Underneath, they're exam-style questions, and once they're comfortable we take the same skills on to real past papers.",
+        "Near an exam the emphasis shifts to timing, technique, and the mistakes that keep coming back.",
       ],
       betweenHeading: "Between lessons",
       betweenParagraphs: [
-        "I also don't want the relationship to exist for only one hour each week. Students are welcome to send me short questions if they get stuck between lessons, and I'm happy to stay in contact with parents where appropriate so that I understand how things are progressing at school and what might need attention next.",
-        "Obviously this isn't intended to mean 24-hour instant support, but I want students to feel comfortable asking for help rather than saving every small problem until the next lesson.",
+        "I'd like to be more than an hour a week. I try to get to know my students properly, and they're welcome to message me whenever they're stuck or want something more to practise. I'll reply as quickly as I can, and if the right resource doesn't exist, I'll find it or make it.",
+        "Every topic has a page in my free study resources, with the notes, papers and simulations I'd point a student to. Any game we build together goes there too, so they can play it in their own time (and, ideally, forget it was ever homework).",
+        "I'm happy to keep parents in the loop as well, so we both know how things are going at school and what needs attention next.",
       ],
     },
     about: {
       heading: "A little about me",
       paragraphs: [
-        "Outside schoolwork, most of my interests sit somewhere around economics, mathematics, finance, technology and building things.",
-        "I've undertaken work experience across economics and finance and built TreeNav, a digital guide and mapping platform for outdoor visitor attractions. During my gap year I'm continuing these interests, working on my university applications and travelling where possible.",
-        "Tutoring fits naturally alongside that: it lets me keep working with subjects I genuinely enjoy while hopefully making the rather recent experience I've gained useful to somebody else.",
+        "These days I work for myself, building AI platforms for clients. Before that I built TreeNav, a digital guide and map for outdoor visitor attractions, and I've made a fair few smaller platforms since, from a behavioural economics laboratory to a model of how many fish you'll catch.",
+        "Outside work I read philosophy and economics, play the piano, and run rather further than is strictly sensible. I've also done work experience in economics and finance, and this year I'm applying to university and travelling where I can.",
+        "Tutoring sits happily in the middle of all that. It keeps me close to subjects I love, and the games give me an excuse to build something new with every student.",
       ],
     },
     contact: {
@@ -266,7 +279,7 @@ const content: Record<Language, PageContent> = {
     name: "William Parsons",
     metaTitle: "William Parsons｜英国中学课程线上辅导",
     metaDescription:
-      "提供英国 A Level 数学、进阶数学、物理、经济、GCSE 数学及 SAT Math 线上辅导，结合近期亲身学习与考试经验。",
+      "提供从 11+、Common Entrance 到 GCSE、A Level、SAT 和 TMUA 的数学与科学线上辅导，并为每位学生设计学习游戏、提供免费学习资源。",
     languageLabel: "语言",
     languageOptions: { en: "EN", zh: "中文" },
     nav: {
@@ -278,9 +291,9 @@ const content: Record<Language, PageContent> = {
     hero: {
       eyebrow: "线上辅导",
       backgroundLine: "中爱家庭背景 · 生于北京",
-      subtitle: "英国中学课程与考试辅导",
+      subtitle: "数学与科学辅导，从 11+ 到 A Level",
       introduction: [
-        "我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年。我主要为正在学习英国中学课程的学生提供数学、进阶数学、物理、经济以及 SAT Math 的线上辅导。",
+        "我于2026年从英国伊顿公学（Eton College）毕业，目前处于间隔年，以自由职业者身份开发 AI 平台。我提供数学和科学的线上辅导，从 11+ 和 Common Entrance 一直到 A Level、SAT 和 TMUA。",
         "我并不是职业教师。我的优势更多来自于自己刚刚经历过这些课程和考试，因此对现在的课程内容、复习过程、考试压力，以及学生容易卡住的地方仍有非常直接的认识。",
       ],
       credentials: "A Level 四门 A* · SAT Math 首考 800/800 · GCSE 八门 9 分",
@@ -294,10 +307,9 @@ const content: Record<Language, PageContent> = {
     why: {
       heading: "我能提供什么",
       paragraphs: [
-        "我自己才刚刚结束英国的中学学习，所以我能提供的帮助与经验丰富的职业教师并不完全相同。",
-        "我还很清楚地记得第一次接触这些内容时哪些地方最难理解，也记得从“课堂上听懂”到“能够在考试中独立解决陌生题目”之间存在多大的差别。",
-        "我熟悉最近的课程、考试题型、复习方式以及备考时容易浪费时间的地方。我希望自己可以成为学校课堂之外的一个补充：帮助学生把没有真正想明白的地方找出来，再一步一步解决。",
-        "我并不是持证教师，也不希望把自己包装成职业教育专家。对一些学生而言，我的价值恰恰在于，我只是比他们早几年经历了同样的学习和考试过程。",
+        "我2026年6月才刚刚中学毕业，所以对这些考试仍然记忆犹新：哪个知识点要学三遍才真正明白，哪种复习方法其实是浪费时间，以及“课堂上听懂”和“考试时在时间压力下做对”之间那段奇怪的距离。",
+        "我不是持证教师，也不会假装是。我只是比学生早几年走过同一条路，而且至今仍然觉得这些学科非常有意思。我希望我的学生也能有同样的感受。",
+        "成绩当然重要。但我更希望学生在结束辅导时，是想继续学下去，而不只是松了一口气。在我看来，成绩往往会跟着兴趣而来，而不是反过来。",
       ],
     },
     academic: {
@@ -383,6 +395,11 @@ const content: Record<Language, PageContent> = {
           description: "可以帮助学生梳理经济逻辑、因果链、图表、应用、评价以及 Essay 结构，尤其关注如何把“有想法”转化成真正能够得分的答案。",
         },
         {
+          name: "11+ 与 13+ 数学和科学",
+          result: "ISEB Pre-Test · Common Entrance",
+          description: "适合年龄较小的学生，包括目标为伊顿等学校的学生：通过游戏、谜题和他们自己的兴趣来学习 Pre-Test 和 Common Entrance 的内容。",
+        },
+        {
           name: "GCSE 数学",
           result: "Grade 9",
           description: "可以从补足基础开始，也可以帮助已经成绩不错的学生进一步冲击 8–9 分。",
@@ -392,33 +409,37 @@ const content: Record<Language, PageContent> = {
           result: "800/800 · 首考",
           description: "尤其适合在英国或国际学校就读、数学基础不错，但对 Digital SAT 的题型、时间安排或答题策略不熟悉的学生。",
         },
+        {
+          name: "TMUA",
+          result: "剑桥皇后学院申请者最高 20%",
+          description: "Paper 2 的速度、逻辑与证明，以及真正帮到我的备考资源，适合申请剑桥、LSE、帝国理工等大学的学生。",
+        },
       ],
       note: "如果您不确定孩子目前学习的是哪个考试局（Exam Board），或者不知道我是否适合他的课程，也没有关系。可以先把课程名称、最近的一份试卷或正在学习的内容告诉我，我会坦率地说明哪些方面我可以帮助，哪些方面可能更适合找其他老师。",
     },
     tutoring: {
       heading: "我的辅导方式",
       paragraphs: [
-        "我不会要求每个学生都按照同一套完整课程从头走到尾。学校已经在提供课程，我更希望找到这个学生此刻真正需要帮助的地方。",
-        "所以在课上，我会问很多问题。我可能会让学生解释为什么选择某一步、某个公式为什么可以使用、如果条件发生变化答案会怎样改变，或者他们如何自己检查一个答案是否合理。",
-        "这样做的目的并不是故意增加难度，而是判断学生到底是“真正理解了”，还是只是记住了一种熟悉题型的做法。",
-        "这和苏格拉底式的提问有一些相似：通过不断追问，找到思维真正断开的那个位置。一旦找到，往往比单纯再讲一遍整个章节有效得多。",
-        "因此，每次课可能很不一样。有时需要从最基础的概念重新建立理解；有时可以直接集中做高难度考试题；临近考试时，也可能主要处理时间分配、答题技巧和反复出现的失分问题。",
-        "如果有必要，我也会在课后给学生一些有针对性的题目或材料，但不会为了“布置作业”而布置大量练习。",
+        "我不会让每个学生都走同一套预先写好的课程。每个学生卡住的地方都不一样，所以我首先要找到问题在哪里，之后的计划也会随着学生的进步而调整。",
+        "对于年龄较大的学生，课上大部分时间是提问：为什么走这一步？你在假设什么？如果这个数字变了会怎样？你怎么知道自己的答案是不是错了？这是一种苏格拉底式的习惯，也是我所知道的、判断学生是真正理解了一个概念，还是只记住了某类题目做法的最快方法。",
+        "年龄较小的学生则不一样。一个十岁的孩子往往还没有理由去在乎分数，在他找到理由之前就塞给他大量练习题，通常效果不好。所以我会先了解学生本人：他喜欢什么，没人逼他学习的时候他会做什么。然后我会在这些兴趣里寻找藏在其中的数学和科学，配合一些小小的奖励，以及很多值得讨论的问题。一旦好奇心被激发出来，概念和练习都会容易吸收得多。",
+        "游戏是其中很重要的一部分。我目前的工作是开发 AI 平台，之前也自己开发过 TreeNav 这个应用，所以我可以比较快地把一节课的内容变成一个小游戏。游戏由学生和我一起设计：如果他喜欢足球，题目可能变成点球；如果他喜欢太空，每答对一题也许就能为火箭加一次燃料。游戏背后其实都是考试风格的题目，等学生熟悉之后，我们再把同样的能力用到真正的历年真题上。",
+        "临近考试时，重点会转向时间分配、答题技巧，以及那些反复出现的错误。",
       ],
       betweenHeading: "课外沟通",
       betweenParagraphs: [
-        "我也不希望辅导只存在于每周固定的一小时里。如果学生在两次课之间遇到一个简短的问题，可以发给我；很多时候，一个及时的小提示就可以避免一个问题拖上一整周。",
-        "如果家长希望了解整体进度，我也愿意保持适当沟通，尤其是在考试前、学校反馈发生变化，或者学习重点需要调整的时候。",
-        "当然，这并不代表 24 小时即时回复，而是希望学生遇到问题时可以比较自然地寻求帮助。",
+        "我不希望辅导只是每周的一个小时。我会努力真正了解每一位学生，学生遇到问题，或者想多做一些练习时，随时都可以给我发消息。我会尽快回复；如果找不到合适的资料，我会去找，或者自己做一份。",
+        "我的免费学习资源页面按知识点整理了我会推荐的笔记、真题和模拟实验。我们一起做的游戏也会放在那里，学生可以在课外自己玩（最好玩到忘了这其实是作业）。",
+        "我也很乐意与家长保持沟通，让我们都了解学生在学校的情况，以及接下来需要注意什么。",
       ],
       parentNote: "对未成年学生，我也很欢迎家长参与最初目标的沟通，并在之后需要时了解整体学习情况；但具体学习过程仍会尽量让学生自己承担责任、建立独立性。",
     },
     about: {
       heading: "关于我",
       paragraphs: [
-        "在学校课程之外，我最感兴趣的领域大多与经济、数学、金融、科技以及自己动手做项目有关。",
-        "我曾在经济与金融相关机构进行工作体验，也自己开发过 TreeNav——一个为户外景点提供地图、路线和内容介绍的数字平台。",
-        "间隔年期间，我会继续这些兴趣、准备大学申请，并在条件允许时旅行和接触不同的环境。做辅导对我来说也很自然：既可以继续接触我真正喜欢的学科，也可以把自己不久前才获得的学习经验真正用到别人身上。",
+        "我现在是自由职业者，为客户开发 AI 平台。在此之前，我开发了 TreeNav，一个为户外景点提供数字导览和地图的平台；之后也做过不少小型平台，从行为经济学实验室，到预测钓鱼能钓到多少鱼的模型。",
+        "工作之外，我读哲学和经济学，弹钢琴，也会跑一些远得有点不太理智的长跑。我曾在经济和金融领域做过工作体验，今年我正在申请大学，并在条件允许时旅行。",
+        "辅导正好处在这一切的中间：它让我继续接触自己热爱的学科，而那些游戏也让我有理由和每一位学生一起做出新的东西。",
       ],
     },
     contact: {
