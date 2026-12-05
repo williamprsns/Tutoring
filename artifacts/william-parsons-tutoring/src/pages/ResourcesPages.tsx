@@ -19,6 +19,21 @@ import { SmartSearch } from "@/components/SmartSearch";
 
 /* Shared helpers ------------------------------------------------------------ */
 
+function ChineseNote() {
+  let zh = false;
+  try {
+    zh = window.localStorage.getItem("william-language") === "zh";
+  } catch {
+    zh = false;
+  }
+  if (!zh) return null;
+  return (
+    <p className="zh-note" lang="zh-CN" data-testid="text-zh-note">
+      学习资源页面目前以英文呈现，因为这里推荐的笔记、真题和练习本身都是英文资料，也与英国考试的实际语言一致。如有任何问题，欢迎用中文联系我。
+    </p>
+  );
+}
+
 type OpenSim = { slug: string; title: string; tryThis: string } | null;
 
 function useSimPlayer() {
@@ -425,6 +440,7 @@ export function ResourcesHome() {
   return (
     <div className="resources-page">
       <section className="resources-hero">
+        <ChineseNote />
         <p className="eyebrow">Resources</p>
         <h1>Study resources</h1>
         <p className="resources-lede">
@@ -535,6 +551,7 @@ export function LevelPage() {
         <SmartSearch onOpenSim={player.open} />
       </div>
 
+      <ChineseNote />
       <section className="resources-hero">
         <p className="eyebrow">
           <span aria-hidden="true">{level.emoji}</span> {level.ages}
