@@ -604,8 +604,6 @@ const thirteenPlus: Level = {
         "Some boys are offered a Waiting List place instead, and are reassessed with another interview and online test in the summer of Year 7.",
         "There are no official past papers for the List Test. The best preparation is broad: confident mental maths, unfamiliar puzzles, wide reading and being comfortable explaining your thinking out loud.",
       ],
-      personal:
-        "I sat the Eton entrance test myself, though I honestly can't remember whether I prepared for it at all.",
       links: [
         {
           name: "Eton admissions: Years 9–13",
