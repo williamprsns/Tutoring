@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearch } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import {
   getLevel,
   levels,
@@ -18,6 +18,36 @@ import { games, gamesFor } from "@/data/games";
 import { SmartSearch } from "@/components/SmartSearch";
 
 /* Shared helpers ------------------------------------------------------------ */
+
+// Counts in-app page changes so "Back" only uses browser history when the
+// previous page was part of this site; otherwise it goes to the resources home.
+let inAppNavigations = 0;
+
+export function NavTracker() {
+  const [location] = useLocation();
+  const searchString = useSearch();
+  useEffect(() => {
+    inAppNavigations += 1;
+  }, [location, searchString]);
+  return null;
+}
+
+function BackButton() {
+  const [, setLocation] = useLocation();
+  return (
+    <button
+      type="button"
+      className="back-button"
+      onClick={() => {
+        if (inAppNavigations > 1 && window.history.length > 1) window.history.back();
+        else setLocation("/resources");
+      }}
+      data-testid="button-back"
+    >
+      <span aria-hidden="true">←</span> Back
+    </button>
+  );
+}
 
 function ChineseNote() {
   let zh = false;
@@ -543,6 +573,7 @@ export function LevelPage() {
   return (
     <div className="resources-page">
       <div className="resources-topbar">
+        <BackButton />
         <nav className="breadcrumb" aria-label="Breadcrumb">
           <Link href="/resources">Resources</Link>
           <span aria-hidden="true"> / </span>

@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { submitContactMessage } from "@workspace/api-client-react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
-import { LevelPage, ResourcesHome } from "@/pages/ResourcesPages";
+import { LevelPage, NavTracker, ResourcesHome } from "@/pages/ResourcesPages";
 
 type Language = "en" | "zh";
 type Paragraph = string | TextPart[];
@@ -867,6 +867,7 @@ function AppWithRouter() {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   return (
     <Router base={base}>
+      <NavTracker />
       <App />
     </Router>
   );

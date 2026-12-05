@@ -1637,3 +1637,34 @@ strong {
   font-size: 0.92rem;
   line-height: 1.7;
 }
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px 6px 11px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.back-button:hover {
+  border-color: hsl(var(--primary));
+}
+
+.back-button:hover span {
+  transform: translateX(-2px);
+}
+
+.back-button span {
+  transition: transform 120ms ease;
+}
+
+.resources-topbar .breadcrumb {
+  margin-right: auto;
+}
