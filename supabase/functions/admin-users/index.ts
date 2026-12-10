@@ -18,14 +18,15 @@ Deno.serve(async (req) => {
   // (to the tutor's own address only) that sets a new password on /portal/password.
   if (body.action === "tutor_code") {
     const email = await setting(db, "tutor_email", "studio@williamparsons.me");
-    const { count } = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "tutor");
-    if ((count ?? 0) === 0) {
+    // Create the tutor account for this address the first time (whatever other accounts exist).
+    let { data: link, error: e2 } = await db.auth.admin.generateLink({ type: "recovery", email });
+    if (e2 && /not found/i.test(e2.message)) {
       const { data: created, error } = await db.auth.admin.createUser({ email, email_confirm: true, password: crypto.randomUUID() + "Aa1!" });
       if (error || !created.user) return json({ error: error?.message ?? "Could not create the tutor" }, 500);
       await db.from("profiles").insert({ id: created.user.id, role: "tutor", display_name: "William Parsons", username: "william" });
+      ({ data: link, error: e2 } = await db.auth.admin.generateLink({ type: "recovery", email }));
     }
-    const { data: link, error: e2 } = await db.auth.admin.generateLink({ type: "recovery", email });
-    if (e2) return json({ error: e2.message }, 500);
+    if (e2 || !link) return json({ error: e2?.message ?? "Could not make a code" }, 500);
     const site = await setting(db, "site_url", "https://tutoring.williamparsons.me");
     await sendMail(db, {
       to: [email],
