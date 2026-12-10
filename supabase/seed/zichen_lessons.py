@@ -113,7 +113,7 @@ for i, l in enumerate(L, 1):
   insert into public.assignment_keys (assignment_id, answers) values (v_a, {esc(json.dumps(answers, ensure_ascii=False))}::jsonb);"""
     out.append(qset(f"Lesson {i} practice", "practice", l["practice"]))
     out.append(f"""  insert into public.assignments (student_id, kind, subject, title, instructions, url, due_at, lesson_id, points)
-  values (v_id, 'game', {esc(l['subject'] if l['subject'] != 'Interview' else 'Mixed')}, {esc(l['game'].replace('-', ' ').title())}, 'Reach the finish in 60 seconds. Try to beat your best score three times.', '/games/{l['game']}/', {due}, v_lesson, 10);""")
+  values (v_id, 'game', {esc(l['subject'] if l['subject'] != 'Interview' else 'Mixed')}, {esc(l['game'].replace('-', ' ').title())}, 'Reach the finish in 60 seconds. Try to beat your best score three times.', '/games/{l['game']}/index.html', {due}, v_lesson, 10);""")
     if l["sim"]:
         out.append(f"""  insert into public.assignments (student_id, kind, subject, title, instructions, url, source, due_at, lesson_id, points)
   values (v_id, 'simulation', {esc(l['subject'])}, {esc(l['sim'][1])}, 'Explore for 10 minutes. Write down one thing that surprised you to tell William.', 'https://phet.colorado.edu/sims/html/{l['sim'][0]}/latest/{l['sim'][0]}_all.html?locale=en', 'PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)', {due}, v_lesson, 10);""")

@@ -3,7 +3,7 @@
 //
 // To add a game:
 //   1. Put the built game somewhere public (for example public/games/<slug>/index.html
-//      in this site, which is served at /games/<slug>/, or any hosted URL).
+//      in this site; link to /games/<slug>/index.html, since the host sends bare folder URLs to the home page).
 //   2. Add an entry below. `topic` must match the topic name in resources.ts exactly
 //      (e.g. "Fractions, decimals and percentages"). Leave it out to show the game
 //      at subject level.
@@ -35,7 +35,7 @@ export const games: Game[] = [
     subject: "maths",
     topic: "Calculation",
     description: "Race a length of the pool by adding split times, turning seconds into minutes and working out pace.",
-    url: "/games/swim-splits/",
+    url: "/games/swim-splits/index.html",
     emoji: "🏊",
     added: "2026-12-10",
   },
@@ -46,7 +46,7 @@ export const games: Game[] = [
     subject: "maths",
     topic: "Geometry",
     description: "Name the shape, find the missing angle and measure areas to reach the treasure.",
-    url: "/games/polygon-hunter/",
+    url: "/games/polygon-hunter/index.html",
     emoji: "🔺",
     added: "2026-12-10",
   },
@@ -57,7 +57,7 @@ export const games: Game[] = [
     subject: "science",
     topic: "Forces and simple machines",
     description: "Push, pull, balance: work out the forces to dribble the ball into the goal.",
-    url: "/games/hockey-forces/",
+    url: "/games/hockey-forces/index.html",
     emoji: "🏑",
     added: "2026-12-10",
   },
@@ -68,7 +68,7 @@ export const games: Game[] = [
     subject: "maths",
     topic: "Fractions, decimals and percentages",
     description: "Score runs with fractions, decimals and percentages. Every right answer is a run.",
-    url: "/games/fraction-cricket/",
+    url: "/games/fraction-cricket/index.html",
     emoji: "🏏",
     added: "2026-12-10",
   },
@@ -79,7 +79,7 @@ export const games: Game[] = [
     subject: "maths",
     topic: "Factors, multiples and primes",
     description: "Spot the primes, find common factors and multiples, and beat the clock.",
-    url: "/games/prime-time/",
+    url: "/games/prime-time/index.html",
     emoji: "⏱️",
     added: "2026-12-10",
   },
@@ -90,7 +90,7 @@ export const games: Game[] = [
     subject: "maths",
     topic: "Algebra",
     description: "Keep the scales level: solve each equation and check it balances.",
-    url: "/games/balance-scales/",
+    url: "/games/balance-scales/index.html",
     emoji: "⚖️",
     added: "2026-12-10",
   },
@@ -101,7 +101,7 @@ export const games: Game[] = [
     subject: "reasoning",
     topic: "Verbal reasoning",
     description: "Crack sequences and secret codes to open the vault.",
-    url: "/games/pattern-breaker/",
+    url: "/games/pattern-breaker/index.html",
     emoji: "🧩",
     added: "2026-12-10",
   },
@@ -111,7 +111,7 @@ export const games: Game[] = [
     level: "11-plus",
     subject: "science",
     description: "Pitch, loudness and the speed of sound: get every note right.",
-    url: "/games/pitch-perfect/",
+    url: "/games/pitch-perfect/index.html",
     emoji: "🎵",
     added: "2026-12-10",
   },
@@ -122,7 +122,7 @@ export const games: Game[] = [
     subject: "maths",
     topic: "Ratio and proportion",
     description: "Share, scale and find the best buy to finish the bake.",
-    url: "/games/recipe-relay/",
+    url: "/games/recipe-relay/index.html",
     emoji: "🍪",
     added: "2026-12-10",
   },
@@ -132,7 +132,7 @@ export const games: Game[] = [
     level: "11-plus",
     subject: "maths",
     description: "Everything from the first nine games, mixed up. How far can you get?",
-    url: "/games/boss-level/",
+    url: "/games/boss-level/index.html",
     emoji: "👑",
     added: "2026-12-10",
   },
