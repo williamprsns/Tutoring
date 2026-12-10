@@ -36,7 +36,7 @@
     const a = (A * Math.PI) / 180, b = (B * Math.PI) / 180, base = 150, t = (base * Math.sin(b)) / Math.sin(a + b);
     const P = [0, 0], Q = [base, 0], R = [t * Math.cos(a), -t * Math.sin(a)];
     const xs = [P[0], Q[0], R[0]], ys = [P[1], Q[1], R[1]], minX = Math.min(...xs) - 30, maxX = Math.max(...xs) + 30, minY = Math.min(...ys) - 25, maxY = 25;
-    return svgWrap(`<polygon points="${pts([P, Q, R])}" ${STROKE}/><text x="${P[0] + 14}" y="-6">${A}°</text><text x="${Q[0] - 40}" y="-6">${B}°</text><text x="${R[0] - 5}" y="${R[1] + 22}" font-weight="bold" fill="#b91c1c">?</text>`,
+    return svgWrap(`<polygon points="${pts([P, Q, R])}" ${STROKE}/><text x="${P[0] + Math.cos(a / 2) * 42}" y="${-Math.sin(a / 2) * 42 + 5}" text-anchor="middle">${A}°</text><text x="${Q[0] - Math.cos(b / 2) * 42}" y="${-Math.sin(b / 2) * 42 + 5}" text-anchor="middle">${B}°</text><text x="${R[0] - 5}" y="${R[1] + 22}" font-weight="bold" fill="#b91c1c">?</text>`,
       `${minX} ${minY} ${maxX - minX} ${maxY - minY}`, `triangle with angles ${A} and ${B} degrees`);
   };
   const rectSvg = (l, w, unit) => { const s = Math.min(160 / l, 100 / w), W = l * s, H = w * s, x = (220 - W) / 2, y = (150 - H) / 2;
