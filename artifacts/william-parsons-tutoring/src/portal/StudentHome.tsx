@@ -64,7 +64,7 @@ export function StudentHome() {
             <p className="text-sm text-muted-foreground">{fmtWhen(next.starts_at)}</p>
             {next.focus && <p className="mt-2 text-sm">{next.focus}</p>}
             {next.plan && <p className="mt-2 whitespace-pre-line text-sm text-muted-foreground">{next.plan}</p>}
-            {next.meet_url && <a href={next.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">Join the lesson</a>}
+            {next.meet_url && <a href={next.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium !text-primary-foreground !no-underline">Join the lesson</a>}
           </div>
         ) : <p className={`${card} text-sm text-muted-foreground`}>Nothing booked yet.</p>}
         {lastDone?.homework && <p className="mt-2 text-sm"><span className="font-medium">Homework from last time:</span> {lastDone.homework}</p>}

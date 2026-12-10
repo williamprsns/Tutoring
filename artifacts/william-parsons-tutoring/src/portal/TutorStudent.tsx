@@ -228,7 +228,7 @@ function Progress({ studentId, skills, lessons, reload }: { studentId: string; s
         <label className={label}>Subject<input className={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} list="subjects" /></label>
         <label className={label}>Strand<input className={input} value={f.strand} onChange={(e) => setF({ ...f, strand: e.target.value })} placeholder="e.g. Fractions" /></label>
         <label className={label}>Skill<input className={input} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-        <datalist id="subjects">{["Maths", "Science", "Reasoning", "Interview", "English", ...subjects].map((s) => <option key={s} value={s} />)}</datalist>
+        <datalist id="subjects">{[...new Set(["Maths", "Science", "Reasoning", "Interview", "English", ...subjects])].map((s) => <option key={s} value={s} />)}</datalist>
         <button className={`${btn} sm:col-span-3`}>Add skill</button>
       </form>
     </div>

@@ -60,7 +60,7 @@ export function Shell({ title, children, back }: { title?: string; children: Rea
 
 export const card = "rounded-md border border-border bg-card p-4";
 export const input = "mt-1 block min-h-[44px] w-full rounded-md border border-input bg-card px-3 text-base outline-none focus:border-ring focus:ring-2 focus:ring-ring/20";
-export const btn = "inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50";
+export const btn = "inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-4 text-sm font-medium !text-primary-foreground !no-underline hover:opacity-90 disabled:opacity-50";
 export const btnGhost = "inline-flex min-h-[44px] items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-background disabled:opacity-50";
 export const label = "block text-sm";
 
