@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
-import type { Assignment, Attempt } from "./types";
+import type { Assignment, Attempt, QuestionNote } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
 
 export function Task({ id }: { id: string }) {
@@ -53,27 +53,62 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
   const [left, setLeft] = useState<number | null>(null);
   const [result, setResult] = useState<{ score: number; max: number; marked: Attempt["marked"] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Record<string, QuestionNote>>({});
   const submitting = useRef(false);
   const key = `wp-answers-${w.id}`;
+  // Time on each question: whenever he touches a question, the time since his last touch is added to it.
+  const timings = useRef<Record<string, number>>({});
+  const lastTouch = useRef<{ qid: string | null; at: number }>({ qid: null, at: Date.now() });
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
+
+  function touch(qid: string) {
+    const now = Date.now();
+    const gap = Math.min(now - lastTouch.current.at, 5 * 60000); // cap idle gaps at 5 minutes
+    const credit = lastTouch.current.qid ?? qid;
+    timings.current[credit] = (timings.current[credit] ?? 0) + gap;
+    lastTouch.current = { qid, at: now };
+  }
+
+  // Save progress to the server a moment after each change, so William can see it live in a lesson.
+  function queueSave() {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      if (attemptRef.current) void supabase.rpc("save_attempt_progress", { p_attempt: attemptRef.current, p_answers: answersRef.current, p_timings: timings.current });
+    }, 1200);
+  }
+  const attemptRef = useRef<string | null>(null);
 
   async function start() {
     setError(null);
     const { data, error: e } = await supabase.rpc("start_attempt", { p_assignment: w.id });
     const row = (data as { attempt_id: string; started_at: string }[] | null)?.[0];
     if (e || !row) { setError("Couldn't start. Try again."); return; }
+    attemptRef.current = row.attempt_id;
     setAttempt({ id: row.attempt_id, started: +new Date(row.started_at) });
-    try { setAnswers(JSON.parse(localStorage.getItem(key) ?? "{}")); } catch { /* fresh start */ }
+    lastTouch.current = { qid: null, at: Date.now() };
+    // Carry on from what was saved on the server (another device) and on this device.
+    const { data: saved } = await supabase.from("attempts").select("answers, timings").eq("id", row.attempt_id).maybeSingle();
+    timings.current = { ...((saved?.timings as Record<string, number>) ?? {}) };
+    let local: Record<string, string> = {};
+    try { local = JSON.parse(localStorage.getItem(key) ?? "{}"); } catch { /* fresh start */ }
+    setAnswers({ ...((saved?.answers as Record<string, string>) ?? {}), ...local });
   }
 
   async function submit() {
     if (!attempt || submitting.current) return;
     submitting.current = true;
-    const { data, error: e } = await supabase.rpc("submit_attempt", { p_attempt: attempt.id, p_answers: answers });
+    clearTimeout(saveTimer.current);
+    if (lastTouch.current.qid) touch(lastTouch.current.qid);
+    const { data, error: e } = await supabase.rpc("submit_attempt", { p_attempt: attempt.id, p_answers: answers, p_timings: timings.current });
     submitting.current = false;
     const row = (data as { score: number; max_score: number; marked: Attempt["marked"] }[] | null)?.[0];
     if (e || !row) { setError("Couldn't hand it in. Check your internet and press Hand in again."); return; }
     try { localStorage.removeItem(key); } catch { /* ignore */ }
     setResult({ score: row.score, max: row.max_score, marked: row.marked });
+    supabase.from("question_notes").select("*").eq("assignment_id", w.id).then(({ data: n }) =>
+      setNotes(Object.fromEntries(((n as QuestionNote[] | null) ?? []).map((x) => [x.question_id, x]))));
     onDone({ ...(last ?? ({} as Attempt)), id: attempt.id, score: row.score, max_score: row.max_score, marked: row.marked, answers, finished_at: new Date().toISOString() });
   }
 
@@ -91,9 +126,11 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
   }, [attempt, result]);
 
   function answer(qid: string, v: string) {
+    touch(qid);
     const next = { ...answers, [qid]: v };
     setAnswers(next);
     try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
+    queueSave();
   }
 
   if (result) {
@@ -111,6 +148,7 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
               <li key={q.id} className={card}>
                 <p className="whitespace-pre-line text-sm">{i + 1}. {q.prompt}</p>
                 <p className="mt-1 text-sm">Your answer: {answers[q.id] || "(blank)"} {m?.correct === true ? "✅" : m?.correct === false ? `❌ The answer is ${m.answer}` : "(William will mark this)"}</p>
+                {notes[q.id]?.note && <p className="mt-2 rounded-md bg-background px-3 py-2 text-sm"><span className="font-medium">William: </span>{notes[q.id].note}</p>}
               </li>
             );
           })}
@@ -156,7 +194,7 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
                 ))}
               </div>
             ) : (
-              <input aria-label={`Answer to question ${i + 1}`} className={input} inputMode={q.type === "number" ? "decimal" : "text"} value={answers[q.id] ?? ""} onChange={(e) => answer(q.id, e.target.value)} />
+              <input aria-label={`Answer to question ${i + 1}`} className={input} inputMode={q.type === "number" ? "decimal" : "text"} value={answers[q.id] ?? ""} onFocus={() => touch(q.id)} onChange={(e) => answer(q.id, e.target.value)} />
             )}
           </li>
         ))}

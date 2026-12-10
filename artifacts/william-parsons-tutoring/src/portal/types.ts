@@ -24,9 +24,19 @@ export type Lesson = {
 export type Skill = {
   id: string; student_id: string; subject: string; strand: string; title: string; detail: string | null;
   sort_order: number; status: SkillStatus; self_rating: number | null; lesson_id: string | null; updated_at: string;
+  topic_key: string | null;
 };
 
-export type Question = { id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string };
+export type LessonTopic = { lesson_id: string; skill_id: string; position: number };
+
+export type TopicStat = {
+  topic_key: string; subject: string; answered: number; correct: number; game_answered: number; work_answered: number;
+  avg_ms: number | null; recent_answered: number; recent_correct: number; last_at: string | null;
+};
+
+export type QuestionNote = { assignment_id: string; question_id: string; rag: "red" | "amber" | "green" | null; note: string; updated_at: string };
+
+export type Question = { id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string };
 
 export type Assignment = {
   id: string; student_id: string; kind: AssignmentKind; subject: string | null; title: string; instructions: string | null;
@@ -37,5 +47,5 @@ export type Assignment = {
 export type Attempt = {
   id: string; assignment_id: string; student_id: string; started_at: string; finished_at: string | null;
   answers: Record<string, string>; marked: Record<string, { correct: boolean | null; answer: string }> | null;
-  score: number | null; max_score: number | null; seconds_taken: number | null;
+  score: number | null; max_score: number | null; seconds_taken: number | null; timings: Record<string, number>;
 };

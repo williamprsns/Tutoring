@@ -1,29 +1,45 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link } from "wouter";
 import { callFunction, supabase } from "./supabase";
-import type { Assignment, AssignmentKind, Attempt, Lesson, Profile, Skill, SkillStatus, Student } from "./types";
+import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat } from "./types";
 import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
-import { fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, STARTER_SKILLS, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput } from "./data";
+import { fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPICS, topicByKey } from "./data";
+import { Insights, TopicTile, useTopicStats } from "./Insights";
 import { games } from "@/data/games";
 
-type Tab = "lessons" | "progress" | "work" | "profile";
+type Tab = "plan" | "insights" | "topics" | "work" | "profile";
+type StatMap = Map<string, TopicStat>;
+
+/** Accuracy and colour of a topic tile from the stats. */
+function tileStats(s: Skill, stats: StatMap) {
+  const st = s.topic_key ? stats.get(s.topic_key) : undefined;
+  const answered = st?.answered ?? 0, correct = st?.correct ?? 0;
+  return { pct: answered ? Math.round((correct / answered) * 100) : null, answered, rag: ragOf(correct, answered) };
+}
 type Full = Student & { profiles: Profile };
 
 export function TutorStudent({ id }: { id: string }) {
-  const [tab, setTab] = useState<Tab>("lessons");
+  const [tab, setTab] = useState<Tab>("plan");
   const [student, setStudent] = useState<Full | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [work, setWork] = useState<Assignment[]>([]);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [topics, setTopics] = useState<LessonTopic[]>([]);
+  const { stats: statList, reload: reloadStats } = useTopicStats(id);
+  const stats: StatMap = useMemo(() => new Map((statList ?? []).map((x) => [x.topic_key, x])), [statList]);
 
   async function load() {
-    const [s, l, k, a, t] = await Promise.all([
+    const [s, l, k, a, t, lt] = await Promise.all([
       supabase.from("students").select("*, profiles(*)").eq("id", id).maybeSingle(),
       supabase.from("lessons").select("*").eq("student_id", id).order("starts_at"),
       supabase.from("skills").select("*").eq("student_id", id).order("subject").order("sort_order"),
       supabase.from("assignments").select("*").eq("student_id", id).order("created_at", { ascending: false }),
       supabase.from("attempts").select("*").eq("student_id", id).order("started_at", { ascending: false }),
+      supabase.from("lesson_topics").select("lesson_id, skill_id, position, lessons!inner(student_id)").eq("lessons.student_id", id).order("position"),
     ]);
+    setTopics(((lt.data as unknown as LessonTopic[] | null) ?? []).map(({ lesson_id, skill_id, position }) => ({ lesson_id, skill_id, position })));
+    void reloadStats();
     setStudent(s.data as Full | null);
     setLessons((l.data as Lesson[] | null) ?? []);
     setSkills((k.data as Skill[] | null) ?? []);
@@ -33,18 +49,22 @@ export function TutorStudent({ id }: { id: string }) {
   useEffect(() => { void load(); }, [id]);
 
   if (!student) return <Shell back={{ href: "/tutor", label: "Pupils" }}><Loading /></Shell>;
-  const tabs: [Tab, string][] = [["lessons", "Lessons"], ["progress", "Progress"], ["work", "Work set"], ["profile", "Profile"]];
+  const tabs: [Tab, string][] = [["plan", "Plan"], ["insights", "Insights"], ["topics", "Topics"], ["work", "Work set"], ["profile", "Profile"]];
   return (
     <Shell title={student.profiles.display_name} back={{ href: "/tutor", label: "Pupils" }}>
-      <p className="-mt-3 mb-4 text-sm text-muted-foreground">{[student.year_group, student.school, student.goal && `aiming for ${student.goal}`, `${student.points} points`].filter(Boolean).join(" · ")}</p>
+      <div className="-mt-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{[student.year_group, student.school, student.goal && `aiming for ${student.goal}`, `${student.points} points`].filter(Boolean).join(" · ")}</p>
+        <Link href={`/tutor/${id}/as`} className={btnGhost}>View as {student.profiles.display_name.split(" ")[0]}</Link>
+      </div>
       <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
         {tabs.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
             className={`min-h-[44px] whitespace-nowrap px-3 text-sm ${tab === k ? "border-b-2 border-primary font-medium text-primary" : "text-muted-foreground"}`}>{l}</button>
         ))}
       </div>
-      {tab === "lessons" && <Lessons student={student} lessons={lessons} skills={skills} reload={load} />}
-      {tab === "progress" && <Progress studentId={id} skills={skills} lessons={lessons} reload={load} />}
+      {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
+      {tab === "insights" && <Insights studentId={id} skills={skills} />}
+      {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
       {tab === "work" && <Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} />}
       {tab === "profile" && <ProfileTab student={student} reload={load} />}
     </Shell>
@@ -53,26 +73,38 @@ export function TutorStudent({ id }: { id: string }) {
 
 // ---------------- Lessons (the calendar) ----------------
 
-function Lessons({ student, lessons, reload }: { student: Full; lessons: Lesson[]; skills: Skill[]; reload: () => Promise<void> }) {
+type PlanProps = { student: Full; lessons: Lesson[]; skills: Skill[]; topics: LessonTopic[]; work: Assignment[]; stats: StatMap; reload: () => Promise<void> };
+
+function Lessons({ student, lessons, skills, topics, work, stats, reload }: PlanProps) {
   const [editing, setEditing] = useState<Lesson | "new" | null>(null);
   const now = new Date().toISOString();
   const upcoming = lessons.filter((l) => l.ends_at >= now);
   const past = lessons.filter((l) => l.ends_at < now).reverse();
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Booking, moving or cancelling a lesson emails {student.notify_email} with an invite and a Google Calendar link. A reminder goes 24 hours before.</p>
+      <p className="text-sm text-muted-foreground">Each lesson is a set of topic tiles: tap Topics to choose them, coloured by how he's doing (green 80%+, amber, red, grey not tried). Booking, moving or cancelling emails {student.notify_email}; a reminder goes 24 hours before.</p>
       <button type="button" className={btn} onClick={() => setEditing("new")}>+ Book a lesson</button>
       {editing && <LessonForm student={student} lesson={editing === "new" ? null : editing} lessons={lessons} onDone={async () => { setEditing(null); await reload(); }} />}
       <h2 className="pt-2 font-medium">Coming up</h2>
       {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nothing booked.</p>}
-      {upcoming.map((l, i) => <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} highlight={i === 0} />)}
+      {upcoming.map((l, i) => <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} highlight={i === 0} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />)}
       {past.length > 0 && <h2 className="pt-2 font-medium">Earlier</h2>}
-      {past.map((l) => <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} />)}
+      {past.map((l) => <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />)}
     </div>
   );
 }
 
-function LessonRow({ lesson, n, onEdit, highlight }: { lesson: Lesson; n: number; onEdit: () => void; highlight?: boolean }) {
+function LessonRow({ lesson, n, onEdit, highlight, skills, topics, work, stats, reload }: { lesson: Lesson; n: number; onEdit: () => void; highlight?: boolean } & Omit<PlanProps, "student" | "lessons">) {
+  const [picking, setPicking] = useState(false);
+  const mine = topics.filter((t) => t.lesson_id === lesson.id).sort((a, b) => a.position - b.position);
+  const tiles = mine.map((t) => skills.find((s) => s.id === t.skill_id)).filter(Boolean) as Skill[];
+  const lessonWork = work.filter((w) => w.lesson_id === lesson.id);
+  async function toggle(s: Skill) {
+    const on = mine.find((t) => t.skill_id === s.id);
+    if (on) await supabase.from("lesson_topics").delete().eq("lesson_id", lesson.id).eq("skill_id", s.id);
+    else await supabase.from("lesson_topics").insert({ lesson_id: lesson.id, skill_id: s.id, position: (mine.at(-1)?.position ?? 0) + 1 });
+    await reload();
+  }
   return (
     <div className={`${card} ${highlight ? "border-primary" : ""} ${lesson.status === "cancelled" ? "opacity-60" : ""}`}>
       <div className="flex items-start justify-between gap-2">
@@ -80,10 +112,53 @@ function LessonRow({ lesson, n, onEdit, highlight }: { lesson: Lesson; n: number
           <p className="font-medium">{n}. {lesson.title}{lesson.status === "cancelled" ? " (cancelled)" : lesson.status === "done" ? " ✓" : ""}</p>
           <p className="text-sm text-muted-foreground">{fmtWhen(lesson.starts_at)}{lesson.notified_at ? " · email sent" : ""}{lesson.reminded_at ? " · reminder sent" : ""}</p>
         </div>
-        <button type="button" className={btnGhost} onClick={onEdit}>Edit</button>
+        <span className="flex gap-1">
+          <button type="button" className={btnGhost} onClick={() => setPicking(!picking)} aria-expanded={picking}>{picking ? "Done" : "Topics"}</button>
+          <button type="button" className={btnGhost} onClick={onEdit}>Edit</button>
+        </span>
       </div>
       {lesson.focus && <p className="mt-2 text-sm">{lesson.focus}</p>}
-      {lesson.homework && <p className="mt-1 text-sm text-muted-foreground">Homework: {lesson.homework}</p>}
+      {tiles.length > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {tiles.map((s, i) => { const t = tileStats(s, stats); return <TopicTile key={s.id} title={s.title} strand={s.subject} {...t} order={i + 1} />; })}
+        </div>
+      )}
+      {!tiles.length && !picking && <p className="mt-2 text-sm text-muted-foreground">No topics yet. Tap Topics to choose.</p>}
+      {picking && <TilePicker skills={skills} stats={stats} selected={mine.map((t) => t.skill_id)} onToggle={toggle} />}
+      {lessonWork.length > 0 && (
+        <ul className="mt-3 space-y-1 text-sm">
+          {lessonWork.map((w) => (
+            <li key={w.id} className="flex items-center justify-between gap-2">
+              <span>{w.kind === "timed_test" ? "⏱" : w.kind === "practice" ? "✏️" : "🔗"} {w.title}<span className="text-muted-foreground"> · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "set"}</span></span>
+              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className="text-primary underline">Teach</Link>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {lesson.homework && <p className="mt-2 text-sm text-muted-foreground">Between lessons: {lesson.homework}</p>}
+    </div>
+  );
+}
+
+/** Choose topics by tapping tiles, grouped by subject. Order follows the order you tap them. */
+function TilePicker({ skills, stats, selected, onToggle }: { skills: Skill[]; stats: StatMap; selected: string[]; onToggle: (s: Skill) => Promise<void> }) {
+  const subjects = [...new Set(skills.map((s) => s.subject))];
+  const [busy, setBusy] = useState(false);
+  if (!skills.length) return <p className="mt-3 text-sm text-muted-foreground">Add topic tiles in the Topics tab first.</p>;
+  return (
+    <div className="mt-3 space-y-3 rounded-md border border-dashed border-border p-3">
+      {subjects.map((sub) => (
+        <div key={sub}>
+          <p className="mb-1 text-xs font-medium text-muted-foreground">{sub}</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {skills.filter((s) => s.subject === sub).map((s) => {
+              const i = selected.indexOf(s.id);
+              return <TopicTile key={s.id} title={s.title} strand={s.strand} {...tileStats(s, stats)} selected={i >= 0} order={i >= 0 ? i + 1 : undefined}
+                onClick={busy ? undefined : async () => { setBusy(true); await onToggle(s); setBusy(false); }} />;
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -144,11 +219,10 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
       <label className={`${label} sm:col-span-2`}>Title<input className={input} value={f.title} onChange={set("title")} required /></label>
       <label className={label}>Starts (UK time)<input className={input} type="datetime-local" value={f.starts} onChange={set("starts")} required /></label>
       <label className={label}>Length (minutes)<input className={input} inputMode="numeric" value={f.minutes} onChange={set("minutes")} /></label>
-      <label className={`${label} sm:col-span-2`}>Focus (goes in the email)<input className={input} value={f.focus} onChange={set("focus")} placeholder="e.g. forces and motion through swimming" /></label>
+      <label className={`${label} sm:col-span-2`}>Aim, one line (goes in the email)<input className={input} value={f.focus} onChange={set("focus")} placeholder="e.g. check-up: what he knows across maths and science" /></label>
       <label className={label}>Google Meet or video link<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>
       <label className={label}>Or a place<input className={input} value={f.location} onChange={set("location")} /></label>
-      <label className={`${label} sm:col-span-2`}>Plan (the pupil sees this)<textarea className={`${input} py-2`} rows={4} value={f.plan} onChange={set("plan")} /></label>
-      <label className={`${label} sm:col-span-2`}>Homework (the pupil sees this)<input className={input} value={f.homework} onChange={set("homework")} /></label>
+      <label className={`${label} sm:col-span-2`}>Between lessons (the pupil sees this)<input className={input} value={f.homework} onChange={set("homework")} /></label>
       <label className={`${label} sm:col-span-2`}>Private notes (only you)<textarea className={`${input} py-2`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       {lesson && (
         <label className={label}>Status<select className={input} value={f.status} onChange={set("status")}>
@@ -166,71 +240,96 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
   );
 }
 
-// ---------------- Progress (ticking off skills) ----------------
+// ---------------- Topics (the tile library he works through) ----------------
 
-function Progress({ studentId, skills, lessons, reload }: { studentId: string; skills: Skill[]; lessons: Lesson[]; reload: () => Promise<void> }) {
+const STATUS_CHIP: Record<SkillStatus, string> = { not_started: "⚪", learning: "🟡", secure: "✅", mastered: "🏆" };
+
+function Topics({ studentId, skills, lessons, topics, stats, reload }: { studentId: string; skills: Skill[]; lessons: Lesson[]; topics: LessonTopic[]; stats: StatMap; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ subject: "Maths", strand: "", title: "" });
   const subjects = useMemo(() => [...new Set(skills.map((s) => s.subject))], [skills]);
+  const have = new Set(skills.map((s) => s.topic_key).filter(Boolean));
+  const missing = TOPICS.filter((t) => !have.has(t.key));
 
   async function setStatus(s: Skill, status: SkillStatus) {
     const lastLesson = [...lessons].reverse().find((l) => l.starts_at <= new Date().toISOString());
     await supabase.from("skills").update({ status, lesson_id: status === "not_started" ? null : (s.lesson_id ?? lastLesson?.id ?? null) }).eq("id", s.id);
     await reload();
   }
-  async function add(e: FormEvent) {
+  async function addCatalogue(key: string) {
+    const t = topicByKey.get(key)!;
+    await supabase.from("skills").insert({ student_id: studentId, subject: t.subject, strand: t.strand, title: t.title, topic_key: t.key, sort_order: TOPICS.indexOf(t) + 1 });
+    await reload();
+  }
+  async function addCustom(e: FormEvent) {
     e.preventDefault();
     if (!f.title.trim()) return;
-    await supabase.from("skills").insert({ student_id: studentId, subject: f.subject.trim(), strand: f.strand.trim() || "General", title: f.title.trim(), sort_order: skills.length + 1 });
+    await supabase.from("skills").insert({ student_id: studentId, subject: f.subject.trim(), strand: f.strand.trim() || "General", title: f.title.trim(), sort_order: skills.length + 100 });
     setF({ ...f, title: "" });
     await reload();
   }
-  async function starter() {
-    await supabase.from("skills").insert(STARTER_SKILLS.map((s, i) => ({ ...s, student_id: studentId, sort_order: i + 1 })));
-    await reload();
-  }
   async function remove(s: Skill) {
-    if (!window.confirm(`Remove "${s.title}"?`)) return;
+    if (!window.confirm(`Remove the "${s.title}" tile? Its answers stay in Insights.`)) return;
     await supabase.from("skills").delete().eq("id", s.id);
+    setOpen(null);
     await reload();
   }
 
   return (
     <div className="space-y-4">
-      {skills.length === 0 && (
-        <div className={card}>
-          <p className="text-sm">No skills yet. Start from the 11+ / pre-test map (maths, reasoning, science, interview), then edit it.</p>
-          <button type="button" className={`${btn} mt-3`} onClick={starter}>Add the starter map</button>
-        </div>
-      )}
+      <p className="text-sm text-muted-foreground">Tap a tile to tick it off. Colours come from his answers in games and work; the emoji is where you think he is.</p>
       {subjects.map((sub) => {
         const list = skills.filter((s) => s.subject === sub);
         const score = list.reduce((a, s) => a + STATUS_VALUE[s.status], 0);
         return (
           <section key={sub} className={card}>
             <Bar label={sub} value={score} max={list.length * 3} />
-            <ul className="mt-3 divide-y divide-border">
-              {list.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span className="min-w-0 text-sm"><span className="block">{s.title}</span><span className="text-xs text-muted-foreground">{s.strand}{s.self_rating ? ` · self-rated ${"★".repeat(s.self_rating)}` : ""}</span></span>
-                  <span className="flex items-center gap-1">
-                    <select aria-label={`Status of ${s.title}`} className="min-h-[44px] rounded-md border border-input bg-card px-2 text-sm" value={s.status} onChange={(e) => void setStatus(s, e.target.value as SkillStatus)}>
-                      {STATUS_ORDER.map((st) => <option key={st} value={st}>{STATUS_LABEL[st]}</option>)}
-                    </select>
-                    <button type="button" aria-label={`Remove ${s.title}`} className="min-h-[44px] px-2 text-muted-foreground" onClick={() => void remove(s)}>×</button>
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+              {list.map((s) => {
+                const t = tileStats(s, stats);
+                const inLessons = topics.filter((x) => x.skill_id === s.id).map((x) => lessons.findIndex((l) => l.id === x.lesson_id) + 1).filter((n) => n > 0);
+                return (
+                  <div key={s.id}>
+                    <TopicTile title={`${STATUS_CHIP[s.status]} ${s.title}`} strand={`${s.strand}${inLessons.length ? ` · L${inLessons.join(", L")}` : ""}`} {...t} selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
+                    {open === s.id && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {STATUS_ORDER.map((st) => (
+                          <button key={st} type="button" aria-pressed={s.status === st} onClick={() => void setStatus(s, st)}
+                            className={`min-h-[40px] rounded-md border px-2 text-xs ${s.status === st ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{STATUS_LABEL[st]}</button>
+                        ))}
+                        <button type="button" className="min-h-[40px] px-2 text-xs text-red-700" onClick={() => void remove(s)}>Remove</button>
+                        {s.self_rating ? <span className="self-center text-xs text-muted-foreground">He rates it {"★".repeat(s.self_rating)}</span> : null}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </section>
         );
       })}
-      <form onSubmit={add} className={`${card} grid gap-3 sm:grid-cols-3`}>
-        <label className={label}>Subject<input className={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} list="subjects" /></label>
-        <label className={label}>Strand<input className={input} value={f.strand} onChange={(e) => setF({ ...f, strand: e.target.value })} placeholder="e.g. Fractions" /></label>
-        <label className={label}>Skill<input className={input} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
-        <datalist id="subjects">{[...new Set(["Maths", "Science", "Reasoning", "Interview", "English", ...subjects])].map((s) => <option key={s} value={s} />)}</datalist>
-        <button className={`${btn} sm:col-span-3`}>Add skill</button>
-      </form>
+
+      <button type="button" className={btnGhost} onClick={() => setAdding(!adding)} aria-expanded={adding}>{adding ? "Close" : "+ Add topics"}</button>
+      {adding && (
+        <div className={`${card} space-y-3`}>
+          {missing.length > 0 && (
+            <>
+              <p className="text-sm">Tap to add from the 11+ map:</p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {missing.map((t) => <TopicTile key={t.key} title={t.title} strand={t.subject} pct={null} answered={0} rag="none" onClick={() => void addCatalogue(t.key)} />)}
+              </div>
+            </>
+          )}
+          <form onSubmit={addCustom} className="grid gap-3 border-t border-border pt-3 sm:grid-cols-3">
+            <label className={label}>Subject<input className={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} list="subjects" /></label>
+            <label className={label}>Strand<input className={input} value={f.strand} onChange={(e) => setF({ ...f, strand: e.target.value })} placeholder="e.g. Fractions" /></label>
+            <label className={label}>Your own topic<input className={input} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+            <datalist id="subjects">{[...new Set(["Maths", "Science", "Reasoning", "Interview", "English", ...subjects])].map((x) => <option key={x} value={x} />)}</datalist>
+            <button className={`${btn} sm:col-span-3`}>Add tile</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
@@ -270,7 +369,8 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
                 </ol>
               </details>
             )}
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${studentId}/teach/${w.id}`} className={btn}>Teach / review</Link>}
               {w.status === "done" && <button type="button" className={btnGhost} onClick={async () => { await supabase.from("assignments").update({ status: "set", completed_at: null }).eq("id", w.id); await reload(); }}>Set again</button>}
               <button type="button" className={`${btnGhost} text-red-700`} onClick={async () => { if (window.confirm("Delete this work and its results?")) { await supabase.from("assignments").delete().eq("id", w.id); await reload(); } }}>Delete</button>
             </div>
@@ -285,9 +385,10 @@ function NewWork({ studentId, lessons, onDone }: { studentId: string; lessons: L
   const [kind, setKind] = useState<AssignmentKind>("timed_test");
   const [f, setF] = useState({ title: "", subject: "Maths", instructions: "", url: "", minutes: "10", due: "", source: "", lesson_id: "", points: "10", sim: PHET[0].slug, game: games[0]?.slug ?? "" });
   const [text, setText] = useState("");
+  const [topic, setTopic] = useState("");
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const parsed = useMemo(() => parseQuestions(text), [text]);
+  const parsed = useMemo(() => parseQuestions(text, topic || undefined), [text, topic]);
   const asks = kind === "timed_test" || kind === "practice";
 
   async function submit(e: FormEvent) {
@@ -345,7 +446,13 @@ function NewWork({ studentId, lessons, onDone }: { studentId: string; lessons: L
           <label className={`${label} sm:col-span-2`}>Questions (paste from anywhere)
             <textarea className={`${input} py-2 font-mono text-sm`} rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Q: What is 3/4 of 48?\nA: 36\nQ: Which number is prime? | 21 | 23 | 27\nA: 23\nM: 2"} />
           </label>
-          <p className="text-sm text-muted-foreground sm:col-span-2">{parsed.questions.length} question{parsed.questions.length === 1 ? "" : "s"} read{parsed.errors.length ? `, ${parsed.errors.length} problem${parsed.errors.length === 1 ? "" : "s"}: ${parsed.errors[0]}` : ""}. Options after | make multiple choice; leave out A: to mark it yourself. Answers stay hidden from the pupil.</p>
+          <label className={`${label} sm:col-span-2`}>Topic for every question (a "T: maths.fdp" line overrides it for one question)
+            <select className={input} value={topic} onChange={(e) => setTopic(e.target.value)}>
+              <option value="">None, or set per question</option>
+              {TOPICS.map((t) => <option key={t.key} value={t.key}>{t.subject}: {t.title} ({t.key})</option>)}
+            </select>
+          </label>
+          <p className="text-sm text-muted-foreground sm:col-span-2">{parsed.questions.length} question{parsed.questions.length === 1 ? "" : "s"} read, {parsed.questions.filter((q) => q.topic).length} with a topic{parsed.errors.length ? `, ${parsed.errors.length} problem${parsed.errors.length === 1 ? "" : "s"}: ${parsed.errors[0]}` : ""}. Options after | make multiple choice; leave out A: to mark it yourself. Answers stay hidden from the pupil.</p>
           <label className={`${label} sm:col-span-2`}>Source (credit where questions came from)<input className={input} value={f.source} onChange={set("source")} placeholder="e.g. written by William in the style of ISEB" /></label>
         </>
       )}

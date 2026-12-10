@@ -5,6 +5,7 @@ import { TutorHome } from "./TutorHome";
 import { TutorStudent } from "./TutorStudent";
 import { StudentHome } from "./StudentHome";
 import { Task } from "./Task";
+import { Teach } from "./Teach";
 
 /** The signed-in side of the tutoring site, mounted at /portal. */
 export function PortalApp() {
@@ -27,6 +28,8 @@ function Routes() {
           <Shell><p>This account isn't set up yet. Ask William.</p></Shell>
         ) : profile.role === "tutor" ? (
           <Switch>
+            <Route path="/tutor/:id/as">{(p) => <StudentHome key={p.id} studentId={p.id} preview />}</Route>
+            <Route path="/tutor/:id/teach/:wid">{(p) => <Teach studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id">{(p) => <TutorStudent id={p.id} />}</Route>
             <Route path="/tutor" component={TutorHome} />
             <Route><Redirect to="/tutor" /></Route>
@@ -34,7 +37,7 @@ function Routes() {
         ) : (
           <Switch>
             <Route path="/task/:id">{(p) => <Task id={p.id} />}</Route>
-            <Route path="/" component={StudentHome} />
+            <Route path="/">{() => <StudentHome />}</Route>
             <Route><Redirect to="/" /></Route>
           </Switch>
         )}

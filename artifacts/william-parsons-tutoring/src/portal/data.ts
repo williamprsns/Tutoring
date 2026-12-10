@@ -72,9 +72,9 @@ export const STATUS_VALUE: Record<SkillStatus, number> = { not_started: 0, learn
  *   Q: Which number is prime? | 21 | 23 | 27
  *   A: 23
  * Options after "|" make a multiple-choice question; a numeric answer makes a number question.
- * "M: 2" on its own line sets the marks. A question with no A: line is marked by the tutor.
+ * "M: 2" on its own line sets the marks; "T: maths.fdp" sets the topic (see TOPICS). A question with no A: line is marked by the tutor.
  */
-export function parseQuestions(text: string): { questions: Question[]; answers: Record<string, string>; errors: string[] } {
+export function parseQuestions(text: string, defaultTopic?: string): { questions: Question[]; answers: Record<string, string>; errors: string[] } {
   const questions: Question[] = [];
   const answers: Record<string, string> = {};
   const errors: string[] = [];
@@ -82,7 +82,7 @@ export function parseQuestions(text: string): { questions: Question[]; answers: 
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const m = line.match(/^(Q|A|M)\s*[:.)]\s*(.*)$/i);
+    const m = line.match(/^(Q|A|M|T)\s*[:.)]\s*(.*)$/i);
     if (!m) {
       if (current) current.prompt += `\n${line}`;
       else errors.push(`"${line.slice(0, 40)}" isn't after a Q: line`);
@@ -92,7 +92,7 @@ export function parseQuestions(text: string): { questions: Question[]; answers: 
     const body = m[2];
     if (tag === "Q") {
       const [prompt, ...opts] = body.split("|").map((p) => p.trim());
-      current = { id: `q${questions.length + 1}`, prompt, type: opts.length ? "choice" : "text", ...(opts.length ? { options: opts } : {}) };
+      current = { id: `q${questions.length + 1}`, prompt, type: opts.length ? "choice" : "text", ...(opts.length ? { options: opts } : {}), ...(defaultTopic ? { topic: defaultTopic } : {}) };
       questions.push(current);
     } else if (!current) {
       errors.push(`An ${tag}: line comes before any question`);
@@ -100,6 +100,8 @@ export function parseQuestions(text: string): { questions: Question[]; answers: 
       answers[current.id] = body.trim();
       if (current.type !== "choice" && /^-?[\d,]*\.?\d+$/.test(body.trim())) current.type = "number";
       if (current.type === "choice" && current.options && !current.options.includes(body.trim())) errors.push(`${current.id}: the answer "${body.trim()}" isn't one of its options`);
+    } else if (tag === "T") {
+      current.topic = body.trim();
     } else {
       const n = Number(body);
       if (Number.isFinite(n) && n > 0) current.marks = n;
@@ -127,3 +129,84 @@ export function fromLocalInput(v: string): string {
   const diff = new Date(`${shown}:00Z`).getTime() - guess.getTime();
   return new Date(guess.getTime() - diff).toISOString();
 }
+
+// ---------- Topic catalogue ----------
+// Every question (games, practice sets, tests) is tagged with one of these keys, so performance
+// can be broken down by topic. Each pupil's topic tiles (the skills table) use the same keys.
+export type TopicDef = { key: string; subject: "Maths" | "Science" | "Reasoning" | "Interview" | "English"; strand: string; title: string; game?: string };
+
+export const TOPICS: TopicDef[] = [
+  { key: "maths.mental", subject: "Maths", strand: "Number", title: "Mental arithmetic", game: "swim-splits" },
+  { key: "maths.place-value", subject: "Maths", strand: "Number", title: "Place value and rounding", game: "swim-splits" },
+  { key: "maths.decimals", subject: "Maths", strand: "Number", title: "Decimals", game: "swim-splits" },
+  { key: "maths.negatives", subject: "Maths", strand: "Number", title: "Negative numbers" },
+  { key: "maths.primes", subject: "Maths", strand: "Number", title: "Prime numbers", game: "prime-time" },
+  { key: "maths.hcf-lcm", subject: "Maths", strand: "Number", title: "Factors, multiples, HCF and LCM", game: "prime-time" },
+  { key: "maths.powers", subject: "Maths", strand: "Number", title: "Squares, cubes and powers", game: "prime-time" },
+  { key: "maths.fractions-of", subject: "Maths", strand: "Fractions", title: "Fractions of amounts", game: "fraction-cricket" },
+  { key: "maths.equivalent", subject: "Maths", strand: "Fractions", title: "Equivalent fractions and simplifying", game: "fraction-cricket" },
+  { key: "maths.fdp", subject: "Maths", strand: "Fractions", title: "Fractions, decimals and percentages", game: "fraction-cricket" },
+  { key: "maths.percentages", subject: "Maths", strand: "Fractions", title: "Percentages of amounts", game: "fraction-cricket" },
+  { key: "maths.ordering", subject: "Maths", strand: "Fractions", title: "Ordering numbers", game: "fraction-cricket" },
+  { key: "maths.ratio", subject: "Maths", strand: "Ratio", title: "Ratio: sharing and simplifying", game: "recipe-relay" },
+  { key: "maths.proportion", subject: "Maths", strand: "Ratio", title: "Proportion, scaling and best buys", game: "recipe-relay" },
+  { key: "maths.algebra-one", subject: "Maths", strand: "Algebra", title: "One-step equations", game: "balance-scales" },
+  { key: "maths.algebra-two", subject: "Maths", strand: "Algebra", title: "Two-step equations and word puzzles", game: "balance-scales" },
+  { key: "maths.sequences", subject: "Maths", strand: "Algebra", title: "Sequences and patterns", game: "pattern-breaker" },
+  { key: "maths.polygons", subject: "Maths", strand: "Geometry", title: "Polygons and their properties", game: "polygon-hunter" },
+  { key: "maths.triangles", subject: "Maths", strand: "Geometry", title: "Types of triangle", game: "polygon-hunter" },
+  { key: "maths.angles", subject: "Maths", strand: "Geometry", title: "Angles", game: "polygon-hunter" },
+  { key: "maths.area", subject: "Maths", strand: "Geometry", title: "Area and perimeter", game: "polygon-hunter" },
+  { key: "maths.time", subject: "Maths", strand: "Measures", title: "Time and units", game: "swim-splits" },
+  { key: "maths.speed", subject: "Maths", strand: "Measures", title: "Speed, distance and time", game: "swim-splits" },
+  { key: "maths.mean", subject: "Maths", strand: "Data", title: "Averages", game: "swim-splits" },
+  { key: "maths.charts", subject: "Maths", strand: "Data", title: "Charts and tables" },
+  { key: "maths.probability", subject: "Maths", strand: "Data", title: "Probability" },
+  { key: "reasoning.codes", subject: "Reasoning", strand: "Verbal", title: "Letter codes and word logic", game: "pattern-breaker" },
+  { key: "reasoning.spatial", subject: "Reasoning", strand: "Non-verbal", title: "Shapes, nets and rotations" },
+  { key: "science.forces", subject: "Science", strand: "Physics", title: "Forces, friction and drag", game: "hockey-forces" },
+  { key: "science.weight", subject: "Science", strand: "Physics", title: "Mass, weight and gravity", game: "hockey-forces" },
+  { key: "science.sound", subject: "Science", strand: "Physics", title: "Sound", game: "pitch-perfect" },
+  { key: "science.light", subject: "Science", strand: "Physics", title: "Light and shadows" },
+  { key: "science.electricity", subject: "Science", strand: "Physics", title: "Electricity and circuits" },
+  { key: "science.space", subject: "Science", strand: "Physics", title: "Earth, Sun and Moon" },
+  { key: "science.materials", subject: "Science", strand: "Chemistry", title: "States of matter" },
+  { key: "science.mixtures", subject: "Science", strand: "Chemistry", title: "Mixtures, dissolving and separating" },
+  { key: "science.living", subject: "Science", strand: "Biology", title: "Living things and food chains" },
+  { key: "science.body", subject: "Science", strand: "Biology", title: "The human body" },
+  { key: "science.plants", subject: "Science", strand: "Biology", title: "Plants" },
+  { key: "science.enquiry", subject: "Science", strand: "Working scientifically", title: "Predictions, fair tests and conclusions" },
+  { key: "interview.speaking", subject: "Interview", strand: "Speaking", title: "Talking about my interests" },
+  { key: "interview.thinking", subject: "Interview", strand: "Speaking", title: "Thinking aloud on a new problem" },
+  { key: "english.writing", subject: "English", strand: "Writing", title: "Creative writing and punctuation" },
+];
+export const topicByKey = new Map(TOPICS.map((t) => [t.key, t]));
+export const topicTitle = (key?: string | null) => (key ? topicByKey.get(key)?.title ?? key : "Untagged");
+
+export type ArcadeGame = { slug: string; title: string; emoji: string; topics: string };
+export const ARCADE: ArcadeGame[] = [
+  { slug: "swim-splits", title: "Swim Splits", emoji: "🏊", topics: "Mental maths, rounding, decimals, time, averages, speed" },
+  { slug: "polygon-hunter", title: "Polygon Hunter", emoji: "🔺", topics: "Shapes, triangles, angles, area" },
+  { slug: "fraction-cricket", title: "Fraction Cricket", emoji: "🏏", topics: "Fractions, decimals, percentages" },
+  { slug: "prime-time", title: "Prime Time", emoji: "⏱️", topics: "Primes, HCF, LCM, squares" },
+  { slug: "balance-scales", title: "Balance Scales", emoji: "⚖️", topics: "Equations" },
+  { slug: "recipe-relay", title: "Recipe Relay", emoji: "🍪", topics: "Ratio and proportion" },
+  { slug: "pattern-breaker", title: "Pattern Breaker", emoji: "🧩", topics: "Sequences and codes" },
+  { slug: "hockey-forces", title: "Hockey Forces", emoji: "🏑", topics: "Forces and weight" },
+  { slug: "pitch-perfect", title: "Pitch Perfect", emoji: "🎵", topics: "Sound" },
+  { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up" },
+];
+export const gameUrl = (slug: string) => `/games/${slug}/index.html`;
+
+/** Accuracy colour: green 80%+, amber 50-79%, red under 50%, grey with fewer than 3 answers. */
+export function ragOf(correct: number, answered: number): "green" | "amber" | "red" | "none" {
+  if (answered < 3) return "none";
+  const p = correct / answered;
+  return p >= 0.8 ? "green" : p >= 0.5 ? "amber" : "red";
+}
+export const RAG_CLASS: Record<"green" | "amber" | "red" | "none", string> = {
+  green: "bg-emerald-50 border-emerald-300 text-emerald-900",
+  amber: "bg-amber-50 border-amber-300 text-amber-900",
+  red: "bg-red-50 border-red-300 text-red-900",
+  none: "bg-card border-border",
+};

@@ -19,6 +19,9 @@
     splitsSpeed() { const t = pick([20, 25, 40, 50, 100]); const d = pick([50, 100, 200]); const v = d / t; if (!Number.isInteger(v * 10)) return G.splitsSpeed(); return { q: `A swimmer covers ${d} m in ${t} s. Speed in metres per second?`, answer: String(v), tip: "Speed = distance ÷ time." }; },
     rounding() { const n = r(1001, 98999); const to = pick([10, 100, 1000]); const ans = Math.round(n / to) * to; return { q: `Round ${n.toLocaleString("en-GB")} to the nearest ${to.toLocaleString("en-GB")}.`, answer: String(ans), tip: "Look at the digit to the right: 5 or more rounds up." }; },
 
+    mentalAddSub() { const a = r(25, 499), b = r(11, 299); return Math.random() < 0.5 ? { q: `${a} + ${b}`, answer: String(a + b), tip: "Add the hundreds, then tens, then ones." } : { q: `${a + b} − ${b}`, answer: String(a), tip: "Count up from the smaller number, or subtract in parts." }; },
+    mentalTimes() { const a = r(2, 12), b = r(2, 12); return Math.random() < 0.6 ? { q: `${a} × ${b}`, answer: String(a * b), tip: "Know your tables: split hard ones, e.g. 7 × 8 = 7 × 4 × 2." } : { q: `${a * b} ÷ ${a}`, answer: String(b), tip: "Division is the times table backwards." }; },
+
     // Lesson 2: shapes and area
     polygonName() { const names = { 3: "triangle", 4: "quadrilateral", 5: "pentagon", 6: "hexagon", 7: "heptagon", 8: "octagon", 9: "nonagon", 10: "decagon" }; const n = r(3, 10); return choice(`A polygon with ${n} straight sides is a…`, names[n], uniq(names[n], Object.values(names).filter((x) => x !== names[n]).sort(() => Math.random() - 0.5)), "Penta 5, hexa 6, hepta 7, octa 8, nona 9, deca 10."); },
     triangleType() { const t = pick([["three equal sides", "equilateral"], ["exactly two equal sides", "isosceles"], ["no equal sides", "scalene"], ["one angle of exactly 90°", "right-angled"]]); return choice(`A triangle with ${t[0]} is…`, t[1], uniq(t[1], ["equilateral", "isosceles", "scalene", "right-angled"]), "Equi = equal; iso = same (two); scalene = none."); },
@@ -89,9 +92,29 @@
     proportion() { const t = r(2, 6), n = r(2, 5); return { q: `${n} pencils cost ${n * t * 10}p. How much do ${n + 3} pencils cost, in pence?`, answer: String((n + 3) * t * 10), tip: "Find one pencil, then multiply." }; },
   };
 
+  // Which topic each kind of question practises. Keys match the topic tiles in the tutoring portal.
+  const T = {
+    splitsAdd: "maths.decimals", splitsMinSec: "maths.time", splitsAverage: "maths.mean", splitsSpeed: "maths.speed", rounding: "maths.place-value",
+    mentalAddSub: "maths.mental", mentalTimes: "maths.mental",
+    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
+    resultant: "science.forces", balanced: "science.forces", weight: "science.weight",
+    fractionOf: "maths.fractions-of", equivFrac: "maths.equivalent", fdp: "maths.fdp", percentOf: "maths.percentages", biggest: "maths.ordering",
+    isPrimeQ: "maths.primes", nextPrime: "maths.primes", hcf: "maths.hcf-lcm", lcm: "maths.hcf-lcm", squareNum: "maths.powers",
+    eqAdd: "maths.algebra-one", eqMul: "maths.algebra-one", checkSub: "maths.algebra-one", eqTwoStep: "maths.algebra-two", thinkNumber: "maths.algebra-two",
+    seqArith: "maths.sequences", seqGeo: "maths.sequences", seqSquares: "maths.sequences", seqFib: "maths.sequences", code: "reasoning.codes",
+    thunder: "science.sound", soundFacts: "science.sound", frequency: "science.sound",
+    shareRatio: "maths.ratio", simplifyRatio: "maths.ratio", recipe: "maths.proportion", bestBuy: "maths.proportion", proportion: "maths.proportion",
+  };
+  const subjectOf = (topic) => ({ maths: "Maths", science: "Science", reasoning: "Reasoning" })[topic.split(".")[0]] || "Maths";
+  // Wrap every maker so its question carries its topic and subject.
+  for (const k of Object.keys(G)) {
+    const make = G[k];
+    G[k] = function () { const q = make(); q.topic = q.topic || T[k] || "maths.mental"; q.subject = subjectOf(q.topic); return q; };
+  }
+
   window.TutorQuestions = G;
   window.TutorQuestionSets = {
-    "swim-splits": ["splitsAdd", "splitsMinSec", "splitsAverage", "splitsSpeed", "rounding"],
+    "swim-splits": ["splitsAdd", "splitsMinSec", "splitsAverage", "splitsSpeed", "rounding", "mentalAddSub", "mentalTimes"],
     "polygon-hunter": ["polygonName", "triangleType", "missingAngle", "rectArea", "lShapeArea", "perimeter", "regular"],
     "hockey-forces": ["resultant", "weight", "balanced"],
     "fraction-cricket": ["fractionOf", "equivFrac", "fdp", "percentOf", "biggest"],
