@@ -8,7 +8,8 @@ type Rag = "red" | "amber" | "green";
 const RAG_STYLE: Record<Rag, string> = {
   red: "border-red-400 bg-red-50", amber: "border-amber-400 bg-amber-50", green: "border-emerald-400 bg-emerald-50",
 };
-const RAG_BTN: Record<Rag, string> = { red: "bg-red-500", amber: "bg-amber-500", green: "bg-emerald-500" };
+// Selected-button colours chosen for at least 4.5:1 contrast with their text.
+const RAG_BTN: Record<Rag, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
 
 const secs = (ms?: number) => (ms == null ? null : ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`);
 
@@ -92,7 +93,7 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
           const m = attempt?.marked?.[q.id];
           const t = attempt?.timings?.[q.id];
           return (
-            <li key={q.id} className={`rounded-md border p-4 ${n?.rag ? RAG_STYLE[n.rag] : "border-border bg-card"}`}>
+            <li key={q.id} className={`rounded-md border p-4 pb-5 ${n?.rag ? RAG_STYLE[n.rag] : "border-border bg-card"}`}>
               <div className="grid gap-3 md:grid-cols-[1fr_280px]">
                 <div className="min-w-0">
                   <p className="mb-1 text-xs text-muted-foreground">{topicTitle(q.topic)}{q.marks && q.marks > 1 ? ` · ${q.marks} marks` : ""}</p>
@@ -109,12 +110,12 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
                   <div className="flex gap-1" role="group" aria-label={`Mark question ${i + 1}`}>
                     {(["red", "amber", "green"] as Rag[]).map((r) => (
                       <button key={r} type="button" aria-pressed={n?.rag === r} onClick={() => save(q.id, { rag: n?.rag === r ? null : r })}
-                        className={`min-h-[44px] flex-1 rounded-md border text-sm capitalize ${n?.rag === r ? `${RAG_BTN[r]} border-transparent text-white` : "border-border bg-card"}`}>{r}</button>
+                        className={`min-h-[44px] flex-1 rounded-md border text-sm capitalize ${n?.rag === r ? `${RAG_BTN[r]} border-transparent font-medium` : "border-border bg-card"}`}>{r}</button>
                     ))}
                   </div>
                   <textarea aria-label={`Note on question ${i + 1}`} rows={3} value={n?.note ?? ""} onChange={(e) => save(q.id, { note: e.target.value })}
                     placeholder="What we talked through, what clicked, what didn't…" className="mt-2 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
-                  <p className="h-4 text-xs text-muted-foreground" aria-live="polite">{saving[q.id] === "saving" ? "Saving…" : saving[q.id] === "saved" ? "Saved" : saving[q.id] === "error" ? "Didn't save, keep typing to retry" : ""}</p>
+                  <p className="mt-1 h-4 text-xs text-muted-foreground" aria-live="polite">{saving[q.id] === "saving" ? "Saving…" : saving[q.id] === "saved" ? "Saved" : saving[q.id] === "error" ? "Didn't save, keep typing to retry" : ""}</p>
                 </div>
               </div>
             </li>
@@ -133,9 +134,9 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
                 <td>{s.n}</td>
                 <td>{s.marked ? `${s.right}/${s.marked}` : "–"}</td>
                 <td className="whitespace-nowrap">
-                  {s.green > 0 && <span className="mr-1 rounded bg-emerald-500 px-1.5 text-white">{s.green}</span>}
-                  {s.amber > 0 && <span className="mr-1 rounded bg-amber-500 px-1.5 text-white">{s.amber}</span>}
-                  {s.red > 0 && <span className="rounded bg-red-500 px-1.5 text-white">{s.red}</span>}
+                  {s.green > 0 && <span className="mr-1 rounded bg-emerald-700 px-1.5 text-white" aria-label={`${s.green} green`}>{s.green}</span>}
+                  {s.amber > 0 && <span className="mr-1 rounded bg-amber-400 px-1.5 text-amber-950" aria-label={`${s.amber} amber`}>{s.amber}</span>}
+                  {s.red > 0 && <span className="rounded bg-red-700 px-1.5 text-white" aria-label={`${s.red} red`}>{s.red}</span>}
                   {!s.green && !s.amber && !s.red && "–"}
                 </td>
               </tr>

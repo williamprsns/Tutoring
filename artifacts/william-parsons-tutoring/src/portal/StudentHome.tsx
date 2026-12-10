@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, Attempt, Lesson, Skill, Student } from "./types";
-import { Bar, card, Loading, Shell, useAuth } from "./ui";
-import { ARCADE, fmtDay, fmtWhen, gameUrl, STATUS_LABEL, STATUS_VALUE } from "./data";
+import { card, Loading, Shell, useAuth } from "./ui";
+import { ARCADE, fmtDay, fmtWhen, gameUrl } from "./data";
 import { Quest } from "./Quest";
+import { useTopicStats } from "./Insights";
 
 type GameRow = { game: string; correct: boolean };
 
@@ -31,6 +32,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const [loaded, setLoaded] = useState(false);
   const [nextTopics, setNextTopics] = useState<string[]>([]);
   const [plays, setPlays] = useState<GameRow[]>([]);
+  const { stats } = useTopicStats(uid ?? "");
 
   async function load() {
     if (!profile) return;
@@ -60,7 +62,6 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const started = new Set(lessons.filter((l) => l.starts_at <= now).map((l) => l.id));
   const todo = work.filter((w) => w.status !== "done" && (!w.lesson_id || started.has(w.lesson_id)));
   const comingUp = work.filter((w) => w.status !== "done" && w.lesson_id && !started.has(w.lesson_id)).length;
-  const subjects = useMemo(() => [...new Set(skills.map((s) => s.subject))], [skills]);
 
   useEffect(() => {
     if (!next) { setNextTopics([]); return; }
@@ -81,7 +82,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     <Shell back={shellBack}>
       {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">You're seeing {profile?.display_name.split(" ")[0] || "the pupil"}'s dashboard exactly as he does. It's read-only: his star ratings can't be changed from here, and tasks open in your teach view.</p>}
       <h1 className="text-2xl font-semibold">Hi {profile?.display_name.split(" ")[0]}!</h1>
-      {uid && <div className="mt-4"><Quest studentId={uid} skills={skills} taskPoints={me?.points ?? 0} /></div>}
+      <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} /></div>
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Next lesson</h2>
@@ -119,6 +120,11 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
       </section>
 
       <section className="mt-6">
+        <h2 className="mb-2 font-medium">Your worlds</h2>
+        <Quest part="worlds" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} onRate={(sk, r) => void rate(sk, r)} preview={preview} />
+      </section>
+
+      <section className="mt-6">
         <h2 className="mb-1 font-medium">Practice arcade</h2>
         <p className="mb-2 text-sm text-muted-foreground">60-second games for your breaks. Every answer you give helps William see what to work on next, so play the ones you find hardest too!</p>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -138,39 +144,6 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
           })}
         </ul>
       </section>
-
-      {skills.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-2 font-medium">How sure do you feel?</h2>
-          <div className="space-y-3">
-            {subjects.map((sub) => {
-              const list = skills.filter((s) => s.subject === sub);
-              return (
-                <details key={sub} className={card}>
-                  <summary className="cursor-pointer list-none"><Bar label={sub} value={list.reduce((a, s) => a + STATUS_VALUE[s.status], 0)} max={list.length * 3} /></summary>
-                  <ul className="mt-3 divide-y divide-border">
-                    {list.map((s) => (
-                      <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                        <span className="min-w-0">
-                          <span aria-hidden className="mr-1">{s.status === "mastered" ? "🏆" : s.status === "secure" ? "✅" : s.status === "learning" ? "🟡" : "⚪"}</span>
-                          {s.title}<span className="block text-xs text-muted-foreground">{STATUS_LABEL[s.status]}</span>
-                        </span>
-                        <span className="flex" role="group" aria-label={`How sure do you feel about ${s.title}?`}>
-                          {[1, 2, 3].map((r) => (
-                            <button key={r} type="button" disabled={preview} aria-label={`${r} star${r > 1 ? "s" : ""}`} aria-pressed={(s.self_rating ?? 0) >= r}
-                              className={`min-h-[44px] min-w-[36px] text-lg ${(s.self_rating ?? 0) >= r ? "text-amber-500" : "text-border"}`} onClick={() => void rate(s, r)}>★</button>
-                          ))}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              );
-            })}
-          </div>
-          <p className="mt-2 text-xs text-muted-foreground">Tap the stars to say how sure you feel. William ticks things off as you master them.</p>
-        </section>
-      )}
 
       {attempts.length > 0 && (
         <section className="mt-6">

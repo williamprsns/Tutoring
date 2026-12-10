@@ -49,17 +49,17 @@ export function TutorStudent({ id }: { id: string }) {
   useEffect(() => { void load(); }, [id]);
 
   if (!student) return <Shell back={{ href: "/tutor", label: "Pupils" }}><Loading /></Shell>;
-  const tabs: [Tab, string][] = [["plan", "Plan"], ["insights", "Insights"], ["topics", "Topics"], ["work", "Work set"], ["profile", "Profile"]];
+  const tabs: [Tab, string][] = [["plan", "Plan"], ["insights", "Insights"], ["topics", "Topics"], ["work", "Work"], ["profile", "Profile"]];
   return (
     <Shell title={student.profiles.display_name} back={{ href: "/tutor", label: "Pupils" }}>
       <div className="-mt-3 mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{[student.year_group, student.school, student.goal && `aiming for ${student.goal}`, `${student.points} points`].filter(Boolean).join(" · ")}</p>
         <Link href={`/tutor/${id}/as`} className={btnGhost}>View as {student.profiles.display_name.split(" ")[0]}</Link>
       </div>
-      <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-border">
+      <div role="tablist" className="mb-4 grid grid-cols-5 border-b border-border sm:flex sm:gap-1">
         {tabs.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
-            className={`min-h-[44px] whitespace-nowrap px-3 text-sm ${tab === k ? "border-b-2 border-primary font-medium text-primary" : "text-muted-foreground"}`}>{l}</button>
+            className={`min-h-[44px] whitespace-nowrap px-1 text-sm sm:px-3 ${tab === k ? "border-b-2 border-primary font-medium text-primary" : "text-muted-foreground"}`}>{l}</button>
         ))}
       </div>
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
@@ -109,7 +109,7 @@ function LessonRow({ lesson, n, onEdit, highlight, skills, topics, work, stats, 
     <div className={`${card} ${highlight ? "border-primary" : ""} ${lesson.status === "cancelled" ? "opacity-60" : ""}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <p className="font-medium">{n}. {lesson.title}{lesson.status === "cancelled" ? " (cancelled)" : lesson.status === "done" ? " ✓" : ""}</p>
+          <p className="font-medium">{/^lesson\b/i.test(lesson.title) ? "" : `${n}. `}{lesson.title}{lesson.status === "cancelled" ? " (cancelled)" : lesson.status === "done" ? " ✓" : ""}</p>
           <p className="text-sm text-muted-foreground">{fmtWhen(lesson.starts_at)}{lesson.notified_at ? " · email sent" : ""}{lesson.reminded_at ? " · reminder sent" : ""}</p>
         </div>
         <span className="flex gap-1">
@@ -126,11 +126,11 @@ function LessonRow({ lesson, n, onEdit, highlight, skills, topics, work, stats, 
       {!tiles.length && !picking && <p className="mt-2 text-sm text-muted-foreground">No topics yet. Tap Topics to choose.</p>}
       {picking && <TilePicker skills={skills} stats={stats} selected={mine.map((t) => t.skill_id)} onToggle={toggle} />}
       {lessonWork.length > 0 && (
-        <ul className="mt-3 space-y-1 text-sm">
+        <ul className="mt-3 space-y-2 text-sm">
           {lessonWork.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-2">
-              <span>{w.kind === "timed_test" ? "⏱" : w.kind === "practice" ? "✏️" : "🔗"} {w.title}<span className="text-muted-foreground"> · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "set"}</span></span>
-              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className="text-primary underline">Teach</Link>}
+              <span>{w.title}<span className="text-muted-foreground"> · {w.kind === "timed_test" ? "timed test" : w.kind === "practice" ? "questions" : w.kind} · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "set"}</span></span>
+              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className={btnGhost}>Teach</Link>}
             </li>
           ))}
         </ul>
@@ -242,8 +242,6 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
 
 // ---------------- Topics (the tile library he works through) ----------------
 
-const STATUS_CHIP: Record<SkillStatus, string> = { not_started: "⚪", learning: "🟡", secure: "✅", mastered: "🏆" };
-
 function Topics({ studentId, skills, lessons, topics, stats, reload }: { studentId: string; skills: Skill[]; lessons: Lesson[]; topics: LessonTopic[]; stats: StatMap; reload: () => Promise<void> }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -278,7 +276,7 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Tap a tile to tick it off. Colours come from his answers in games and work; the emoji is where you think he is.</p>
+      <p className="text-sm text-muted-foreground">Tap a tile to tick it off. Colours come from his answers in games and work; the first word on each tile is where you think he is.</p>
       {subjects.map((sub) => {
         const list = skills.filter((s) => s.subject === sub);
         const score = list.reduce((a, s) => a + STATUS_VALUE[s.status], 0);
@@ -291,7 +289,7 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
                 const inLessons = topics.filter((x) => x.skill_id === s.id).map((x) => lessons.findIndex((l) => l.id === x.lesson_id) + 1).filter((n) => n > 0);
                 return (
                   <div key={s.id}>
-                    <TopicTile title={`${STATUS_CHIP[s.status]} ${s.title}`} strand={`${s.strand}${inLessons.length ? ` · L${inLessons.join(", L")}` : ""}`} {...t} selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
+                    <TopicTile title={s.title} strand={`${STATUS_LABEL[s.status]} · ${s.strand}${inLessons.length ? ` · L${inLessons.join(", L")}` : ""}`} {...t} selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
                     {open === s.id && (
                       <div className="mt-1 flex flex-wrap gap-1">
                         {STATUS_ORDER.map((st) => (

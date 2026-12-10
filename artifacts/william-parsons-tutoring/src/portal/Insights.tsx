@@ -79,8 +79,8 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <div className={card}><p className="text-2xl font-semibold">{total}</p><p className="text-sm text-muted-foreground">questions answered</p></div>
-        <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">Needs 3+ answers per topic</p>}</div>
-        <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">Nothing under 80% yet</p>}</div>
+        <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing at 70%+ yet" : "Not enough answers yet"}</p>}</div>
+        <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing under 80%. Great!" : "Not enough answers yet. Play a few games or do the check-up first."}</p>}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">Sort:</span>
@@ -100,7 +100,28 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
               <h3 className="font-medium">{subject}</h3>
               <span className="text-sm text-muted-foreground">{answered ? `${Math.round((correct / answered) * 100)}% of ${answered}` : "no answers yet"}</span>
             </div>
-            <div className="overflow-x-auto">
+            {/* Phones: one small card per topic, so nothing hides off the side */}
+            <ul className="divide-y divide-border sm:hidden">
+              {list.map((r) => {
+                const trend = r.recentPct != null && r.pct != null && r.recentN >= 5 ? r.recentPct - r.pct : 0;
+                return (
+                  <li key={r.key} className="py-2">
+                    <div className="flex items-baseline justify-between gap-2 text-sm"><span>{r.title}</span><span className="tabular-nums">{r.pct == null ? "" : `${r.pct}%`}</span></div>
+                    {r.pct == null ? <p className="text-xs text-muted-foreground">{r.strand} · not tried yet</p> : (
+                      <>
+                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-border" role="img" aria-label={`${r.pct}% correct`}>
+                          <div className={`h-full rounded-full ${r.rag === "green" ? "bg-emerald-500" : r.rag === "amber" ? "bg-amber-500" : r.rag === "red" ? "bg-red-500" : "bg-slate-400"}`} style={{ width: `${r.pct}%` }} />
+                        </div>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {[r.recentPct != null && `${r.recentPct}% last 10${trend >= 10 ? " ↑" : trend <= -10 ? " ↓" : ""}`, r.secs != null && `${r.secs}s each`, r.games && `${r.games} in games`, r.work && `${r.work} in work`].filter(Boolean).join(" · ")}
+                        </p>
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[560px] text-sm">
                 <thead><tr className="text-left text-xs text-muted-foreground">
                   <th className="py-1 pr-2 font-normal">Topic</th><th className="py-1 pr-2 font-normal">Accuracy</th><th className="py-1 pr-2 text-right font-normal">Last 10</th>

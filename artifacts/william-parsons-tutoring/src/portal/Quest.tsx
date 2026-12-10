@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import type { Skill, TopicStat } from "./types";
 import { ARCADE, gameUrl, topicByKey, topicTitle } from "./data";
-import { useTopicStats } from "./Insights";
 
 /*
  * ZiChen's progress as a game. Designed around what keeps a 10-year-old coming back:
@@ -74,8 +73,14 @@ const Stars = ({ n, crown, size = "text-base" }: { n: number; crown?: boolean; s
   </span>
 );
 
-export function Quest({ studentId, skills, taskPoints }: { studentId: string; skills: Skill[]; taskPoints: number }) {
-  const { stats } = useTopicStats(studentId);
+type QuestProps = {
+  stats: TopicStat[] | null; skills: Skill[]; taskPoints: number;
+  /** "top" = level card and next quest; "worlds" = the topic worlds. */
+  part: "top" | "worlds";
+  onRate?: (s: Skill, r: number) => void; preview?: boolean;
+};
+
+export function Quest({ stats, skills, taskPoints, part, onRate, preview }: QuestProps) {
   const tiles = useMemo(() => skills.filter((s) => s.topic_key), [skills]);
   const data = useMemo(() => {
     if (!stats) return null;
@@ -93,16 +98,19 @@ export function Quest({ studentId, skills, taskPoints }: { studentId: string; sk
     return { rows, xp, lvl: levelOf(xp), totalStars, rank, nextRank, quest, nearly };
   }, [stats, tiles, taskPoints]);
 
-  if (!data) return null;
+  // Same-height placeholders while the numbers load, so the page doesn't jump.
+  if (!data) return part === "top"
+    ? <div className="space-y-4" aria-hidden><div className="h-28 animate-pulse rounded-xl bg-amber-50" /><div className="h-24 animate-pulse rounded-xl bg-border/40" /></div>
+    : <div className="grid grid-cols-2 gap-3" aria-hidden>{WORLDS.slice(0, 6).map((w) => <div key={w.name} className="h-20 animate-pulse rounded-xl bg-border/40" />)}</div>;
   const { rows, lvl, totalStars, rank, nextRank, quest, xp } = data;
   const game = quest ? ARCADE.find((g) => g.slug === topicByKey.get(quest.skill.topic_key!)?.game) : undefined;
 
-  return (
+  if (part === "top") return (
     <div className="space-y-4">
       {/* Level card */}
       <div className="rounded-xl border border-amber-300 bg-gradient-to-br from-amber-100 via-amber-50 to-white p-4">
         <div className="flex items-center gap-3">
-          <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full bg-amber-400 text-white shadow-inner">
+          <div className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-full bg-amber-400 text-amber-950 shadow-inner">
             <span className="text-[10px] uppercase tracking-wide">Level</span>
             <span className="text-2xl font-bold leading-none">{lvl.level}</span>
           </div>
@@ -125,19 +133,22 @@ export function Quest({ studentId, skills, taskPoints }: { studentId: string; sk
           <p className="text-sm text-muted-foreground">{quest.rank.toNext}. Every answer is +2 XP, every right one +10.</p>
         </a>
       )}
+    </div>
+  );
 
-      {/* Worlds */}
-      <div className="grid gap-3 sm:grid-cols-2">
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-flow-row-dense grid-cols-2 gap-3">
         {WORLDS.map((w) => {
           const list = rows.filter((r) => w.strands.includes(r.skill.strand));
           if (!list.length) return null;
           const got = list.reduce((a, r) => a + r.rank.stars, 0), max = list.length * 3;
           const done = got === max;
           return (
-            <details key={w.name} className={`rounded-xl border bg-gradient-to-br p-3 ${w.colour}`}>
+            <details key={w.name} className={`rounded-xl border bg-gradient-to-br p-3 open:col-span-2 ${w.colour}`}>
               <summary className="cursor-pointer list-none">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold"><span aria-hidden className="mr-1 text-xl">{w.icon}</span>{w.name}{done ? " 🏆" : ""}</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <span className="font-semibold leading-tight"><span aria-hidden className="mr-1 text-xl">{w.icon}</span>{w.name}{done ? " 🏆" : ""}</span>
                   <span className="text-sm tabular-nums">{got}/{max} ★</span>
                 </div>
                 <div className="mt-2 flex gap-1" aria-hidden>
@@ -159,6 +170,17 @@ export function Quest({ studentId, skills, taskPoints }: { studentId: string; sk
                         {r.rank.answered ? `${r.rank.pct}% right over ${r.rank.answered}` : "Not tried yet"}{r.stat?.avg_ms ? ` · ${(r.stat.avg_ms / 1000).toFixed(1)}s each` : ""}
                       </p>
                       <p className="text-xs">{r.rank.toNext}{g ? <> · <a href={gameUrl(g.slug)} className="text-primary underline">{g.title}</a></> : r.rank.stars < 3 ? " · we'll do this one in a lesson" : ""}</p>
+                      {onRate && (
+                        <div className="mt-1 flex items-center justify-between gap-2 border-t border-border pt-1">
+                          <span className="text-xs text-muted-foreground">How sure do you feel?</span>
+                          <span className="flex" role="group" aria-label={`How sure do you feel about ${r.skill.title}?`}>
+                            {[1, 2, 3].map((n) => (
+                              <button key={n} type="button" disabled={preview} aria-label={`${n} of 3`} aria-pressed={(r.skill.self_rating ?? 0) >= n} onClick={() => onRate(r.skill, n)}
+                                className={`min-h-[44px] min-w-[40px] text-xl ${(r.skill.self_rating ?? 0) >= n ? "text-sky-600" : "text-slate-300"}`}>●</button>
+                            ))}
+                          </span>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -167,7 +189,7 @@ export function Quest({ studentId, skills, taskPoints }: { studentId: string; sk
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">Stars: 1★ have a go (5 answers), 2★ 70% right over 10, 3★ 85% over 20 with 8 of your last 10 right. Answer fast for a 👑 bonus, but being right always matters more.</p>
+      <p className="text-xs text-muted-foreground">Tap a world to open it. Stars: 1★ have a go (5 answers), 2★ 70% right over 10, 3★ 85% over 20 with 8 of your last 10 right. Answer fast for a 👑 bonus, but being right always matters more.</p>
     </div>
   );
 }
