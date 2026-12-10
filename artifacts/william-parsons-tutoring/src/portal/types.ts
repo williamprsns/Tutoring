@@ -1,0 +1,41 @@
+// Row types for the tutoring Supabase project (vhnbnayygcvmwdxijgik), from `supabase gen types`.
+// Regenerate after any schema change and keep these in step with supabase/migrations.
+
+export type Role = "tutor" | "student" | "parent";
+export type SkillStatus = "not_started" | "learning" | "secure" | "mastered";
+export type AssignmentKind = "practice" | "timed_test" | "simulation" | "game" | "link" | "reading";
+export type AssignmentStatus = "set" | "in_progress" | "done";
+export type LessonStatus = "scheduled" | "done" | "cancelled";
+
+export type Profile = { id: string; role: Role; username: string | null; display_name: string; created_at: string };
+
+export type Student = {
+  id: string; year_group: string | null; school: string | null; goal: string | null; interests: string[];
+  profile_notes: string | null; parent_name: string | null; parent_email: string | null; notify_email: string;
+  points: number; created_at: string;
+};
+
+export type Lesson = {
+  id: string; student_id: string; starts_at: string; ends_at: string; title: string; focus: string | null;
+  plan: string | null; homework: string | null; meet_url: string | null; location: string | null;
+  status: LessonStatus; notified_at: string | null; reminded_at: string | null; created_at: string; updated_at: string;
+};
+
+export type Skill = {
+  id: string; student_id: string; subject: string; strand: string; title: string; detail: string | null;
+  sort_order: number; status: SkillStatus; self_rating: number | null; lesson_id: string | null; updated_at: string;
+};
+
+export type Question = { id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string };
+
+export type Assignment = {
+  id: string; student_id: string; kind: AssignmentKind; subject: string | null; title: string; instructions: string | null;
+  url: string | null; time_limit_seconds: number | null; questions: Question[]; source: string | null; due_at: string | null;
+  status: AssignmentStatus; lesson_id: string | null; points: number; created_at: string; completed_at: string | null;
+};
+
+export type Attempt = {
+  id: string; assignment_id: string; student_id: string; started_at: string; finished_at: string | null;
+  answers: Record<string, string>; marked: Record<string, { correct: boolean | null; answer: string }> | null;
+  score: number | null; max_score: number | null; seconds_taken: number | null;
+};

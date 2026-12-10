@@ -1,7 +1,10 @@
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { submitContactMessage } from "@workspace/api-client-react";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { LevelPage, NavTracker, ResourcesHome } from "@/pages/ResourcesPages";
+
+// The signed-in portal loads only when someone opens /portal, so the public pages stay light.
+const PortalApp = lazy(() => import("@/portal/PortalApp").then((m) => ({ default: m.PortalApp })));
 
 type Language = "en" | "zh";
 type Paragraph = string | TextPart[];
@@ -854,6 +857,7 @@ function App() {
       <footer className="site-footer">
         <div className="page-width">
           <span>{text.name}</span>
+          <Link href="/portal" data-testid="link-portal">{language === "zh" ? "学生登录" : "Pupil login"}</Link>
           <a href="#top" data-testid="link-back-to-top">
             {text.footer.backToTop} ↑
           </a>
@@ -867,8 +871,15 @@ function AppWithRouter() {
   const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   return (
     <Router base={base}>
-      <NavTracker />
-      <App />
+      <Switch>
+        <Route path="/portal" nest>
+          <Suspense fallback={null}><PortalApp /></Suspense>
+        </Route>
+        <Route>
+          <NavTracker />
+          <App />
+        </Route>
+      </Switch>
     </Router>
   );
 }

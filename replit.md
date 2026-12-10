@@ -51,3 +51,12 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Games from lessons live in `src/data/games.ts`. Add one entry per game; it appears on its level page under its subject.
 - Pages: `src/pages/ResourcesPages.tsx`. Styles: the "Resources pages" block at the end of `src/index.css`.
 - Code is written in GitHub (williamprsns/Tutoring); Replit pulls for previews and publishing.
+
+## Tutoring portal (Dec 2026)
+
+- `/portal` is the signed-in side: tutor console (`/portal/tutor`) and each pupil's dashboard (`/portal`). Code in `artifacts/william-parsons-tutoring/src/portal/`, lazy-loaded so the public pages stay light.
+- Backend: its own Supabase project `tutoring` (ref vhnbnayygcvmwdxijgik, eu-west-2). Schema and RLS in `supabase/migrations/`, Edge Functions in `supabase/functions/` (admin-users, lesson-notify, lesson-reminders). The public anon key is in `src/portal/supabase.ts`; override with `VITE_TUTORING_SUPABASE_URL` / `VITE_TUTORING_SUPABASE_ANON_KEY` if needed. No Replit secrets are required.
+- Pupils sign in with a username (stored as `<username>@students.tutor.williamparsons.me`); only the tutor creates accounts. The tutor signs in with studio@williamparsons.me and gets a one-time code by email at `/portal/password`.
+- Lesson emails (booked, moved, cancelled, and a reminder 24 hours before by pg_cron) go to each pupil's "Lesson emails go to" address, studio@williamparsons.me by default, with an .ics invite and a Google Calendar link. Sent through Resend from tutoring@williamparsons.me; the key lives in `private.app_secrets`, never in git.
+- Answers to tests live in `assignment_keys` (tutor only) and are marked by the `submit_attempt` function, so pupils can't see them.
+- Games made in lessons still go in `src/data/games.ts`, so they appear on the public Resources pages; the portal's "Set work → Game" picks from the same list.
