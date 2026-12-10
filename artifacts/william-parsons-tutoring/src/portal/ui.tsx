@@ -51,7 +51,7 @@ export function Shell({ title, children, back }: { title?: string; children: Rea
       </header>
       <main className="mx-auto max-w-4xl px-4 py-6">
         {back && <Link href={back.href} className="mb-3 inline-flex min-h-[44px] items-center text-sm text-primary">← {back.label}</Link>}
-        {title && <h1 className="mb-4 text-2xl font-semibold">{title}</h1>}
+        {title && <h1 className="mb-2 !text-3xl font-semibold !leading-tight">{title}</h1>}
         {children}
       </main>
     </div>

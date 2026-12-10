@@ -4,7 +4,25 @@ import { supabase } from "./supabase";
 import type { Assignment, Attempt, QuestionNote } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
 
-export function Task({ id }: { id: string }) {
+/** Marks answers the same way the server's submit_attempt does (used in the tutor's preview). */
+function markLocal(w: Assignment, key: Record<string, string>, answers: Record<string, string>) {
+  let score = 0, max = 0;
+  const marked: NonNullable<Attempt["marked"]> = {};
+  const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+  for (const q of w.questions) {
+    const marks = q.marks ?? 1; max += marks;
+    const given = (answers[q.id] ?? "").trim(), correct = (key[q.id] ?? "").trim();
+    let ok: boolean | null;
+    if (!correct) ok = null;
+    else if (q.type === "number") { const g = Number(given.replace(/,/g, "")), c = Number(correct.replace(/,/g, "")); ok = given !== "" && !Number.isNaN(g) && Math.abs(g - c) < 0.0001; }
+    else ok = norm(given) === norm(correct);
+    if (ok) score += marks;
+    marked[q.id] = { correct: ok, answer: correct };
+  }
+  return { score, max, marked };
+}
+
+export function Task({ id, studentId, preview = false }: { id: string; studentId?: string; preview?: boolean }) {
   const [w, setW] = useState<Assignment | null>(null);
   const [last, setLast] = useState<Attempt | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -15,14 +33,16 @@ export function Task({ id }: { id: string }) {
       .then(({ data }) => setLast(((data as Attempt[] | null) ?? [])[0] ?? null));
   }, [id]);
 
-  if (!w) return <Shell back={{ href: "/", label: "My dashboard" }}><Loading /></Shell>;
-  const back = { href: "/", label: "My dashboard" };
+  const back = preview ? { href: `/tutor/${studentId}/as`, label: "His dashboard" } : { href: "/", label: "My dashboard" };
+  const note = preview ? <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">Preview: this works exactly as it does for him, but nothing is saved.</p> : null;
+  if (!w) return <Shell back={back}><Loading /></Shell>;
 
   if (w.kind === "timed_test" || w.kind === "practice") {
-    return <Shell title={w.title} back={back}><Quiz w={w} last={last} onDone={setLast} /></Shell>;
+    return <Shell title={w.title} back={back}>{note}<Quiz w={w} last={preview ? null : last} onDone={setLast} preview={preview} homeHref={back.href} /></Shell>;
   }
 
   async function finish() {
+    if (preview) { setW({ ...w!, status: "done" }); return; }
     const { error: e } = await supabase.rpc("complete_assignment", { p_assignment: w!.id });
     if (e) { setError("Couldn't save that. Try again."); return; }
     setW({ ...w!, status: "done" });
@@ -30,6 +50,7 @@ export function Task({ id }: { id: string }) {
 
   return (
     <Shell title={w.title} back={back}>
+      {note}
       {w.instructions && <p className="mb-3 whitespace-pre-line">{w.instructions}</p>}
       {(w.kind === "simulation" || w.kind === "game") && w.url && (
         <div className="overflow-hidden rounded-md border border-border bg-card">
@@ -47,7 +68,7 @@ export function Task({ id }: { id: string }) {
   );
 }
 
-function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone: (a: Attempt) => void }) {
+function Quiz({ w, last, onDone, preview = false, homeHref }: { w: Assignment; last: Attempt | null; onDone: (a: Attempt) => void; preview?: boolean; homeHref: string }) {
   const [attempt, setAttempt] = useState<{ id: string; started: number } | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [left, setLeft] = useState<number | null>(null);
@@ -75,13 +96,21 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
   function queueSave() {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => {
-      if (attemptRef.current) void supabase.rpc("save_attempt_progress", { p_attempt: attemptRef.current, p_answers: answersRef.current, p_timings: timings.current });
+      if (attemptRef.current && !preview) void supabase.rpc("save_attempt_progress", { p_attempt: attemptRef.current, p_answers: answersRef.current, p_timings: timings.current });
     }, 1200);
   }
   const attemptRef = useRef<string | null>(null);
 
   async function start() {
     setError(null);
+    if (preview) {
+      attemptRef.current = null;
+      setAttempt({ id: "preview", started: Date.now() });
+      lastTouch.current = { qid: null, at: Date.now() };
+      timings.current = {};
+      setAnswers({});
+      return;
+    }
     const { data, error: e } = await supabase.rpc("start_attempt", { p_assignment: w.id });
     const row = (data as { attempt_id: string; started_at: string }[] | null)?.[0];
     if (e || !row) { setError("Couldn't start. Try again."); return; }
@@ -101,6 +130,13 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
     submitting.current = true;
     clearTimeout(saveTimer.current);
     if (lastTouch.current.qid) touch(lastTouch.current.qid);
+    if (preview) {
+      const { data: k } = await supabase.from("assignment_keys").select("answers").eq("assignment_id", w.id).maybeSingle();
+      const m = markLocal(w, (k?.answers as Record<string, string>) ?? {}, answers);
+      submitting.current = false;
+      setResult({ score: m.score, max: m.max, marked: m.marked });
+      return;
+    }
     const { data, error: e } = await supabase.rpc("submit_attempt", { p_attempt: attempt.id, p_answers: answers, p_timings: timings.current });
     submitting.current = false;
     const row = (data as { score: number; max_score: number; marked: Attempt["marked"] }[] | null)?.[0];
@@ -129,7 +165,7 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
     touch(qid);
     const next = { ...answers, [qid]: v };
     setAnswers(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ }
+    if (!preview) { try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* ignore */ } }
     queueSave();
   }
 
@@ -153,7 +189,7 @@ function Quiz({ w, last, onDone }: { w: Assignment; last: Attempt | null; onDone
             );
           })}
         </ol>
-        <Link href="/" className={`${btn} mt-4`}>Back to my dashboard</Link>
+        <Link href={homeHref} className={`${btn} mt-4`}>{preview ? "Back to his dashboard" : "Back to my dashboard"}</Link>
       </div>
     );
   }

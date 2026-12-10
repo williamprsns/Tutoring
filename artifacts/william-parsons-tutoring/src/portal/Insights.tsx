@@ -40,7 +40,7 @@ export function buildRows(stats: TopicStat[], skills: Skill[]): Row[] {
     });
 }
 
-const SUBJECT_ORDER = ["Maths", "Reasoning", "Science", "Interview", "English", "Other"];
+const SUBJECT_ORDER = ["Maths", "Science", "Reasoning", "Interview", "English", "Other"];
 
 /** Topic-by-topic performance: accuracy, recent form, speed and where the answers came from. */
 export function Insights({ studentId, skills, compact = false }: { studentId: string; skills: Skill[]; compact?: boolean }) {
@@ -91,8 +91,11 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
         ))}
       </div>
       {SUBJECT_ORDER.map((subject) => {
-        const list = sorted(rows.filter((r) => r.subject === subject));
-        if (!list.length) return null;
+        const everything = sorted(rows.filter((r) => r.subject === subject));
+        if (!everything.length) return null;
+        // Untried topics fold into one line, so the page shows what he's actually done.
+        const list = everything.filter((r) => r.answered > 0);
+        const untried = everything.filter((r) => r.answered === 0);
         const answered = list.reduce((a, r) => a + r.answered, 0), correct = list.reduce((a, r) => a + r.correct, 0);
         return (
           <section key={subject} className={card}>
@@ -153,6 +156,12 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
                 </tbody>
               </table>
             </div>
+            {untried.length > 0 && (
+              <details className="mt-2 text-sm">
+                <summary className="min-h-[44px] cursor-pointer py-2 text-muted-foreground">{untried.length} {subject.toLowerCase()} topic{untried.length === 1 ? "" : "s"} not tried yet</summary>
+                <p className="text-xs text-muted-foreground">{untried.map((r) => r.title).join(" · ")}</p>
+              </details>
+            )}
           </section>
         );
       })}
@@ -162,9 +171,11 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
 }
 
 /** A topic tile, coloured by how he's doing on it. */
-export function TopicTile({ title, strand, pct, answered, rag, selected, order, onClick, small }: {
+export function TopicTile({ title, strand, pct, answered, rag, selected, order, onClick, small, quietUntried }: {
   title: string; strand?: string; pct: number | null; answered: number; rag: "green" | "amber" | "red" | "none";
   selected?: boolean; order?: number; onClick?: () => void; small?: boolean;
+  /** Don't add "not tried" to the subtitle (when the subtitle already says where he is). */
+  quietUntried?: boolean;
 }) {
   const Tag = onClick ? "button" : "div";
   return (
@@ -172,7 +183,7 @@ export function TopicTile({ title, strand, pct, answered, rag, selected, order, 
       className={`relative rounded-md border text-left ${RAG_CLASS[rag]} ${small ? "px-2 py-1 text-xs" : "min-h-[72px] p-3 text-sm"} ${selected ? "ring-2 ring-primary" : ""} ${onClick ? "hover:ring-2 hover:ring-ring/40" : ""}`}>
       {order != null && <span className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{order}</span>}
       <span className="block font-medium leading-tight">{title}</span>
-      {!small && <span className="mt-1 block text-xs opacity-75">{strand}{strand ? " · " : ""}{pct == null ? "not tried" : `${pct}% of ${answered}`}</span>}
+      {!small && <span className="mt-1 block text-xs opacity-75">{[strand, pct == null ? (quietUntried ? null : "not tried") : `${pct}% of ${answered}`].filter(Boolean).join(" · ")}</span>}
     </Tag>
   );
 }

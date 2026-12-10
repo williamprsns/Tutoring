@@ -196,7 +196,21 @@ export const ARCADE: ArcadeGame[] = [
   { slug: "pitch-perfect", title: "Pitch Perfect", emoji: "🎵", topics: "Sound" },
   { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up" },
 ];
-export const gameUrl = (slug: string) => `/games/${slug}/index.html`;
+/** Link to a game. `back` is where its "Back to my dashboard" goes; preview games save nothing. */
+export const gameUrl = (slug: string, opts: { back?: string; preview?: boolean } = {}) => {
+  const q = new URLSearchParams();
+  if (opts.back) q.set("back", opts.back);
+  if (opts.preview) q.set("preview", "1");
+  const qs = q.toString();
+  return `/games/${slug}/index.html${qs ? `?${qs}` : ""}`;
+};
+
+/** The order subjects appear everywhere: the core 11+ subjects first. */
+export const SUBJECT_ORDER = ["Maths", "Science", "Reasoning", "Interview", "English"];
+export const bySubject = (a: string, b: string) => {
+  const i = (x: string) => { const n = SUBJECT_ORDER.indexOf(x); return n < 0 ? 99 : n; };
+  return i(a) - i(b) || a.localeCompare(b);
+};
 
 /** Accuracy colour: green 80%+, amber 50-79%, red under 50%, grey with fewer than 3 answers. */
 export function ragOf(correct: number, answered: number): "green" | "amber" | "red" | "none" {

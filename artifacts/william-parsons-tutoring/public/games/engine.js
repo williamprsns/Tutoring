@@ -20,10 +20,17 @@
   .good{color:#047857}.bad{color:#b91c1c}.tip{color:#6b7280;font-size:14px;margin-top:8px}
   .big{font-size:48px;font-weight:bold;text-align:center;margin:8px 0}
   ol{padding-left:20px}li{margin:6px 0}
+  .pic{display:flex;justify-content:center;margin:0 0 8px}
+  .back{display:inline-block;color:#2f4a6b;font-size:15px;padding:10px 0;text-decoration:none}
+  .note{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:10px;padding:8px 12px;font-size:14px}
+  .how{background:#f0f9ff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:16px}
+  a.main.link{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;background:#fff;color:#2f4a6b;border:1px solid #2f4a6b;min-height:48px;margin-top:8px;font-weight:bold}
+  button:disabled{opacity:.6;cursor:default}button.main:disabled{opacity:1}
   .flash-good{animation:g .4s}.flash-bad{animation:b .4s}
   @keyframes g{0%{background:#d1fae5}100%{background:#fff}}@keyframes b{0%{background:#fee2e2}100%{background:#fff}}
   `;
 
+  const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function same(given, answer) {
     const g = String(given).trim().replace(/,/g, ""), a = String(answer).trim().replace(/,/g, "");
     if (g === "") return false;
@@ -43,11 +50,16 @@
       return s;
     } catch { return null; }
   }
-  async function saveAnswers(rows) {
+  // ?preview=1 comes from the tutor's "View as" mode: everything works, nothing is saved.
+  // ?back=/portal/... is where "Back to my dashboard" goes (same-site paths only).
+  const P = new URLSearchParams(location.search);
+  const PREVIEW = P.get("preview") === "1";
+  const BACK = /^\/(?!\/)/.test(P.get("back") || "") ? P.get("back") : "/portal";
+  async function post(table, rows) {
     const s = session();
-    if (!s || !rows.length) return false;
+    if (PREVIEW || !s || !rows.length) return false;
     try {
-      const r = await fetch(`${SB_URL}/rest/v1/game_answers`, {
+      const r = await fetch(`${SB_URL}/rest/v1/${table}`, {
         method: "POST",
         headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json", Prefer: "return=minimal" },
         body: JSON.stringify(rows.map((x) => ({ ...x, student_id: s.user.id }))),
@@ -55,6 +67,18 @@
       });
       return r.ok;
     } catch { return false; }
+  }
+  // Best score for this pupil from their account (any device); falls back to this browser.
+  async function accountBest(game) {
+    const s = session();
+    if (PREVIEW || !s) return null;
+    try {
+      const r = await fetch(`${SB_URL}/rest/v1/game_rounds?select=score&game=eq.${encodeURIComponent(game)}&student_id=eq.${s.user.id}&order=score.desc&limit=1`,
+        { headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}` } });
+      if (!r.ok) return null;
+      const rows = await r.json();
+      return rows[0]?.score ?? 0;
+    } catch { return null; }
   }
   const TOPIC_NAMES = {
     "maths.mental": "mental arithmetic", "maths.place-value": "rounding", "maths.decimals": "decimals", "maths.time": "time", "maths.speed": "speed",
@@ -72,44 +96,64 @@
     const makers = (window.TutorQuestionSets[cfg.set] || []).map((k) => window.TutorQuestions[k]).filter(Boolean);
     const ROUND = cfg.seconds || 60, GOAL = cfg.goal || 12;
     const bestKey = `tutor-game-best-${cfg.set}`;
-    const best = () => Number(localStorage.getItem(bestKey) || 0);
+    let bestScore = Number(localStorage.getItem(bestKey) || 0), bestFromAccount = false;
+    const best = () => bestScore;
+    const backLink = `<a class="back" href="${BACK}">← ${PREVIEW ? "Back to his dashboard" : "My dashboard"}</a>`;
+    const previewNote = PREVIEW ? `<p class="note">Preview: this plays exactly as it does for him, but nothing is saved.</p>` : "";
 
     function intro() {
-      root.innerHTML = `<h1>${cfg.emoji} ${cfg.title}</h1><p class="sub">${cfg.intro}</p>
-        <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${ROUND} seconds. Three in a row = bonus points.</p>
-        <p class="tip">Best score on this device: <b>${best()}</b></p><button class="main" id="go">Start</button></div>`;
+      root.innerHTML = `${backLink}<h1>${cfg.emoji} ${cfg.title}</h1><p class="sub">${cfg.intro}</p>${previewNote}
+        <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${ROUND} seconds. Three in a row = bonus points. Get one wrong and the clock stops while you see how to do it.</p>
+        <p class="tip" id="best">Your best: <b>${best()}</b></p><button class="main" id="go">Start</button></div>`;
       root.querySelector("#go").onclick = play;
+      accountBest(cfg.set).then((b) => {
+        if (b == null) return;
+        bestScore = b; bestFromAccount = true;
+        const el = root.querySelector("#best"); if (el) el.innerHTML = `Your best: <b>${b}</b>`;
+      });
     }
 
     function play() {
       let score = 0, right = 0, streak = 0, left = ROUND, cur = null, done = false, shownAt = 0;
-      const missed = [], log = [], pending = [];
-      const flush = () => { const rows = pending.splice(0); if (rows.length) saveAnswers(rows); };
-      root.innerHTML = `<h1>${cfg.emoji} ${cfg.title}</h1>
+      let locked = false, paused = false, saveFailed = false, saved = 0;
+      const missed = [], log = [], pending = [], saves = [];
+      const flush = () => {
+        const rows = pending.splice(0);
+        if (!rows.length) return;
+        saves.push(post("game_answers", rows).then((ok) => { if (ok) saved += rows.length; else saveFailed = true; }));
+      };
+      root.innerHTML = `${previewNote}<h1>${cfg.emoji} ${cfg.title}</h1>
         <div class="bar"><span id="t">⏱ ${ROUND}s</span><span id="s">⭐ 0</span><span id="k">🔥 0</span></div>
         <div class="track" style="background:${cfg.track || "#38bdf8"}"><div class="lane"></div><div class="runner" id="r">${cfg.emoji}</div><div class="finish">${cfg.finishEmoji || "🏁"}</div></div>
         <div class="card" id="c"></div>`;
       const $ = (id) => root.querySelector(id);
       const move = () => { $("#r").style.left = `calc(${Math.min(right / GOAL, 1) * 85}% + 4px)`; };
       move();
-      const timer = setInterval(() => { left--; $("#t").textContent = `⏱ ${left}s`; if (left <= 0) end(); }, 1000);
+      // The clock stops while he reads how to do one he got wrong.
+      const timer = setInterval(() => { if (paused) return; left--; $("#t").textContent = `⏱ ${left}s`; if (left <= 0) end(); }, 1000);
 
       function next() {
         cur = makers[Math.floor(Math.random() * makers.length)]();
         shownAt = Date.now();
+        locked = false;
         const c = $("#c");
+        c.className = "card";
+        const pic = cur.svg ? `<div class="pic">${cur.svg}</div>` : "";
         if (cur.options) {
-          c.innerHTML = `<p class="q">${cur.q}</p><div class="opts">${cur.options.map((o) => `<button data-o="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")}</div><div class="tip" id="fb"></div>`;
+          c.innerHTML = `${pic}<p class="q">${cur.q}</p><div class="opts">${cur.options.map((o) => `<button data-o="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")}</div><div class="tip" id="fb"></div>`;
           c.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => answer(b.getAttribute("data-o"))));
         } else {
-          c.innerHTML = `<p class="q">${cur.q}</p><form id="f"><input id="a" autocomplete="off" inputmode="${/[A-Za-z]/.test(cur.answer) ? "text" : "decimal"}" aria-label="Your answer"><button class="main">Go</button></form><div class="tip" id="fb"></div>`;
+          c.innerHTML = `${pic}<p class="q">${cur.q}</p><form id="f"><input id="a" autocomplete="off" inputmode="${/[A-Za-z]/.test(cur.answer) ? "text" : "decimal"}" aria-label="Your answer"><button class="main">Go</button></form><div class="tip" id="fb"></div>`;
           const inp = $("#a"); inp.focus();
           $("#f").onsubmit = (e) => { e.preventDefault(); answer(inp.value); };
         }
       }
 
       function answer(given) {
-        if (done) return;
+        // Lock straight away, so a double tap or fast typing can't answer the same question twice.
+        if (done || locked) return;
+        locked = true;
+        $("#c").querySelectorAll("button, input").forEach((el) => { el.disabled = true; });
         const ok = same(given, cur.answer);
         const ms = Math.min(Date.now() - shownAt, 3599999);
         const row = { game: cfg.set, topic_key: cur.topic, subject: cur.subject, correct: ok, ms };
@@ -121,27 +165,42 @@
         $("#s").textContent = `⭐ ${score}`; $("#k").textContent = `🔥 ${streak}`;
         move();
         if (right >= GOAL) { score += left * 2; return end(true); }
-        setTimeout(() => { c.className = "card"; next(); }, ok ? 150 : 900);
-        if (!ok) $("#fb").innerHTML = `<span class="bad">Answer: ${cur.answer}</span> · ${cur.tip || ""}`;
+        if (ok) { setTimeout(next, 250); return; }
+        // A mistake is the best moment to learn: stop the clock and show how, until he taps "Got it".
+        paused = true;
+        $("#fb").innerHTML = `<p><span class="bad">You put: ${escH(given) || "(blank)"}</span> · <span class="good">Answer: <b>${cur.answer}</b></span></p><p class="how">${cur.tip || ""}</p><button class="main" id="gotit">Got it</button>`;
+        // "Got it" wakes up after a moment, so a double Enter or double tap can't skip the explanation.
+        const g = $("#gotit"); g.disabled = true;
+        setTimeout(() => { g.disabled = false; g.focus(); }, 900);
+        g.onclick = () => { if (g.disabled) return; paused = false; next(); };
       }
 
       function end(won) {
-        if (done) return; done = true; clearInterval(timer);
+        if (done) return; done = true; paused = false; clearInterval(timer);
         flush();
+        saves.push(post("game_rounds", [{ game: cfg.set, score, right_count: right }]).then((ok) => { if (!ok) saveFailed = true; }));
         // Per-topic summary of this round
         const by = {};
         for (const x of log) { const t = (by[x.topic_key] = by[x.topic_key] || { n: 0, ok: 0, ms: 0 }); t.n++; if (x.correct) t.ok++; t.ms += x.ms; }
         const topics = Object.entries(by).map(([k, t]) => ({ k, n: t.n, pct: Math.round((t.ok / t.n) * 100), secs: (t.ms / t.n / 1000).toFixed(1) })).sort((a, b) => a.pct - b.pct || b.secs - a.secs);
         const signedIn = !!session();
-        const was = best(); if (score > was) localStorage.setItem(bestKey, String(score));
+        const was = best(); if (score > was) { bestScore = score; localStorage.setItem(bestKey, String(score)); }
         root.innerHTML = `<h1>${cfg.emoji} ${cfg.title}</h1><div class="card">
           <p class="big">${score}</p><p style="text-align:center">${won ? `You reached the ${cfg.finish} with ${left}s to spare! Time bonus added.` : `${right} right in ${ROUND} seconds.`}
           ${score > was ? "<br><b>New best!</b>" : `<br>Best: ${was}`}</p>
           ${topics.length ? `<p><b>How each topic went:</b></p><table style="width:100%;border-collapse:collapse;font-size:15px">${topics.map((t) => `<tr style="border-top:1px solid #eee"><td style="padding:6px 0">${TOPIC_NAMES[t.k] || t.k}</td><td style="text-align:right" class="${t.pct >= 80 ? "good" : t.pct < 50 ? "bad" : ""}">${t.pct}%</td><td style="text-align:right;color:#6b7280">${t.secs}s each</td></tr>`).join("")}</table>` : ""}
-          ${signedIn ? `<p class="tip">Saved to your progress, so William can see what to work on.</p>` : ""}
-          ${missed.length ? `<p><b>Learn from these:</b></p><ol>${missed.map((m) => `<li>${m.q}<br><span class="bad">You: ${m.given || "(blank)"}</span> · <span class="good">Answer: ${m.a}</span><div class="tip">${m.tip || ""}</div></li>`).join("")}</ol>` : "<p class='good'>No mistakes. Brilliant!</p>"}
-          <button class="main" id="again">Play again</button></div>`;
+          <p class="tip" id="saved">${PREVIEW ? "Preview: nothing was saved." : signedIn ? "Saving…" : `Not saved. <a href="/portal/login">Sign in</a> first so William can see your progress.`}</p>
+          ${missed.length ? `<p><b>Learn from these:</b></p><ol>${missed.map((m) => `<li>${m.q}<br><span class="bad">You: ${escH(m.given) || "(blank)"}</span> · <span class="good">Answer: ${m.a}</span><div class="tip">${m.tip || ""}</div></li>`).join("")}</ol>` : "<p class='good'>No mistakes. Brilliant!</p>"}
+          <button class="main" id="again">Play again</button>
+          <a class="main link" href="${BACK}">${PREVIEW ? "Back to his dashboard" : "Back to my dashboard"}</a></div>`;
         root.querySelector("#again").onclick = play;
+        // Only say "saved" once the database has actually said yes.
+        if (!PREVIEW && signedIn) Promise.all(saves).then(() => {
+          const el = root.querySelector("#saved"); if (!el) return;
+          el.innerHTML = saveFailed
+            ? `<span class="bad">This round didn't save.</span> Check you're signed in as yourself, then play again.`
+            : `Saved to your progress, so William can see what to work on.`;
+        });
       }
 
       next();

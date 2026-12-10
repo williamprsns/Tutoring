@@ -29,6 +29,7 @@ function Routes() {
         ) : profile.role === "tutor" ? (
           <Switch>
             <Route path="/tutor/:id/as">{(p) => <StudentHome key={p.id} studentId={p.id} preview />}</Route>
+            <Route path="/tutor/:id/as/task/:wid">{(p) => <Task key={p.wid} id={p.wid} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/teach/:wid">{(p) => <Teach studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id">{(p) => <TutorStudent id={p.id} />}</Route>
             <Route path="/tutor" component={TutorHome} />

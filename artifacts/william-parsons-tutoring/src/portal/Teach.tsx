@@ -75,6 +75,10 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
 
   if (!w) return <Shell back={{ href: `/tutor/${studentId}`, label: "Back" }}><Loading /></Shell>;
   const inProgress = attempt && !attempt.finished_at;
+  // "Where he is": the question after the last one he's answered.
+  const lastAnswered = attempt ? w.questions.map((q, i) => ((attempt.answers[q.id] ?? "").trim() ? i : -1)).reduce((a, b) => Math.max(a, b), -1) : -1;
+  const currentIdx = Math.min(lastAnswered + 1, w.questions.length - 1);
+  const jump = () => document.getElementById(`tq-${w.questions[currentIdx]?.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const answered = attempt ? w.questions.filter((q) => (attempt.answers[q.id] ?? "").trim()).length : 0;
 
   return (
@@ -83,7 +87,10 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
         <span>
           {!attempt ? `${name} hasn't started yet. Ask him to open it from his dashboard.` : inProgress ? <><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" aria-hidden />{name} is working: {answered}/{w.questions.length} answered</> : `Handed in · ${attempt.score}/${attempt.max_score}${attempt.seconds_taken != null ? ` in ${secs(attempt.seconds_taken * 1000)}` : ""}`}
         </span>
-        <span className="text-muted-foreground">{Object.values(notes).filter((n) => n.rag).length}/{w.questions.length} marked</span>
+        <span className="flex items-center gap-3">
+          {inProgress && <button type="button" onClick={jump} className="min-h-[40px] rounded-md border border-primary px-3 text-sm text-primary">Jump to Q{currentIdx + 1}</button>}
+          <span className="text-muted-foreground">{Object.values(notes).filter((n) => n.rag).length}/{w.questions.length} marked</span>
+        </span>
       </div>
 
       <ol className="space-y-3">
@@ -93,7 +100,7 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
           const m = attempt?.marked?.[q.id];
           const t = attempt?.timings?.[q.id];
           return (
-            <li key={q.id} className={`rounded-md border p-4 pb-5 ${n?.rag ? RAG_STYLE[n.rag] : "border-border bg-card"}`}>
+            <li key={q.id} id={`tq-${q.id}`} className={`scroll-mt-16 rounded-md border p-4 pb-5 ${n?.rag ? RAG_STYLE[n.rag] : "border-border bg-card"}`}>
               <div className="grid gap-3 md:grid-cols-[1fr_280px]">
                 <div className="min-w-0">
                   <p className="mb-1 text-xs text-muted-foreground">{topicTitle(q.topic)}{q.marks && q.marks > 1 ? ` · ${q.marks} marks` : ""}</p>

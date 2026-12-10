@@ -11,6 +11,49 @@
   const fmt1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
   const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
+
+  // ---------- Pictures for shape questions (ZiChen learns visually) ----------
+  const STROKE = 'fill="#e0f2fe" stroke="#2f4a6b" stroke-width="2.5" stroke-linejoin="round"';
+  const svgWrap = (inner, vb = "0 0 220 150", label = "diagram") => `<svg viewBox="${vb}" width="100%" style="max-height:170px" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg" font-family="Arial" font-size="13" fill="#1f2937">${inner}</svg>`;
+  const pts = (ps) => ps.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
+  const tick = (a, b, n) => { // n small marks across the middle of side a-b, for "equal sides"
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, px = -uy * 6, py = ux * 6;
+    let out = ""; for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * 5; out += `<line x1="${mx + ux * o - px}" y1="${my + uy * o - py}" x2="${mx + ux * o + px}" y2="${my + uy * o + py}" stroke="#b91c1c" stroke-width="2"/>`; } return out;
+  };
+  const polySvg = (n, irregular = false) => {
+    const ps = Array.from({ length: n }, (_, i) => { const t = -Math.PI / 2 + (i * 2 * Math.PI) / n, rad = irregular ? 40 + ((i * 37) % 25) : 58; return [110 + rad * Math.cos(t), 75 + rad * Math.sin(t)]; });
+    return svgWrap(`<polygon points="${pts(ps)}" ${STROKE}/>`, "0 0 220 150", `a shape with ${n} sides`);
+  };
+  const triSvg = (type) => {
+    const T = { equilateral: [[60, 130], [160, 130], [110, 43.4]], isosceles: [[75, 130], [145, 130], [110, 25]], scalene: [[40, 130], [180, 130], [80, 50]], "right-angled": [[60, 130], [170, 130], [60, 40]] }[type];
+    const [a, b, c] = T; let marks = "";
+    if (type === "equilateral") marks = tick(a, b, 1) + tick(b, c, 1) + tick(c, a, 1);
+    if (type === "isosceles") marks = tick(b, c, 1) + tick(c, a, 1);
+    if (type === "right-angled") marks = `<polyline points="60,116 74,116 74,130" fill="none" stroke="#b91c1c" stroke-width="2"/>`;
+    return svgWrap(`<polygon points="${pts(T)}" ${STROKE}/>${marks}`, "0 0 220 150", `a ${type} triangle`);
+  };
+  const angleSvg = (A, B) => { // base 150 long; angles A (left) and B (right) in degrees; apex found by intersection
+    const a = (A * Math.PI) / 180, b = (B * Math.PI) / 180, base = 150, t = (base * Math.sin(b)) / Math.sin(a + b);
+    const P = [0, 0], Q = [base, 0], R = [t * Math.cos(a), -t * Math.sin(a)];
+    const xs = [P[0], Q[0], R[0]], ys = [P[1], Q[1], R[1]], minX = Math.min(...xs) - 30, maxX = Math.max(...xs) + 30, minY = Math.min(...ys) - 25, maxY = 25;
+    return svgWrap(`<polygon points="${pts([P, Q, R])}" ${STROKE}/><text x="${P[0] + 14}" y="-6">${A}°</text><text x="${Q[0] - 40}" y="-6">${B}°</text><text x="${R[0] - 5}" y="${R[1] + 22}" font-weight="bold" fill="#b91c1c">?</text>`,
+      `${minX} ${minY} ${maxX - minX} ${maxY - minY}`, `triangle with angles ${A} and ${B} degrees`);
+  };
+  const rectSvg = (l, w, unit) => { const s = Math.min(160 / l, 100 / w), W = l * s, H = w * s, x = (220 - W) / 2, y = (150 - H) / 2;
+    return svgWrap(`<rect x="${x}" y="${y}" width="${W}" height="${H}" ${STROKE}/><text x="110" y="${y - 6}" text-anchor="middle">${l} ${unit}</text><text x="${x + W + 6}" y="${y + H / 2 + 4}">${w} ${unit}</text>`, "0 0 220 150", `rectangle ${l} by ${w}`); };
+  const lSvg = (a, b, c, d) => { const s = Math.min(150 / a, 110 / b), x0 = 30, y0 = 20, W = a * s, H = b * s, cw = c * s, dh = d * s;
+    const ps = [[x0, y0], [x0 + W - cw, y0], [x0 + W - cw, y0 + dh], [x0 + W, y0 + dh], [x0 + W, y0 + H], [x0, y0 + H]];
+    return svgWrap(`<rect x="${x0 + W - cw}" y="${y0}" width="${cw}" height="${dh}" fill="none" stroke="#9ca3af" stroke-dasharray="4 3"/><polygon points="${pts(ps)}" ${STROKE}/>
+      <text x="${x0 + W / 2}" y="${y0 + H + 16}" text-anchor="middle">${a}</text><text x="${x0 - 8}" y="${y0 + H / 2}" text-anchor="end">${b}</text>
+      <text x="${x0 + W - cw / 2}" y="${y0 + dh / 2 + 4}" text-anchor="middle" fill="#6b7280">${c}×${d}</text>`, "0 0 220 160", `L-shape ${a} by ${b} with a ${c} by ${d} corner cut out`); };
+  const namedShapeSvg = (name) => {
+    if (name === "a square") return svgWrap(`<rect x="60" y="25" width="100" height="100" ${STROKE}/>`);
+    if (name === "a rectangle that isn't a square") return svgWrap(`<rect x="25" y="40" width="170" height="70" ${STROKE}/>`);
+    if (name === "an equilateral triangle") return triSvg("equilateral");
+    if (name === "a kite") return svgWrap(`<polygon points="110,15 150,60 110,140 70,60" ${STROKE}/>`);
+    return polySvg(8);
+  };
+
   const G = {
     // Lesson 1: swimming splits and number sense
     splitsAdd() { const a = r(300, 420) / 10, b = r(300, 420) / 10; return { q: `Two 50 m lengths took ${fmt1(a)} s and ${fmt1(b)} s. Total time in seconds?`, answer: fmt1(a + b), tip: "Add the whole seconds, then the tenths." }; },
@@ -23,13 +66,13 @@
     mentalTimes() { const a = r(2, 12), b = r(2, 12); return Math.random() < 0.6 ? { q: `${a} × ${b}`, answer: String(a * b), tip: "Know your tables: split hard ones, e.g. 7 × 8 = 7 × 4 × 2." } : { q: `${a * b} ÷ ${a}`, answer: String(b), tip: "Division is the times table backwards." }; },
 
     // Lesson 2: shapes and area
-    polygonName() { const names = { 3: "triangle", 4: "quadrilateral", 5: "pentagon", 6: "hexagon", 7: "heptagon", 8: "octagon", 9: "nonagon", 10: "decagon" }; const n = r(3, 10); return choice(`A polygon with ${n} straight sides is a…`, names[n], uniq(names[n], Object.values(names).filter((x) => x !== names[n]).sort(() => Math.random() - 0.5)), "Penta 5, hexa 6, hepta 7, octa 8, nona 9, deca 10."); },
-    triangleType() { const t = pick([["three equal sides", "equilateral"], ["exactly two equal sides", "isosceles"], ["no equal sides", "scalene"], ["one angle of exactly 90°", "right-angled"]]); return choice(`A triangle with ${t[0]} is…`, t[1], uniq(t[1], ["equilateral", "isosceles", "scalene", "right-angled"]), "Equi = equal; iso = same (two); scalene = none."); },
-    missingAngle() { const a = r(20, 100), b = r(20, 160 - a); return { q: `Two angles of a triangle are ${a}° and ${b}°. What is the third angle?`, answer: String(180 - a - b), tip: "Angles in a triangle add to 180°." }; },
-    rectArea() { const l = r(3, 15), w = r(2, 12); return { q: `A rectangle is ${l} cm by ${w} cm. Area in cm²?`, answer: String(l * w), tip: "Area = length × width." }; },
-    lShapeArea() { const a = r(6, 12), b = r(6, 12), c = r(2, a - 2), d = r(2, b - 2); return { q: `An L-shape is a ${a} × ${b} rectangle with a ${c} × ${d} corner cut out. Area?`, answer: String(a * b - c * d), tip: "Big rectangle minus the missing corner." }; },
-    perimeter() { const l = r(3, 20), w = r(2, 15); return { q: `Perimeter of a ${l} m by ${w} m rectangle?`, answer: String(2 * (l + w)), tip: "Add all four sides: 2 × (length + width)." }; },
-    regular() { const t = pick([["a square", "regular"], ["a rectangle that isn't a square", "irregular"], ["an equilateral triangle", "regular"], ["a kite", "irregular"], ["a stop-sign octagon", "regular"]]); return choice(`Is ${t[0]} a regular or irregular polygon?`, t[1], ["regular", "irregular"].filter((x) => x !== t[1]), "Regular = all sides AND all angles equal."); },
+    polygonName() { const names = { 3: "triangle", 4: "quadrilateral", 5: "pentagon", 6: "hexagon", 7: "heptagon", 8: "octagon", 9: "nonagon", 10: "decagon" }; const n = r(3, 10); const o = choice(`What is this shape called? (count the sides)`, names[n], uniq(names[n], Object.values(names).filter((x) => x !== names[n]).sort(() => Math.random() - 0.5)), "Penta 5, hexa 6, hepta 7, octa 8, nona 9, deca 10."); o.svg = polySvg(n, Math.random() < 0.4); return o; },
+    triangleType() { const t = pick([["three equal sides", "equilateral"], ["exactly two equal sides", "isosceles"], ["no equal sides", "scalene"], ["one angle of exactly 90°", "right-angled"]]); const o = choice(`A triangle with ${t[0]} is…`, t[1], uniq(t[1], ["equilateral", "isosceles", "scalene", "right-angled"]), "Equi = equal; iso = same (two); scalene = none. Red marks show equal sides."); o.svg = triSvg(t[1]); return o; },
+    missingAngle() { const a = r(20, 100), b = r(20, 160 - a); return { q: `Two angles of a triangle are ${a}° and ${b}°. What is the third angle?`, answer: String(180 - a - b), tip: "Angles in a triangle add to 180°.", svg: angleSvg(a, b) }; },
+    rectArea() { const l = r(3, 15), w = r(2, 12); return { q: `A rectangle is ${l} cm by ${w} cm. Area in cm²?`, answer: String(l * w), tip: "Area = length × width.", svg: rectSvg(l, w, "cm") }; },
+    lShapeArea() { const a = r(6, 12), b = r(6, 12), c = r(2, a - 2), d = r(2, b - 2); return { q: `An L-shape is a ${a} × ${b} rectangle with a ${c} × ${d} corner cut out. Area?`, answer: String(a * b - c * d), tip: "Big rectangle minus the missing corner.", svg: lSvg(a, b, c, d) }; },
+    perimeter() { const l = r(3, 20), w = r(2, 15); return { q: `Perimeter of a ${l} m by ${w} m rectangle?`, answer: String(2 * (l + w)), tip: "Add all four sides: 2 × (length + width).", svg: rectSvg(l, w, "m") }; },
+    regular() { const t = pick([["a square", "regular"], ["a rectangle that isn't a square", "irregular"], ["an equilateral triangle", "regular"], ["a kite", "irregular"], ["a stop-sign octagon", "regular"]]); const o = choice(`Is ${t[0]} a regular or irregular polygon?`, t[1], ["regular", "irregular"].filter((x) => x !== t[1]), "Regular = all sides AND all angles equal."); o.svg = namedShapeSvg(t[0]); return o; },
 
     // Lesson 3: forces
     resultant() { const L = r(10, 90), R = r(10, 90); if (L === R) return { q: `A hockey ball is pushed ${L} N left and ${R} N right. Resultant force in N?`, answer: "0", tip: "Equal and opposite forces are balanced." }; const big = L > R ? "left" : "right"; return { q: `A sledge is pulled ${L} N to the left and ${R} N to the right. What's the resultant force in N (towards the ${big})?`, answer: String(Math.abs(L - R)), tip: "Opposite forces: take the smaller from the bigger." }; },

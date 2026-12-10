@@ -8,16 +8,13 @@ import { Quest } from "./Quest";
 import { useTopicStats } from "./Insights";
 
 type GameRow = { game: string; correct: boolean };
-
-function bestScore(slug: string) {
-  try { return Number(localStorage.getItem(`tutor-game-best-${slug}`) || 0); } catch { return 0; }
-}
+type RoundRow = { game: string; score: number };
 
 const KIND_ICON: Record<Assignment["kind"], string> = { timed_test: "⏱", practice: "✏️", simulation: "🔬", game: "🎮", link: "🔗", reading: "📖" };
 
 /**
- * ZiChen's dashboard. William can open the same page from his own account with
- * studentId + preview ("View as ZiChen"): everything shows, nothing can be changed.
+ * ZiChen's dashboard. William opens the same page from his own account with studentId + preview
+ * ("View as ZiChen"): it looks and works exactly the same (tasks, games, ratings), but nothing is saved.
  */
 export function StudentHome({ studentId, preview = false }: { studentId?: string; preview?: boolean } = {}) {
   const { profile: me0 } = useAuth();
@@ -32,6 +29,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const [loaded, setLoaded] = useState(false);
   const [nextTopics, setNextTopics] = useState<string[]>([]);
   const [plays, setPlays] = useState<GameRow[]>([]);
+  const [rounds, setRounds] = useState<RoundRow[]>([]);
+  const [showLater, setShowLater] = useState(false);
   const { stats } = useTopicStats(uid ?? "");
 
   async function load() {
@@ -39,6 +38,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     if (preview) supabase.from("profiles").select("display_name").eq("id", profile.id).maybeSingle().then(({ data }) => setPupilName(data?.display_name ?? ""));
     supabase.from("game_answers").select("game, correct").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(2000)
       .then(({ data }) => setPlays((data as GameRow[] | null) ?? []));
+    supabase.from("game_rounds").select("game, score").eq("student_id", profile.id).order("score", { ascending: false }).limit(500)
+      .then(({ data }) => setRounds((data as RoundRow[] | null) ?? []));
     const [s, l, k, a, t] = await Promise.all([
       supabase.from("students").select("*").eq("id", profile.id).maybeSingle(),
       supabase.from("lessons").select("*").eq("student_id", profile.id).neq("status", "cancelled").order("starts_at"),
@@ -70,19 +71,21 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   }, [next?.id, skills]);
 
   async function rate(s: Skill, r: number) {
-    if (preview) return;
-    await supabase.rpc("rate_skill", { p_skill: s.id, p_rating: r });
-    setSkills(skills.map((x) => (x.id === s.id ? { ...x, self_rating: r } : x)));
+    setSkills((list) => list.map((x) => (x.id === s.id ? { ...x, self_rating: r } : x)));
+    if (!preview) await supabase.rpc("rate_skill", { p_skill: s.id, p_rating: r });
   }
 
-  const taskHref = (w: Assignment) => (preview ? `/tutor/${uid}/teach/${w.id}` : `/task/${w.id}`);
+  // In preview the same pages open under the tutor's /as/ path, so the pupil's own routes aren't needed.
+  const home = preview ? `/portal/tutor/${uid}/as` : "/portal";
+  const taskHref = (w: Assignment) => (preview ? `/tutor/${uid}/as/task/${w.id}` : `/task/${w.id}`);
   const shellBack = preview ? { href: `/tutor/${uid}`, label: "Back to tutor view" } : undefined;
+  const later = work.filter((w) => w.status !== "done" && w.lesson_id && !started.has(w.lesson_id));
   if (!loaded) return <Shell back={shellBack}><Loading /></Shell>;
   return (
     <Shell back={shellBack}>
-      {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">You're seeing {profile?.display_name.split(" ")[0] || "the pupil"}'s dashboard exactly as he does. It's read-only: his star ratings can't be changed from here, and tasks open in your teach view.</p>}
+      {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">This is {profile?.display_name.split(" ")[0] || "the pupil"}'s dashboard exactly as he sees it, and everything works: tasks, tests, games and ratings. Nothing you do here is saved to his record.</p>}
       <h1 className="text-2xl font-semibold">Hi {profile?.display_name.split(" ")[0]}!</h1>
-      <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} /></div>
+      <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} preview={preview} back={home} /></div>
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Next lesson</h2>
@@ -119,9 +122,26 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         )}
       </section>
 
+      {preview && later.length > 0 && (
+        <section className="mt-3 rounded-md border border-dashed border-amber-300 p-3">
+          <button type="button" className="min-h-[44px] text-sm font-medium text-amber-900" aria-expanded={showLater} onClick={() => setShowLater(!showLater)}>
+            {showLater ? "Hide" : "Try"} work that unlocks in later lessons ({later.length}) · only you see this
+          </button>
+          {showLater && (
+            <ul className="mt-2 space-y-2">
+              {later.map((w) => (
+                <li key={w.id}><Link href={taskHref(w)} className={`${card} flex min-h-[44px] items-center justify-between gap-3 hover:border-ring`}>
+                  <span><span aria-hidden className="mr-2">{KIND_ICON[w.kind]}</span>{w.title}</span><span className="text-xs text-muted-foreground">{lessons.find((l) => l.id === w.lesson_id)?.title.split(":")[0]}</span>
+                </Link></li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Your worlds</h2>
-        <Quest part="worlds" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} onRate={(sk, r) => void rate(sk, r)} preview={preview} />
+        <Quest part="worlds" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} onRate={(sk, r) => void rate(sk, r)} preview={preview} back={home} />
       </section>
 
       <section className="mt-6">
@@ -130,10 +150,10 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {ARCADE.map((g) => {
             const mine = plays.filter((p) => p.game === g.slug);
-            const best = bestScore(g.slug);
+            const best = rounds.find((x) => x.game === g.slug)?.score ?? 0;
             return (
               <li key={g.slug}>
-                <a href={gameUrl(g.slug)} className={`${card} block h-full !no-underline hover:border-ring`}>
+                <a href={gameUrl(g.slug, { back: home, preview })} className={`${card} block h-full !no-underline hover:border-ring`}>
                   <span className="block text-2xl" aria-hidden>{g.emoji}</span>
                   <span className="block font-medium text-foreground">{g.title}</span>
                   <span className="block text-xs text-muted-foreground">{g.topics}</span>

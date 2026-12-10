@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { callFunction, supabase } from "./supabase";
 import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat } from "./types";
 import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
-import { fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPICS, topicByKey } from "./data";
+import { bySubject, fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPICS, topicByKey } from "./data";
 import { Insights, TopicTile, useTopicStats } from "./Insights";
 import { games } from "@/data/games";
 
@@ -52,7 +52,7 @@ export function TutorStudent({ id }: { id: string }) {
   const tabs: [Tab, string][] = [["plan", "Plan"], ["insights", "Insights"], ["topics", "Topics"], ["work", "Work"], ["profile", "Profile"]];
   return (
     <Shell title={student.profiles.display_name} back={{ href: "/tutor", label: "Pupils" }}>
-      <div className="-mt-3 mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">{[student.year_group, student.school, student.goal && `aiming for ${student.goal}`, `${student.points} points`].filter(Boolean).join(" · ")}</p>
         <Link href={`/tutor/${id}/as`} className={btnGhost}>View as {student.profiles.display_name.split(" ")[0]}</Link>
       </div>
@@ -77,28 +77,50 @@ type PlanProps = { student: Full; lessons: Lesson[]; skills: Skill[]; topics: Le
 
 function Lessons({ student, lessons, skills, topics, work, stats, reload }: PlanProps) {
   const [editing, setEditing] = useState<Lesson | "new" | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [showPast, setShowPast] = useState(false);
   const now = new Date().toISOString();
   const upcoming = lessons.filter((l) => l.ends_at >= now);
   const past = lessons.filter((l) => l.ends_at < now).reverse();
+  const done = async () => { setEditing(null); await reload(); };
+  const row = (l: Lesson, i: number, open: boolean) => editing !== "new" && editing?.id === l.id
+    ? <LessonForm key={l.id} student={student} lesson={l} lessons={lessons} onDone={done} />
+    : <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} highlight={i === 0 && open} folded={!open}
+        onUnfold={() => setShowAll(true)} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">Each lesson is a set of topic tiles: tap Topics to choose them, coloured by how he's doing (green 80%+, amber, red, grey not tried). Booking, moving or cancelling emails {student.notify_email}; a reminder goes 24 hours before.</p>
       <button type="button" className={btn} onClick={() => setEditing("new")}>+ Book a lesson</button>
-      {editing && <LessonForm student={student} lesson={editing === "new" ? null : editing} lessons={lessons} onDone={async () => { setEditing(null); await reload(); }} />}
+      {editing === "new" && <LessonForm student={student} lesson={null} lessons={lessons} onDone={done} />}
       <h2 className="pt-2 font-medium">Coming up</h2>
       {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nothing booked.</p>}
-      {upcoming.map((l, i) => <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} highlight={i === 0} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />)}
-      {past.length > 0 && <h2 className="pt-2 font-medium">Earlier</h2>}
-      {past.map((l) => <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />)}
+      {/* The next two lessons open; the rest folded to one line each until you need them */}
+      {upcoming.map((l, i) => row(l, i, showAll || i < 2))}
+      {upcoming.length > 2 && (
+        <button type="button" className={btnGhost} onClick={() => setShowAll(!showAll)}>{showAll ? "Fold later lessons" : `Open all ${upcoming.length} lessons`}</button>
+      )}
+      {past.length > 0 && (
+        <button type="button" className="block min-h-[44px] pt-2 text-left font-medium" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+          Earlier lessons ({past.length}) {showPast ? "▲" : "▼"}
+        </button>
+      )}
+      {showPast && past.map((l) => row(l, 1, true))}
     </div>
   );
 }
 
-function LessonRow({ lesson, n, onEdit, highlight, skills, topics, work, stats, reload }: { lesson: Lesson; n: number; onEdit: () => void; highlight?: boolean } & Omit<PlanProps, "student" | "lessons">) {
+function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, topics, work, stats, reload }: { lesson: Lesson; n: number; onEdit: () => void; highlight?: boolean; folded?: boolean; onUnfold?: () => void } & Omit<PlanProps, "student" | "lessons">) {
   const [picking, setPicking] = useState(false);
   const mine = topics.filter((t) => t.lesson_id === lesson.id).sort((a, b) => a.position - b.position);
   const tiles = mine.map((t) => skills.find((s) => s.id === t.skill_id)).filter(Boolean) as Skill[];
   const lessonWork = work.filter((w) => w.lesson_id === lesson.id);
+  if (folded) return (
+    <button type="button" onClick={onUnfold} className={`${card} flex min-h-[44px] w-full items-center justify-between gap-2 py-3 text-left`}>
+      <span className="min-w-0"><span className="block truncate text-sm font-medium">{lesson.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{fmtWhen(lesson.starts_at)} · {tiles.map((t) => t.title).join(", ") || "no topics yet"}</span></span>
+      <span aria-hidden className="text-muted-foreground">▼</span>
+    </button>
+  );
   async function toggle(s: Skill) {
     const on = mine.find((t) => t.skill_id === s.id);
     if (on) await supabase.from("lesson_topics").delete().eq("lesson_id", lesson.id).eq("skill_id", s.id);
@@ -142,11 +164,19 @@ function LessonRow({ lesson, n, onEdit, highlight, skills, topics, work, stats, 
 
 /** Choose topics by tapping tiles, grouped by subject. Order follows the order you tap them. */
 function TilePicker({ skills, stats, selected, onToggle }: { skills: Skill[]; stats: StatMap; selected: string[]; onToggle: (s: Skill) => Promise<void> }) {
-  const subjects = [...new Set(skills.map((s) => s.subject))];
+  const all = [...new Set(skills.map((s) => s.subject))].sort(bySubject);
+  const [only, setOnly] = useState<string>(all[0] ?? "");
   const [busy, setBusy] = useState(false);
   if (!skills.length) return <p className="mt-3 text-sm text-muted-foreground">Add topic tiles in the Topics tab first.</p>;
+  const subjects = only === "All" ? all : [only];
   return (
     <div className="mt-3 space-y-3 rounded-md border border-dashed border-border p-3">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Show topics for">
+        {[...all, "All"].map((x) => (
+          <button key={x} type="button" aria-pressed={only === x} onClick={() => setOnly(x)}
+            className={`min-h-[40px] rounded-full border px-3 text-sm ${only === x ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{x}</button>
+        ))}
+      </div>
       {subjects.map((sub) => (
         <div key={sub}>
           <p className="mb-1 text-xs font-medium text-muted-foreground">{sub}</p>
@@ -246,7 +276,7 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState({ subject: "Maths", strand: "", title: "" });
-  const subjects = useMemo(() => [...new Set(skills.map((s) => s.subject))], [skills]);
+  const subjects = useMemo(() => [...new Set(skills.map((s) => s.subject))].sort(bySubject), [skills]);
   const have = new Set(skills.map((s) => s.topic_key).filter(Boolean));
   const missing = TOPICS.filter((t) => !have.has(t.key));
 
@@ -288,16 +318,17 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
                 const t = tileStats(s, stats);
                 const inLessons = topics.filter((x) => x.skill_id === s.id).map((x) => lessons.findIndex((l) => l.id === x.lesson_id) + 1).filter((n) => n > 0);
                 return (
-                  <div key={s.id}>
-                    <TopicTile title={s.title} strand={`${STATUS_LABEL[s.status]} · ${s.strand}${inLessons.length ? ` · L${inLessons.join(", L")}` : ""}`} {...t} selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
+                  <div key={s.id} className={open === s.id ? "col-span-full" : ""}>
+                    <TopicTile title={s.title} strand={`${STATUS_LABEL[s.status]}${inLessons.length ? ` · lesson ${[...inLessons].sort((a, b) => a - b).join(", ")}` : ""}`} {...t} quietUntried selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
                     {open === s.id && (
-                      <div className="mt-1 flex flex-wrap gap-1">
+                      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-background p-2">
+                        <span className="w-full text-xs text-muted-foreground">Where is he with this? {s.detail ? `(${s.detail})` : ""}</span>
                         {STATUS_ORDER.map((st) => (
                           <button key={st} type="button" aria-pressed={s.status === st} onClick={() => void setStatus(s, st)}
-                            className={`min-h-[40px] rounded-md border px-2 text-xs ${s.status === st ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{STATUS_LABEL[st]}</button>
+                            className={`min-h-[44px] rounded-md border px-3 text-sm ${s.status === st ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{STATUS_LABEL[st]}</button>
                         ))}
-                        <button type="button" className="min-h-[40px] px-2 text-xs text-red-700" onClick={() => void remove(s)}>Remove</button>
-                        {s.self_rating ? <span className="self-center text-xs text-muted-foreground">He rates it {"★".repeat(s.self_rating)}</span> : null}
+                        <button type="button" className="ml-auto min-h-[44px] px-2 text-xs text-red-700 underline" onClick={() => void remove(s)}>Remove tile</button>
+                        {s.self_rating ? <span className="w-full text-xs text-muted-foreground">He says: {["Not yet", "Getting there", "Got it"][s.self_rating - 1]}</span> : null}
                       </div>
                     )}
                   </div>
@@ -334,7 +365,9 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
 
 // ---------------- Work set (assignments, tests, sims, games) ----------------
 
-const KIND_LABEL: Record<AssignmentKind, string> = { timed_test: "Timed test", practice: "Practice questions", simulation: "PhET simulation", game: "Game", link: "Link", reading: "Reading" };
+const KIND_LABEL: Record<AssignmentKind, string> = { practice: "Practice questions", timed_test: "Timed test", simulation: "PhET simulation", game: "Game", link: "Link", reading: "Reading" };
+// Games live in his arcade now, so they aren't set as work.
+const SETTABLE: AssignmentKind[] = ["practice", "timed_test", "simulation", "link", "reading"];
 
 function Work({ studentId, work, attempts, lessons, reload }: { studentId: string; work: Assignment[]; attempts: Attempt[]; lessons: Lesson[]; reload: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
@@ -343,7 +376,11 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
       <button type="button" className={btn} onClick={() => setOpen(!open)}>{open ? "Close" : "+ Set work"}</button>
       {open && <NewWork studentId={studentId} lessons={lessons} onDone={async () => { setOpen(false); await reload(); }} />}
       {work.length === 0 && <p className="text-sm text-muted-foreground">Nothing set yet.</p>}
-      {work.map((w) => {
+      {/* In lesson order, finished work at the bottom */}
+      {[...work].sort((a, b) => {
+        const at = (w: Assignment) => lessons.find((l) => l.id === w.lesson_id)?.starts_at ?? w.due_at ?? w.created_at;
+        return Number(a.status === "done") - Number(b.status === "done") || at(a).localeCompare(at(b)) || a.created_at.localeCompare(b.created_at);
+      }).map((w) => {
         const done = attempts.filter((a) => a.assignment_id === w.id && a.finished_at);
         const best = done.reduce<Attempt | null>((b, a) => (b && (b.score ?? 0) >= (a.score ?? 0) ? b : a), null);
         return (
@@ -351,6 +388,7 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-medium">{w.title}</p>
+                {w.lesson_id && <p className="text-xs text-muted-foreground">{lessons.find((l) => l.id === w.lesson_id)?.title}</p>}
                 <p className="text-sm text-muted-foreground">{[KIND_LABEL[w.kind], w.subject, w.time_limit_seconds && `${Math.round(w.time_limit_seconds / 60)} min`, w.questions.length ? `${w.questions.length} questions` : null, w.due_at && `due ${fmtDay(w.due_at)}`].filter(Boolean).join(" · ")}</p>
               </div>
               <span className={`rounded-full px-2 py-1 text-xs ${w.status === "done" ? "bg-primary text-primary-foreground" : "bg-border"}`}>{w.status === "done" ? "Done" : w.status === "in_progress" ? "Started" : "Set"}</span>
@@ -370,7 +408,7 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
             <div className="mt-2 flex flex-wrap gap-2">
               {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${studentId}/teach/${w.id}`} className={btn}>Teach / review</Link>}
               {w.status === "done" && <button type="button" className={btnGhost} onClick={async () => { await supabase.from("assignments").update({ status: "set", completed_at: null }).eq("id", w.id); await reload(); }}>Set again</button>}
-              <button type="button" className={`${btnGhost} text-red-700`} onClick={async () => { if (window.confirm("Delete this work and its results?")) { await supabase.from("assignments").delete().eq("id", w.id); await reload(); } }}>Delete</button>
+              <button type="button" className="ml-auto min-h-[44px] px-2 text-xs text-red-700 underline" onClick={async () => { if (window.confirm("Delete this work and its results?")) { await supabase.from("assignments").delete().eq("id", w.id); await reload(); } }}>Delete</button>
             </div>
           </div>
         );
@@ -380,7 +418,7 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
 }
 
 function NewWork({ studentId, lessons, onDone }: { studentId: string; lessons: Lesson[]; onDone: () => Promise<void> }) {
-  const [kind, setKind] = useState<AssignmentKind>("timed_test");
+  const [kind, setKind] = useState<AssignmentKind>("practice");
   const [f, setF] = useState({ title: "", subject: "Maths", instructions: "", url: "", minutes: "10", due: "", source: "", lesson_id: "", points: "10", sim: PHET[0].slug, game: games[0]?.slug ?? "" });
   const [text, setText] = useState("");
   const [topic, setTopic] = useState("");
@@ -415,7 +453,7 @@ function NewWork({ studentId, lessons, onDone }: { studentId: string; lessons: L
   return (
     <form onSubmit={submit} className={`${card} grid gap-3 sm:grid-cols-2`}>
       <label className={label}>Type<select className={input} value={kind} onChange={(e) => setKind(e.target.value as AssignmentKind)}>
-        {(Object.keys(KIND_LABEL) as AssignmentKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+        {SETTABLE.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
       </select></label>
       <label className={label}>Subject<input className={input} value={f.subject} onChange={set("subject")} /></label>
       <label className={`${label} sm:col-span-2`}>Title<input className={input} value={f.title} onChange={set("title")} placeholder={kind === "timed_test" ? "e.g. 10-minute fractions sprint" : "Optional"} /></label>

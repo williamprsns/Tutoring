@@ -21,17 +21,23 @@ export const RANKS = [
   { min: 21, name: "Legend", icon: "👑" },
 ];
 
-const WORLDS: { name: string; icon: string; strands: string[]; colour: string }[] = [
-  { name: "Number Kingdom", icon: "🏰", strands: ["Number"], colour: "from-sky-100 to-sky-50 border-sky-300" },
-  { name: "Fraction Falls", icon: "🌊", strands: ["Fractions"], colour: "from-cyan-100 to-cyan-50 border-cyan-300" },
-  { name: "Ratio Rapids", icon: "🛶", strands: ["Ratio"], colour: "from-teal-100 to-teal-50 border-teal-300" },
-  { name: "Algebra Forge", icon: "⚒️", strands: ["Algebra"], colour: "from-orange-100 to-orange-50 border-orange-300" },
-  { name: "Geometry Peaks", icon: "🏔️", strands: ["Geometry"], colour: "from-indigo-100 to-indigo-50 border-indigo-300" },
-  { name: "Measure Marsh", icon: "⏱️", strands: ["Measures", "Data"], colour: "from-lime-100 to-lime-50 border-lime-300" },
-  { name: "Puzzle Maze", icon: "🧩", strands: ["Verbal", "Non-verbal"], colour: "from-fuchsia-100 to-fuchsia-50 border-fuchsia-300" },
-  { name: "Science Lab", icon: "🔬", strands: ["Physics", "Chemistry", "Biology", "Working scientifically"], colour: "from-emerald-100 to-emerald-50 border-emerald-300" },
-  { name: "Speaking Stage", icon: "🎤", strands: ["Speaking", "Writing"], colour: "from-rose-100 to-rose-50 border-rose-300" },
+// Small worlds (2-5 topics each) so every one feels finishable. Topics not listed fall into "More quests".
+const WORLDS: { name: string; icon: string; topics: string[]; colour: string }[] = [
+  { name: "Number Kingdom", icon: "🏰", topics: ["maths.mental", "maths.place-value", "maths.decimals", "maths.negatives"], colour: "from-sky-100 to-sky-50 border-sky-300" },
+  { name: "Factor Forest", icon: "🌲", topics: ["maths.primes", "maths.hcf-lcm", "maths.powers"], colour: "from-green-100 to-green-50 border-green-300" },
+  { name: "Fraction Falls", icon: "🌊", topics: ["maths.fractions-of", "maths.equivalent", "maths.fdp", "maths.percentages", "maths.ordering"], colour: "from-cyan-100 to-cyan-50 border-cyan-300" },
+  { name: "Ratio Rapids", icon: "🛶", topics: ["maths.ratio", "maths.proportion"], colour: "from-teal-100 to-teal-50 border-teal-300" },
+  { name: "Algebra Forge", icon: "⚒️", topics: ["maths.algebra-one", "maths.algebra-two", "maths.sequences"], colour: "from-orange-100 to-orange-50 border-orange-300" },
+  { name: "Geometry Peaks", icon: "🏔️", topics: ["maths.polygons", "maths.triangles", "maths.angles", "maths.area"], colour: "from-indigo-100 to-indigo-50 border-indigo-300" },
+  { name: "Measure Marsh", icon: "⏱️", topics: ["maths.time", "maths.speed", "maths.mean", "maths.charts", "maths.probability"], colour: "from-lime-100 to-lime-50 border-lime-300" },
+  { name: "Force Field", icon: "🏑", topics: ["science.forces", "science.weight", "science.space"], colour: "from-emerald-100 to-emerald-50 border-emerald-300" },
+  { name: "Sound Studio", icon: "🎵", topics: ["science.sound", "science.light", "science.electricity"], colour: "from-violet-100 to-violet-50 border-violet-300" },
+  { name: "Chemistry Kitchen", icon: "🧪", topics: ["science.materials", "science.mixtures", "science.enquiry"], colour: "from-amber-100 to-amber-50 border-amber-300" },
+  { name: "Living Jungle", icon: "🌿", topics: ["science.living", "science.body", "science.plants"], colour: "from-lime-100 to-green-50 border-green-300" },
+  { name: "Puzzle Maze", icon: "🧩", topics: ["reasoning.codes", "reasoning.spatial"], colour: "from-fuchsia-100 to-fuchsia-50 border-fuchsia-300" },
+  { name: "Speaking Stage", icon: "🎤", topics: ["interview.speaking", "interview.thinking", "english.writing"], colour: "from-rose-100 to-rose-50 border-rose-300" },
 ];
+const CONFIDENCE = ["Not yet", "Getting there", "Got it"];
 
 export type TopicRank = { stars: 0 | 1 | 2 | 3; crown: boolean; pct: number | null; answered: number; toNext: string };
 
@@ -78,9 +84,12 @@ type QuestProps = {
   /** "top" = level card and next quest; "worlds" = the topic worlds. */
   part: "top" | "worlds";
   onRate?: (s: Skill, r: number) => void; preview?: boolean;
+  /** Where games send him back to, e.g. his dashboard or the tutor's preview of it. */
+  back?: string;
 };
 
-export function Quest({ stats, skills, taskPoints, part, onRate, preview }: QuestProps) {
+export function Quest({ stats, skills, taskPoints, part, onRate, preview, back }: QuestProps) {
+  const link = (slug: string) => gameUrl(slug, { back, preview });
   const tiles = useMemo(() => skills.filter((s) => s.topic_key), [skills]);
   const data = useMemo(() => {
     if (!stats) return null;
@@ -127,7 +136,7 @@ export function Quest({ stats, skills, taskPoints, part, onRate, preview }: Ques
 
       {/* Next quest */}
       {quest && game && (
-        <a href={gameUrl(game.slug)} className="block rounded-xl border-2 border-dashed border-primary bg-card p-4 !no-underline hover:bg-background">
+        <a href={link(game.slug)} className="block rounded-xl border-2 border-dashed border-primary bg-card p-4 !no-underline hover:bg-background">
           <p className="text-xs font-medium uppercase tracking-wide text-primary">Next quest</p>
           <p className="mt-1 font-semibold text-foreground">{game.emoji} Level up {quest.skill.title} in {game.title}</p>
           <p className="text-sm text-muted-foreground">{quest.rank.toNext}. Every answer is +2 XP, every right one +10.</p>
@@ -140,7 +149,7 @@ export function Quest({ stats, skills, taskPoints, part, onRate, preview }: Ques
     <div className="space-y-3">
       <div className="grid grid-flow-row-dense grid-cols-2 gap-3">
         {WORLDS.map((w) => {
-          const list = rows.filter((r) => w.strands.includes(r.skill.strand));
+          const list = w.topics.map((k) => rows.find((r) => r.skill.topic_key === k)).filter(Boolean) as typeof rows;
           if (!list.length) return null;
           const got = list.reduce((a, r) => a + r.rank.stars, 0), max = list.length * 3;
           const done = got === max;
@@ -169,16 +178,19 @@ export function Quest({ stats, skills, taskPoints, part, onRate, preview }: Ques
                       <p className="text-xs text-muted-foreground">
                         {r.rank.answered ? `${r.rank.pct}% right over ${r.rank.answered}` : "Not tried yet"}{r.stat?.avg_ms ? ` · ${(r.stat.avg_ms / 1000).toFixed(1)}s each` : ""}
                       </p>
-                      <p className="text-xs">{r.rank.toNext}{g ? <> · <a href={gameUrl(g.slug)} className="text-primary underline">{g.title}</a></> : r.rank.stars < 3 ? " · we'll do this one in a lesson" : ""}</p>
+                      <p className="text-xs">{r.rank.toNext}{g ? <> · <a href={link(g.slug)} className="text-primary underline">{g.title}</a></> : r.rank.stars < 3 ? " · we'll do this one in a lesson" : ""}</p>
                       {onRate && (
-                        <div className="mt-1 flex items-center justify-between gap-2 border-t border-border pt-1">
-                          <span className="text-xs text-muted-foreground">How sure do you feel?</span>
-                          <span className="flex" role="group" aria-label={`How sure do you feel about ${r.skill.title}?`}>
-                            {[1, 2, 3].map((n) => (
-                              <button key={n} type="button" disabled={preview} aria-label={`${n} of 3`} aria-pressed={(r.skill.self_rating ?? 0) >= n} onClick={() => onRate(r.skill, n)}
-                                className={`min-h-[44px] min-w-[40px] text-xl ${(r.skill.self_rating ?? 0) >= n ? "text-sky-600" : "text-slate-300"}`}>●</button>
-                            ))}
-                          </span>
+                        <div className="mt-2 border-t border-border pt-2">
+                          <p className="mb-1 text-xs text-muted-foreground">How sure do you feel?</p>
+                          <div className="grid grid-cols-3 gap-1" role="group" aria-label={`How sure do you feel about ${r.skill.title}?`}>
+                            {CONFIDENCE.map((label, i) => {
+                              const on = r.skill.self_rating === i + 1;
+                              return (
+                                <button key={label} type="button" aria-pressed={on} onClick={() => onRate(r.skill, i + 1)}
+                                  className={`min-h-[44px] rounded-md border px-1 text-xs font-medium ${on ? "border-sky-700 bg-sky-700 text-white" : "border-border bg-white text-foreground"}`}>{label}</button>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </li>
