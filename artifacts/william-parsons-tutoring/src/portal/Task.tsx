@@ -75,6 +75,7 @@ function Quiz({ w, last, onDone, preview = false, homeHref }: { w: Assignment; l
   const [result, setResult] = useState<{ score: number; max: number; marked: Attempt["marked"] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, QuestionNote>>({});
+  const [confirming, setConfirming] = useState(false);
   const submitting = useRef(false);
   const key = `wp-answers-${w.id}`;
   // Time on each question: whenever he touches a question, the time since his last touch is added to it.
@@ -235,7 +236,18 @@ function Quiz({ w, last, onDone, preview = false, homeHref }: { w: Assignment; l
           </li>
         ))}
       </ol>
-      <button type="button" className={`${btn} mt-4 w-full`} onClick={() => { if (done < w.questions.length && !window.confirm(`${w.questions.length - done} not answered yet. Hand in anyway?`)) return; void submit(); }}>Hand in</button>
+      {/* An in-page check instead of a pop-up: clearer for him, and it works in every browser */}
+      {confirming ? (
+        <div className={`${card} mt-4 border-amber-300 bg-amber-50`} role="alert">
+          <p className="text-sm">You've left {w.questions.length - done} blank. Have a go at them first, even a guess helps.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" className={btnGhost} onClick={() => setConfirming(false)}>Keep going</button>
+            <button type="button" className={btn} onClick={() => { setConfirming(false); void submit(); }}>Hand in anyway</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className={`${btn} mt-4 w-full`} onClick={() => { if (done < w.questions.length) { setConfirming(true); return; } void submit(); }}>Hand in</button>
+      )}
       <ErrorNote text={error} />
     </div>
   );
