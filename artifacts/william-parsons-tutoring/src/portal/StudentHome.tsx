@@ -37,7 +37,10 @@ export function StudentHome() {
   const now = new Date().toISOString();
   const next = lessons.find((l) => l.ends_at >= now && l.status === "scheduled");
   const lastDone = [...lessons].reverse().find((l) => l.ends_at < now);
-  const todo = work.filter((w) => w.status !== "done");
+  // Work unlocks when its lesson starts, so he only sees what he's ready for.
+  const started = new Set(lessons.filter((l) => l.starts_at <= now).map((l) => l.id));
+  const todo = work.filter((w) => w.status !== "done" && (!w.lesson_id || started.has(w.lesson_id)));
+  const comingUp = work.filter((w) => w.status !== "done" && w.lesson_id && !started.has(w.lesson_id)).length;
   const subjects = useMemo(() => [...new Set(skills.map((s) => s.subject))], [skills]);
   const ticked = skills.filter((s) => s.status === "secure" || s.status === "mastered").length;
 
@@ -72,7 +75,7 @@ export function StudentHome() {
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">To do{todo.length ? ` (${todo.length})` : ""}</h2>
-        {todo.length === 0 ? <p className={`${card} text-sm text-muted-foreground`}>All done. Nice work!</p> : (
+        {todo.length === 0 ? <p className={`${card} text-sm text-muted-foreground`}>{comingUp ? "Nothing to do yet. New work unlocks when each lesson starts." : "All done. Nice work!"}</p> : (
           <ul className="space-y-2">
             {todo.map((w) => (
               <li key={w.id}>

@@ -1,0 +1,105 @@
+// Question makers for the lesson games. Each returns { q, answer, options? , tip }.
+// answer is a string; for number answers the game accepts any equal number (e.g. "2" and "2.0").
+(function () {
+  const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
+  const shuffle = (xs) => xs.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const isPrime = (n) => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+  const choice = (q, answer, wrong, tip) => ({ q, answer: String(answer), options: shuffle([String(answer), ...wrong.map(String)]).slice(0, 4), tip });
+  const uniq = (ans, ws) => [...new Set(ws.map(String))].filter((w) => w !== String(ans)).slice(0, 3);
+  const fmt1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+  const G = {
+    // Lesson 1: swimming splits and number sense
+    splitsAdd() { const a = r(300, 420) / 10, b = r(300, 420) / 10; return { q: `Two 50 m lengths took ${fmt1(a)} s and ${fmt1(b)} s. Total time in seconds?`, answer: fmt1(a + b), tip: "Add the whole seconds, then the tenths." }; },
+    splitsMinSec() { const s = r(61, 299); return choice(`${s} seconds is how many minutes and seconds?`, mmss(s), uniq(mmss(s), [mmss(s + 10), mmss(s - 10), `${Math.floor(s / 60)}:${String((s % 60) + 1).padStart(2, "0")}`, `${Math.floor(s / 100)}:${String(s % 100).padStart(2, "0")}`]), "60 seconds make a minute, not 100."); },
+    splitsAverage() { const avg = r(30, 45); const d = [r(-3, 3), r(-3, 3), r(-3, 3)]; const laps = [avg + d[0], avg + d[1], avg + d[2], avg - d[0] - d[1] - d[2]]; return { q: `Four lap times: ${laps.join(" s, ")} s. What is the mean lap time in seconds?`, answer: String(avg), tip: "Add them all, then divide by 4." }; },
+    splitsSpeed() { const t = pick([20, 25, 40, 50, 100]); const d = pick([50, 100, 200]); const v = d / t; if (!Number.isInteger(v * 10)) return G.splitsSpeed(); return { q: `A swimmer covers ${d} m in ${t} s. Speed in metres per second?`, answer: String(v), tip: "Speed = distance ÷ time." }; },
+    rounding() { const n = r(1001, 98999); const to = pick([10, 100, 1000]); const ans = Math.round(n / to) * to; return { q: `Round ${n.toLocaleString("en-GB")} to the nearest ${to.toLocaleString("en-GB")}.`, answer: String(ans), tip: "Look at the digit to the right: 5 or more rounds up." }; },
+
+    // Lesson 2: shapes and area
+    polygonName() { const names = { 3: "triangle", 4: "quadrilateral", 5: "pentagon", 6: "hexagon", 7: "heptagon", 8: "octagon", 9: "nonagon", 10: "decagon" }; const n = r(3, 10); return choice(`A polygon with ${n} straight sides is a…`, names[n], uniq(names[n], Object.values(names).filter((x) => x !== names[n]).sort(() => Math.random() - 0.5)), "Penta 5, hexa 6, hepta 7, octa 8, nona 9, deca 10."); },
+    triangleType() { const t = pick([["three equal sides", "equilateral"], ["exactly two equal sides", "isosceles"], ["no equal sides", "scalene"], ["one angle of exactly 90°", "right-angled"]]); return choice(`A triangle with ${t[0]} is…`, t[1], uniq(t[1], ["equilateral", "isosceles", "scalene", "right-angled"]), "Equi = equal; iso = same (two); scalene = none."); },
+    missingAngle() { const a = r(20, 100), b = r(20, 160 - a); return { q: `Two angles of a triangle are ${a}° and ${b}°. What is the third angle?`, answer: String(180 - a - b), tip: "Angles in a triangle add to 180°." }; },
+    rectArea() { const l = r(3, 15), w = r(2, 12); return { q: `A rectangle is ${l} cm by ${w} cm. Area in cm²?`, answer: String(l * w), tip: "Area = length × width." }; },
+    lShapeArea() { const a = r(6, 12), b = r(6, 12), c = r(2, a - 2), d = r(2, b - 2); return { q: `An L-shape is a ${a} × ${b} rectangle with a ${c} × ${d} corner cut out. Area?`, answer: String(a * b - c * d), tip: "Big rectangle minus the missing corner." }; },
+    perimeter() { const l = r(3, 20), w = r(2, 15); return { q: `Perimeter of a ${l} m by ${w} m rectangle?`, answer: String(2 * (l + w)), tip: "Add all four sides: 2 × (length + width)." }; },
+    regular() { const t = pick([["a square", "regular"], ["a rectangle that isn't a square", "irregular"], ["an equilateral triangle", "regular"], ["a kite", "irregular"], ["a stop-sign octagon", "regular"]]); return choice(`Is ${t[0]} a regular or irregular polygon?`, t[1], ["regular", "irregular"].filter((x) => x !== t[1]), "Regular = all sides AND all angles equal."); },
+
+    // Lesson 3: forces
+    resultant() { const L = r(10, 90), R = r(10, 90); if (L === R) return { q: `A hockey ball is pushed ${L} N left and ${R} N right. Resultant force in N?`, answer: "0", tip: "Equal and opposite forces are balanced." }; const big = L > R ? "left" : "right"; return { q: `A sledge is pulled ${L} N to the left and ${R} N to the right. What's the resultant force in N (towards the ${big})?`, answer: String(Math.abs(L - R)), tip: "Opposite forces: take the smaller from the bigger." }; },
+    weight() { const m = r(1, 60); return { q: `On Earth gravity is about 10 N per kg. Weight of a ${m} kg object in N?`, answer: String(m * 10), tip: "Weight (N) = mass (kg) × 10." }; },
+    balanced() { return pick([
+      choice("A swimmer glides at a steady speed. The forces on her are…", "balanced", ["unbalanced forwards", "unbalanced backwards"], "Steady speed in a straight line means balanced forces."),
+      choice("Which force slows a swimmer down?", "water resistance (drag)", ["gravity", "magnetism", "upthrust"], "Drag pushes against the direction of motion."),
+      choice("Why do hockey pitches with water on them make the ball go further?", "less friction", ["more gravity", "more air resistance", "the ball gets lighter"], "Water makes surfaces smoother, so friction falls."),
+      choice("What does a streamlined shape reduce?", "drag", ["weight", "mass", "upthrust"], "Streamlined = less water or air resistance."),
+      choice("A ball sits still on the ground. Its weight is balanced by…", "the push of the ground", ["friction", "air resistance", "nothing"], "The ground pushes up as hard as gravity pulls down."),
+      choice("Forces are measured in…", "newtons", ["kilograms", "metres", "joules"], "Named after Isaac Newton."),
+    ]); },
+
+    // Lesson 4: fractions, decimals and percentages
+    fractionOf() { const b = pick([2, 3, 4, 5, 6, 8, 10]), a = r(1, b - 1), n = b * r(2, 12); return { q: `What is ${a}/${b} of ${n}?`, answer: String((n / b) * a), tip: "Divide by the bottom, times by the top." }; },
+    equivFrac() { const a = r(1, 6), b = r(a + 1, 9), k = r(2, 6); return { q: `${a}/${b} = ?/${b * k}`, answer: String(a * k), tip: "Whatever you do to the bottom, do to the top." }; },
+    fdp() { const t = pick([["1/2", "50"], ["1/4", "25"], ["3/4", "75"], ["1/5", "20"], ["2/5", "40"], ["1/10", "10"], ["3/10", "30"], ["1/8", "12.5"]]); return { q: `Write ${t[0]} as a percentage (just the number).`, answer: t[1], tip: "Make the bottom 100, or divide top by bottom and × 100." }; },
+    percentOf() { const p = pick([10, 20, 25, 50, 75, 5]), n = pick([40, 60, 80, 120, 200, 360, 440]); return { q: `${p}% of ${n}?`, answer: String((p * n) / 100), tip: "10% is ÷ 10; build the rest from that." }; },
+    biggest() { const fs = shuffle([[1, 2], [2, 3], [3, 4], [3, 5], [5, 8], [7, 10], [4, 9]]).slice(0, 4); const best = fs.reduce((x, y) => (x[0] / x[1] >= y[0] / y[1] ? x : y)); const s = (f) => `${f[0]}/${f[1]}`; return choice(`Which is biggest?`, s(best), fs.filter((f) => f !== best).map(s), "Turn them into decimals or a common denominator."); },
+
+    // Lesson 5: factors, multiples and primes
+    isPrimeQ() { const n = r(2, 99); return choice(`Is ${n} prime?`, isPrime(n) ? "prime" : "not prime", [isPrime(n) ? "not prime" : "prime"], "A prime has exactly two factors: 1 and itself."); },
+    hcf() { const k = pick([2, 3, 4, 5, 6, 8, 9, 12]); const a = k * r(1, 9), b = k * r(1, 9); if (a === b) return G.hcf(); return { q: `Highest common factor of ${a} and ${b}?`, answer: String(gcd(a, b)), tip: "List the factors of the smaller one; find the biggest that also divides the other." }; },
+    lcm() { const a = r(2, 12), b = r(2, 12); if (a === b) return G.lcm(); return { q: `Lowest common multiple of ${a} and ${b}?`, answer: String((a * b) / gcd(a, b)), tip: "Count up in the bigger number until the smaller one divides it." }; },
+    nextPrime() { let n = r(10, 90), p = n + 1; while (!isPrime(p)) p++; return { q: `What is the first prime number after ${n}?`, answer: String(p), tip: "Check each number: does 2, 3, 5 or 7 divide it?" }; },
+    squareNum() { const n = r(2, 15); return { q: `What is ${n}²?`, answer: String(n * n), tip: "Squared means times itself." }; },
+
+    // Lesson 6: equations that balance
+    eqAdd() { const x = r(1, 30), a = r(2, 40); return { q: `x + ${a} = ${x + a}. What is x?`, answer: String(x), tip: "Take the same off both sides." }; },
+    eqMul() { const x = r(2, 12), a = r(2, 12); return { q: `${a}x = ${a * x}. What is x?`, answer: String(x), tip: "Divide both sides by the number in front of x." }; },
+    eqTwoStep() { const x = r(1, 12), a = r(2, 9), b = r(1, 20); return { q: `${a}x + ${b} = ${a * x + b}. What is x?`, answer: String(x), tip: "Undo the + first, then the ×." }; },
+    thinkNumber() { const x = r(2, 20), a = pick([2, 3, 4, 5]), b = r(1, 15); return { q: `I think of a number, multiply by ${a}, then add ${b}. I get ${a * x + b}. What was my number?`, answer: String(x), tip: "Work backwards: subtract, then divide." }; },
+    checkSub() { const x = r(2, 9), a = r(2, 6), b = r(1, 10), wrong = x + pick([1, -1, 2]); return choice(`Which value of x makes ${a}x + ${b} = ${a * x + b} true?`, x, uniq(x, [wrong, x + 3, Math.max(0, x - 2)]), "Put each one back in and check both sides balance."); },
+
+    // Lesson 7: patterns and codes
+    seqArith() { const a = r(1, 30), d = pick([2, 3, 4, 5, 6, 7, 9, 11, -3, -4]); const s = [0, 1, 2, 3].map((i) => a + 50 * (d < 0 ? 1 : 0) + i * d); return { q: `Next number: ${s.join(", ")}, …`, answer: String(s[3] + d), tip: "Find the difference between neighbours." }; },
+    seqGeo() { const a = r(1, 5), k = pick([2, 3]); const s = [0, 1, 2, 3].map((i) => a * k ** i); return { q: `Next number: ${s.join(", ")}, …`, answer: String(s[3] * k), tip: "Each term is multiplied by the same number." }; },
+    seqSquares() { const o = r(0, 4); const s = [1, 2, 3, 4].map((i) => (i + o) ** 2); return { q: `Next number: ${s.join(", ")}, …`, answer: String((5 + o) ** 2), tip: "These are square numbers." }; },
+    seqFib() { const a = r(1, 4), b = r(a, 6); const s = [a, b]; for (let i = 0; i < 4; i++) s.push(s[s.length - 1] + s[s.length - 2]); return { q: `Next number: ${s.slice(0, 5).join(", ")}, …`, answer: String(s[5]), tip: "Add the two before." }; },
+    code() { const k = r(1, 3); const enc = (w) => w.replace(/[A-Z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 65 + k) % 26) + 65)); const w1 = pick(["CAT", "SWIM", "HOCKEY", "PIANO", "BAT"]), w2 = pick(["DOG", "BALL", "GOAL", "POOL", "NOTE"]); return { q: `If ${w1} is written ${enc(w1)}, how is ${w2} written?`, answer: enc(w2), tip: "Each letter moves the same number of places along the alphabet." }; },
+
+    // Lesson 8: sound
+    thunder() { const t = r(1, 9); return { q: `Sound travels about 340 m every second. You hear thunder ${t} s after the lightning. How far away is the storm in metres?`, answer: String(t * 340), tip: "Distance = speed × time." }; },
+    soundFacts() { return pick([
+      choice("A higher frequency vibration sounds…", "higher in pitch", ["louder", "quieter", "lower in pitch"], "Frequency is how many vibrations per second; it sets pitch."),
+      choice("A bigger amplitude vibration sounds…", "louder", ["higher", "lower", "faster"], "Amplitude is how big the vibration is; it sets loudness."),
+      choice("Sound cannot travel through…", "a vacuum", ["water", "steel", "air"], "Sound needs particles to pass the vibration along."),
+      choice("On a guitar or violin, a shorter string gives a…", "higher note", ["lower note", "louder note", "quieter note"], "Shorter string, faster vibration, higher pitch."),
+      choice("Opening more holes on a clarinet makes the air column shorter, so the note is…", "higher", ["lower", "louder", "the same"], "Shorter air column, higher pitch."),
+      choice("Sound travels fastest through…", "solids", ["liquids", "gases", "a vacuum"], "Particles are closest together in solids."),
+      choice("Frequency is measured in…", "hertz (Hz)", ["decibels", "newtons", "metres"], "Hertz = vibrations per second. Loudness is decibels."),
+    ]); },
+    frequency() { const f = pick([110, 220, 440, 880]); return choice(`A note one octave above ${f} Hz has a frequency of…`, `${f * 2} Hz`, [`${f / 2} Hz`, `${f + 12} Hz`, `${f * 4} Hz`], "Going up an octave doubles the frequency."); },
+
+    // Lesson 9: ratio and proportion
+    shareRatio() { const a = r(1, 5), b = r(1, 5), k = r(2, 12); if (a === b) return G.shareRatio(); return { q: `Share ${(a + b) * k} sweets in the ratio ${a}:${b}. How many in the bigger share?`, answer: String(Math.max(a, b) * k), tip: "Add the parts, find one part, then multiply." }; },
+    simplifyRatio() { const a = r(1, 6), b = r(1, 6), k = r(2, 8); if (gcd(a, b) !== 1 || a === b) return G.simplifyRatio(); return choice(`Simplify ${a * k}:${b * k}`, `${a}:${b}`, [`${a * 2}:${b * 2}`, `${b}:${a}`, `${a + 1}:${b + 1}`], "Divide both sides by the highest common factor."); },
+    recipe() { const per = pick([2, 4]), want = per === 2 ? pick([4, 6, 8]) : pick([2, 6, 8, 12]); const g = per * r(10, 50); return { q: `A recipe for ${per} people uses ${g} g of flour. How much for ${want} people, in grams?`, answer: String((g / per) * want), tip: "Find the amount for 1 person first." }; },
+    bestBuy() { const p1 = r(2, 6) * 50, q1 = pick([2, 4, 5]), q2 = q1 * 2, p2 = p1 * 2 + pick([-40, -20, 20, 40]); const u1 = p1 / q1, u2 = p2 / q2; if (u1 === u2) return G.bestBuy(); return choice(`${q1} cans cost ${p1}p and ${q2} cans cost ${p2}p. Which is better value?`, u1 < u2 ? `${q1} cans` : `${q2} cans`, [u1 < u2 ? `${q2} cans` : `${q1} cans`, "same value"], "Work out the price of one can each time."); },
+    proportion() { const t = r(2, 6), n = r(2, 5); return { q: `${n} pencils cost ${n * t * 10}p. How much do ${n + 3} pencils cost, in pence?`, answer: String((n + 3) * t * 10), tip: "Find one pencil, then multiply." }; },
+  };
+
+  window.TutorQuestions = G;
+  window.TutorQuestionSets = {
+    "swim-splits": ["splitsAdd", "splitsMinSec", "splitsAverage", "splitsSpeed", "rounding"],
+    "polygon-hunter": ["polygonName", "triangleType", "missingAngle", "rectArea", "lShapeArea", "perimeter", "regular"],
+    "hockey-forces": ["resultant", "weight", "balanced"],
+    "fraction-cricket": ["fractionOf", "equivFrac", "fdp", "percentOf", "biggest"],
+    "prime-time": ["isPrimeQ", "hcf", "lcm", "nextPrime", "squareNum"],
+    "balance-scales": ["eqAdd", "eqMul", "eqTwoStep", "thinkNumber", "checkSub"],
+    "pattern-breaker": ["seqArith", "seqGeo", "seqSquares", "seqFib", "code"],
+    "pitch-perfect": ["thunder", "soundFacts", "frequency", "soundFacts"],
+    "recipe-relay": ["shareRatio", "simplifyRatio", "recipe", "bestBuy", "proportion"],
+  };
+  window.TutorQuestionSets["boss-level"] = Object.values(window.TutorQuestionSets).flat();
+})();
