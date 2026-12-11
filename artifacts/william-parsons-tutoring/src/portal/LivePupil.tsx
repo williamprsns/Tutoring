@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
-import type { Assignment, LiveSession } from "./types";
+import type { Assignment, LiveAnswer, LiveNote, LivePresence, LiveResponse, LiveSession } from "./types";
 import { btn, card, input, Loading, Shell, useAuth } from "./ui";
 import { Pic } from "./Pic";
-import { clock, keyOf, markLocal, useLive, useNow, versionOf } from "./live";
+import { Visual } from "./Visual";
+import { AnswerInput, Maths } from "./Maths";
+import { beacon, clock, keyOf, markLocal, useLive, useNow, versionOf } from "./live";
+import { ARCADE, gameUrl } from "./data";
 
 /**
  * The pupil's side of a live lesson. William chooses the question and its version; this page follows him.
@@ -18,8 +21,7 @@ export function LivePupil({ studentId, preview = false }: { studentId?: string; 
   const [looked, setLooked] = useState(false);
   const [w, setW] = useState<Assignment | null>(null);
   const [key, setKey] = useState<Record<string, string>>({});
-  const { session, responses, setResponses, notes } = useLive(sessionId);
-  const now = useNow();
+  const { session, responses, setResponses, notes, log, setLog } = useLive(sessionId);
 
   // Find the lesson that's running (and notice when a new one starts).
   useEffect(() => {
@@ -36,18 +38,19 @@ export function LivePupil({ studentId, preview = false }: { studentId?: string; 
     };
     void find();
     const t = setInterval(() => { if (!document.hidden) void find(); }, 4000);
-    const ch = supabase.channel(`live-find-${uid}-${preview ? "p" : "r"}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_sessions", filter: `student_id=eq.${uid}` }, () => void find())
-      .subscribe();
-    return () => { alive = false; clearInterval(t); void supabase.removeChannel(ch); };
+    return () => { alive = false; clearInterval(t); };
   }, [uid, preview]);
 
+  // Load the questions, and reload when William adds one during the lesson.
+  const missing = !!session && !!w && !w.questions.some((q) => q.id === session.question_id);
   useEffect(() => {
     if (!session?.assignment_id) return;
     supabase.from("assignments").select("*").eq("id", session.assignment_id).maybeSingle().then(({ data }) => setW(data as Assignment | null));
     if (preview) supabase.from("assignment_keys").select("answers").eq("assignment_id", session.assignment_id).maybeSingle()
       .then(({ data }) => setKey((data?.answers as Record<string, string>) ?? {}));
-  }, [session?.assignment_id, preview]);
+  }, [session?.assignment_id, preview, missing]);
+
+  useEffect(() => () => { beacon.key = null; beacon.tool = null; }, []);
 
   const back = preview ? { href: `/tutor/${uid}/as`, label: "His dashboard" } : { href: "/", label: "My dashboard" };
   const banner = preview ? (
@@ -70,43 +73,41 @@ export function LivePupil({ studentId, preview = false }: { studentId?: string; 
       </Shell>
     );
   }
-  if (session.status === "ended") {
-    return (
-      <Shell title="Lesson finished" back={back}>
-        {banner}
-        <div className={card}>
-          <p className="font-medium">Well done today! 🎉</p>
-          <p className="mt-1 text-sm text-muted-foreground">You answered {Object.values(responses).filter((r) => r.answer).length} questions.</p>
-          <SharedNotes notes={Object.values(notes).filter((n) => n.shared && n.body.trim())} w={w} />
-          <Link href={back.href} className={`${btn} mt-4`}>{back.label}</Link>
-        </div>
-      </Shell>
-    );
-  }
+  if (session.status === "ended") return <Shell back={back}>{banner}<Finished log={log} notes={notes} w={w} back={back} /></Shell>;
   if (!w) return <Shell back={back}>{banner}<Loading /></Shell>;
 
   return (
     <Shell back={back}>
       {banner}
-      <Question
-        key={`${session.question_id}.${session.variant}`}
-        w={w} session={session} now={now} preview={preview} answerKey={key}
-        response={responses[keyOf(session.question_id, session.variant)]}
-        onLocal={(r) => setResponses((m) => ({ ...m, [r.question_key]: r }))}
-        note={notes[keyOf(session.question_id, session.variant)]}
-      />
-      <SharedNotes notes={Object.values(notes).filter((n) => n.shared && n.body.trim() && n.question_key !== keyOf(session.question_id, session.variant))} w={w} earlier />
+      <PupilScreen w={w} session={session} responses={responses} notes={notes} preview={preview} answerKey={key}
+        onLocal={(r, entry) => { setResponses((m) => ({ ...m, [r.question_key]: r })); if (entry) setLog((l) => [...l, entry]); }} />
     </Shell>
   );
 }
 
+/** What the pupil sees during the lesson. With `mirror`, the same picture read-only, for William's split view. */
+export function PupilScreen({ w, session, responses, notes, preview = false, answerKey = {}, onLocal, mirror, presence }: {
+  w: Assignment; session: LiveSession; responses: Record<string, LiveResponse>; notes: Record<string, LiveNote>;
+  preview?: boolean; answerKey?: Record<string, string>; onLocal?: (r: LiveResponse, entry?: LiveAnswer) => void;
+  mirror?: boolean; presence?: LivePresence | null;
+}) {
+  const qkey = keyOf(session.question_id, session.variant);
+  return (
+    <>
+      <Question key={qkey} w={w} session={session} preview={preview} answerKey={answerKey} response={responses[qkey]}
+        onLocal={onLocal} note={notes[qkey]} mirror={mirror} presence={presence} />
+      {!mirror && <SharedNotes notes={Object.values(notes).filter((n) => n.shared && n.body.trim() && n.question_key !== qkey)} w={w} earlier />}
+    </>
+  );
+}
+
 type QProps = {
-  w: Assignment; session: LiveSession; now: number; preview: boolean; answerKey: Record<string, string>;
-  response?: import("./types").LiveResponse; note?: import("./types").LiveNote;
-  onLocal: (r: import("./types").LiveResponse) => void;
+  w: Assignment; session: LiveSession; preview: boolean; answerKey: Record<string, string>;
+  response?: LiveResponse; note?: LiveNote; onLocal?: (r: LiveResponse, entry?: LiveAnswer) => void; mirror?: boolean; presence?: LivePresence | null;
 };
 
-function Question({ w, session, now, preview, answerKey, response, note, onLocal }: QProps) {
+function Question({ w, session, preview, answerKey, response, note, onLocal, mirror, presence }: QProps) {
+  const now = useNow();
   const idx = w.questions.findIndex((q) => q.id === session.question_id);
   const q = w.questions[idx];
   const v = q ? versionOf(q, session.variant) : null;
@@ -117,17 +118,26 @@ function Question({ w, session, now, preview, answerKey, response, note, onLocal
   const started = new Date(session.question_started_at).getTime();
   const elapsed = Math.max(0, now - started);
   const hints = useMemo(() => (v?.hints ?? []).slice(0, session.hints_shown), [v, session.hints_shown]);
+  const shown = mirror ? (response?.draft ?? "") : value;
+
+  useEffect(() => { if (!mirror) { beacon.key = qkey; beacon.tool = null; beacon.bump(); } }, [qkey, mirror]);
 
   async function send(text: string, final: boolean) {
     const ms = Math.max(0, Date.now() - started);
     if (preview) {
-      if (!session.practice) return; // a real lesson is read-only from the tutor's preview
+      if (!session.practice) return null; // a real lesson is read-only from the tutor's preview
+      const at = new Date().toISOString();
+      const correct = final ? markLocal(v!.type, text, answerKey[qkey]) : null;
       const row = {
         session_id: session.id, question_key: qkey, topic_key: q?.topic ?? null, draft: text,
-        ...(final ? { answer: text, correct: markLocal(v!.type, text, answerKey[qkey]), ms, submitted_at: new Date().toISOString() } : {}),
-        updated_at: new Date().toISOString(),
+        ...(final ? { answer: text, correct, ms, submitted_at: at } : {}), updated_at: at,
       };
-      onLocal({ answer: null, correct: null, ms: null, submitted_at: null, ...response, ...row } as import("./types").LiveResponse);
+      let entry: LiveAnswer | undefined;
+      if (final) {
+        const { data } = await supabase.from("live_answer_log").insert({ session_id: session.id, question_key: qkey, answer: text, correct, ms }).select("*").single();
+        entry = (data as LiveAnswer | null) ?? undefined;
+      }
+      onLocal?.({ answer: null, correct: null, ms: null, submitted_at: null, ...response, ...row } as LiveResponse, entry);
       const { error } = await supabase.from("live_responses").upsert(row);
       return error;
     }
@@ -139,10 +149,10 @@ function Question({ w, session, now, preview, answerKey, response, note, onLocal
     setValue(text);
     if (state === "sent") setState("idle");
     clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => void send(text, false), 500);
+    draftTimer.current = setTimeout(() => void send(text, false), 400);
   }
   async function submit(text = value) {
-    if (!text.trim()) return;
+    if (!text.trim() || /^\s*\/|\/\s*$/.test(text)) return;
     clearTimeout(draftTimer.current);
     setValue(text);
     setState("sending");
@@ -153,10 +163,11 @@ function Question({ w, session, now, preview, answerKey, response, note, onLocal
 
   if (!q || !v) return <p className={card}>William is choosing the next question…</p>;
   const tag = session.variant === "steps" ? "🪜 Steps" : session.variant === "challenge" ? "🔥 Challenge" : null;
+  const game = session.game ? ARCADE.find((g) => g.slug === session.game) : null;
 
   return (
     <>
-      <div className="sticky top-0 z-20 -mx-4 flex min-h-[52px] items-center justify-between gap-2 bg-background/95 px-4 py-2 backdrop-blur">
+      <div className={`${mirror ? "" : "sticky top-0 -mx-4 px-4 backdrop-blur"} z-20 flex min-h-[52px] items-center justify-between gap-2 bg-background/95 py-2`}>
         <p className="text-sm text-muted-foreground">Question {idx + 1} of {w.questions.length}{tag && <span className="ml-2 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{tag}</span>}</p>
         {session.timer_visible && (
           <div className="shrink-0 rounded-full border border-border bg-card px-4 py-1.5 font-mono text-lg tabular-nums shadow-sm" role="timer" aria-label={`Thinking time ${clock(elapsed)}`}>
@@ -164,63 +175,104 @@ function Question({ w, session, now, preview, answerKey, response, note, onLocal
           </div>
         )}
       </div>
-      <h1 className="mt-2 whitespace-pre-line text-2xl font-semibold !leading-snug">{v.prompt}</h1>
+      {session.pen && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-sm font-medium text-white">✏️ Pen and paper allowed</p>}
+      {mirror
+        ? <p className="mt-2 whitespace-pre-line text-lg font-semibold leading-snug"><Maths text={v.prompt} /></p>
+        : <h1 className="mt-2 whitespace-pre-line text-2xl font-semibold !leading-snug"><Maths text={v.prompt} /></h1>}
       <Pic spec={v.pic} />
-      <p className="mt-2 text-sm text-muted-foreground">Take your time and say what you're thinking out loud.</p>
+      {!mirror && <p className="mt-2 text-sm text-muted-foreground">Take your time and say what you're thinking out loud.</p>}
 
       {hints.length > 0 && (
         <ol className="mt-4 space-y-2" aria-label="Hints" aria-live="polite">
-          {hints.map((h, i) => <li key={i} className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sky-950"><span className="font-medium">Hint {i + 1}:</span> {h}</li>)}
+          {hints.map((h, i) => <li key={i} className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sky-950"><span className="font-medium">Hint {i + 1}:</span> <Maths text={h} /></li>)}
         </ol>
       )}
 
-      <form className="mt-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (!mirror) void submit(); }}>
         {v.type === "choice" && v.options ? (
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Choose an answer">
             {v.options.map((o) => (
-              <button key={o} type="button" role="radio" aria-checked={value === o} onClick={() => type(o)}
-                className={`min-h-[52px] rounded-md border px-4 py-2 text-left text-base ${value === o ? "border-primary bg-primary/10 font-medium" : "border-border bg-card hover:border-ring"}`}>{o}</button>
+              <button key={o} type="button" role="radio" aria-checked={shown === o} disabled={mirror} onClick={() => type(o)}
+                className={`min-h-[52px] rounded-md border px-4 py-2 text-left text-base ${shown === o ? "border-primary bg-primary/10 font-medium" : "border-border bg-card hover:border-ring"}`}><Maths text={o} /></button>
             ))}
           </div>
-        ) : (
+        ) : v.type === "text" && v.prompt.length > 80 ? (
           <label className="block text-sm">Your answer
-            {v.type === "text" && v.prompt.length > 80 ? (
-              <textarea rows={4} value={value} onChange={(e) => type(e.target.value)} className={`${input} py-2`} />
-            ) : (
-              <input value={value} onChange={(e) => type(e.target.value)} inputMode={v.type === "number" ? "decimal" : "text"} autoComplete="off" className={`${input} text-lg`} />
-            )}
+            <textarea rows={4} value={shown} disabled={mirror} onChange={(e) => type(e.target.value)} className={`${input} py-2`} />
           </label>
+        ) : (
+          <div className="text-sm">Your answer
+            <AnswerInput value={shown} onChange={type} numeric={v.type === "number"} disabled={mirror} inputClass={input} />
+          </div>
         )}
-        <div className="mt-3 flex items-center gap-3">
-          <button type="submit" className={`${btn} shrink-0 whitespace-nowrap`} disabled={!value.trim() || state === "sending"}>{state === "sent" ? "Send again" : "Send answer"}</button>
-          <span className="text-sm text-muted-foreground" aria-live="polite">
-            {state === "sending" ? "Sending…" : state === "sent" ? "Sent ✓ Now tell William how you got it." : state === "error" ? "Didn't send. Try again." : ""}
-          </span>
-        </div>
+        {!mirror && (
+          <div className="mt-3 flex items-center gap-3">
+            <button type="submit" className={`${btn} shrink-0 whitespace-nowrap`} disabled={!value.trim() || state === "sending"}>{state === "sent" ? "Send again" : "Send answer"}</button>
+            <span className="text-sm text-muted-foreground" aria-live="polite">
+              {state === "sending" ? "Sending…" : state === "sent" ? "Sent ✓ Now tell William how you got it." : state === "error" ? "Didn't send. Try again." : ""}
+            </span>
+          </div>
+        )}
       </form>
+
+      {session.visual && (
+        <Visual kind={session.visual.kind} params={session.visual.params} reveal={!!session.visual.reveal} title={session.visual.title}
+          readOnly={mirror} tool={mirror ? presence?.tool : undefined}
+          onTool={mirror ? undefined : (t) => { beacon.tool = t; beacon.bump(); }} />
+      )}
+
+      {game && (
+        <section className="mt-5" aria-label={`Game: ${game.title}`}>
+          <p className="mb-2 font-medium">{game.emoji} William has sent you a game: {game.title}</p>
+          {mirror ? <p className="text-sm text-muted-foreground">(Playing on his screen.)</p> : (
+            <iframe title={game.title} src={gameUrl(game.slug, { preview })} className="h-[560px] w-full rounded-md border border-border bg-card" />
+          )}
+        </section>
+      )}
 
       {note?.shared && note.body.trim() && (
         <div className="mt-5 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950" aria-live="polite">
           <p className="text-sm font-medium">From William</p>
-          <p className="whitespace-pre-line">{note.body}</p>
+          <p className="whitespace-pre-line"><Maths text={note.body} /></p>
         </div>
       )}
     </>
   );
 }
 
-function SharedNotes({ notes, w, earlier = false }: { notes: import("./types").LiveNote[]; w: Assignment | null; earlier?: boolean }) {
+function Finished({ log, notes, w, back }: { log: LiveAnswer[]; notes: Record<string, LiveNote>; w: Assignment | null; back: { href: string; label: string } }) {
+  // One entry per question version: his last answer counts.
+  const last = Object.values(Object.fromEntries(log.map((a) => [a.question_key, a])));
+  const right = last.filter((a) => a.correct).length;
+  const tried = last.length;
+  const xp = right * 10 + (tried - right) * 3;
+  const stars = Math.min(5, Math.max(tried ? 1 : 0, Math.round((right / Math.max(tried, 1)) * 5)));
+  const challenges = last.filter((a) => a.correct && a.question_key.endsWith(".challenge")).length;
+  return (
+    <div className={`${card} text-center`}>
+      <p className="text-5xl" aria-hidden>🏆</p>
+      <h1 className="mt-2 text-2xl font-semibold">Lesson complete!</h1>
+      <p className="mt-2 text-3xl" aria-label={`${stars} out of 5 stars`}>{"⭐".repeat(stars)}<span className="opacity-25">{"⭐".repeat(5 - stars)}</span></p>
+      <p className="mt-2 text-lg"><span className="font-semibold text-primary">+{xp} XP</span> · {right} right out of {tried} answered{challenges ? ` · 🔥 ${challenges} Challenge${challenges > 1 ? "s" : ""} cracked` : ""}</p>
+      <p className="mt-1 text-sm text-muted-foreground">Every answer helps William plan your next lesson. Great thinking today!</p>
+      <div className="text-left"><SharedNotes notes={Object.values(notes).filter((n) => n.shared && n.body.trim())} w={w} /></div>
+      <Link href={back.href} className={`${btn} mt-4`}>{back.label}</Link>
+    </div>
+  );
+}
+
+function SharedNotes({ notes, w, earlier = false }: { notes: LiveNote[]; w: Assignment | null; earlier?: boolean }) {
   if (!notes.length) return null;
   const num = (k: string) => (w ? w.questions.findIndex((q) => q.id === k.split(".")[0]) + 1 : 0);
   const sorted = [...notes].sort((a, b) => num(a.question_key) - num(b.question_key));
   return (
     <details className="mt-6" open={!earlier}>
-      <summary className="min-h-[44px] cursor-pointer py-2 font-medium">{earlier ? `Earlier notes from William (${notes.length})` : "William's notes"}</summary>
+      <summary className="min-h-[44px] cursor-pointer py-2 font-medium">{earlier ? `Earlier notes from William (${notes.length})` : "William's notes for you"}</summary>
       <ul className="space-y-2">
         {sorted.map((n) => (
           <li key={n.question_key} className={`${card} text-sm`}>
             <span className="text-muted-foreground">Question {num(n.question_key)}{n.question_key.includes(".") ? ` (${n.question_key.split(".")[1]})` : ""}: </span>
-            <span className="whitespace-pre-line">{n.body}</span>
+            <span className="whitespace-pre-line"><Maths text={n.body} /></span>
           </li>
         ))}
       </ul>

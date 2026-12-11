@@ -1,15 +1,15 @@
 // Shared pieces of a live lesson: which version of a question is on screen, its answer-key name,
-// and a hook that keeps a session, its answers and its notes in step on both screens.
+// and a hook that keeps a session, its answers, history, marks, notes and the pupil's presence in step on both screens.
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import type { LiveNote, LiveResponse, LiveSession, QVersion, Question, Variant } from "./types";
+import type { LiveAnswer, LiveMark, LiveNote, LivePresence, LiveResponse, LiveSession, QVersion, Question, Variant } from "./types";
 
 export const VARIANT_LABEL: Record<Variant, string> = { steps: "Steps", core: "Core", challenge: "Challenge" };
 
 /** The version of a question to show. Falls back to the core question if that version doesn't exist. */
 export function versionOf(q: Question, v: Variant): QVersion {
   if (v !== "core" && q[v]) return q[v]!;
-  return { prompt: q.prompt, type: q.type, options: q.options, hints: q.hints, pic: q.pic };
+  return { prompt: q.prompt, type: q.type, options: q.options, hints: q.hints, pic: q.pic, pen: q.pen };
 }
 export const keyOf = (qid: string, v: Variant) => (v === "core" ? qid : `${qid}.${v}`);
 
@@ -18,6 +18,8 @@ export function clock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
+/** "21:04:37" in the viewer's time zone. */
+export const stamp = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 /** Ticks once a second so timers redraw. */
 export function useNow(ms = 1000) {
@@ -26,54 +28,80 @@ export function useNow(ms = 1000) {
   return now;
 }
 
+const byKey = <T extends { question_key: string }>(rows: T[] | null) => Object.fromEntries((rows ?? []).map((x) => [x.question_key, x]));
+
 /**
  * Keeps one live session in step: realtime changes arrive at once, and a light poll every 3 seconds
- * covers a dropped connection. `notesShared` limits notes to shared ones (the pupil can only read those anyway).
+ * covers a dropped connection. The pupil can only read what RLS lets him (his session, answers, shared notes).
  */
-export function useLive(sessionId: string | null) {
+export function useLive(sessionId: string | null, opts: { tutor?: boolean } = {}) {
   const [session, setSession] = useState<LiveSession | null>(null);
   const [responses, setResponses] = useState<Record<string, LiveResponse>>({});
   const [notes, setNotes] = useState<Record<string, LiveNote>>({});
+  const [log, setLog] = useState<LiveAnswer[]>([]);
+  const [marks, setMarks] = useState<Record<string, LiveMark>>({});
+  const [presence, setPresence] = useState<LivePresence | null>(null);
   const idRef = useRef(sessionId);
   idRef.current = sessionId;
+  const tutor = !!opts.tutor;
 
   useEffect(() => {
-    if (!sessionId) { setSession(null); setResponses({}); setNotes({}); return; }
+    if (!sessionId) { setSession(null); setResponses({}); setNotes({}); setLog([]); setMarks({}); setPresence(null); return; }
     let alive = true;
     const load = async () => {
-      const [s, r, n] = await Promise.all([
+      const [s, r, n, l, m, p] = await Promise.all([
         supabase.from("live_sessions").select("*").eq("id", sessionId).maybeSingle(),
         supabase.from("live_responses").select("*").eq("session_id", sessionId),
         supabase.from("live_notes").select("*").eq("session_id", sessionId),
+        supabase.from("live_answer_log").select("*").eq("session_id", sessionId).order("at"),
+        tutor ? supabase.from("live_marks").select("*").eq("session_id", sessionId) : Promise.resolve({ data: null }),
+        tutor ? supabase.from("live_presence").select("*").eq("session_id", sessionId).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       if (!alive || idRef.current !== sessionId) return;
-      if (s.data) setSession(s.data as LiveSession);
-      setResponses(Object.fromEntries(((r.data as LiveResponse[] | null) ?? []).map((x) => [x.question_key, x])));
+      if (s.data) setSession((cur) => (cur && cur.updated_at > (s.data as LiveSession).updated_at ? cur : (s.data as LiveSession)));
+      setResponses(byKey(r.data as LiveResponse[] | null));
       setNotes((cur) => {
-        const fresh = Object.fromEntries(((n.data as LiveNote[] | null) ?? []).map((x) => [x.question_key, x]));
+        const fresh = byKey(n.data as LiveNote[] | null);
         // Keep a note the tutor is typing right now if the poll returns an older copy.
-        for (const [k, v] of Object.entries(cur)) if (fresh[k] && v.updated_at > fresh[k].updated_at) fresh[k] = v;
+        for (const [k, v] of Object.entries(cur)) if (!fresh[k] || v.updated_at > fresh[k].updated_at) fresh[k] = v;
         return fresh;
       });
+      setLog((l.data as LiveAnswer[] | null) ?? []);
+      if (tutor) {
+        setMarks((cur) => {
+          const fresh = Object.fromEntries(((m.data as LiveMark[] | null) ?? []).map((x) => [x.question_id, x]));
+          for (const [k, v] of Object.entries(cur)) if (!fresh[k] || v.updated_at > fresh[k].updated_at) fresh[k] = v;
+          return fresh;
+        });
+        setPresence((p.data as LivePresence | null) ?? null);
+      }
     };
     void load();
     const poll = setInterval(() => { if (!document.hidden) void load(); }, 3000);
-    const ch = supabase
-      .channel(`live-${sessionId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_sessions", filter: `id=eq.${sessionId}` }, (p) => {
-        if (p.new && "id" in p.new) setSession(p.new as LiveSession);
+    let ch = supabase
+      .channel(`live-${sessionId}-${tutor ? "t" : "p"}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_sessions", filter: `id=eq.${sessionId}` }, (e) => {
+        if (e.new && "id" in e.new) setSession(e.new as LiveSession);
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_responses", filter: `session_id=eq.${sessionId}` }, (p) => {
-        const r = p.new as LiveResponse; if (r?.question_key) setResponses((m) => ({ ...m, [r.question_key]: r }));
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_responses", filter: `session_id=eq.${sessionId}` }, (e) => {
+        const r = e.new as LiveResponse; if (r?.question_key) setResponses((m) => ({ ...m, [r.question_key]: r }));
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "live_notes", filter: `session_id=eq.${sessionId}` }, (p) => {
-        const r = p.new as LiveNote; if (r?.question_key) setNotes((m) => ({ ...m, [r.question_key]: r }));
+      .on("postgres_changes", { event: "*", schema: "public", table: "live_notes", filter: `session_id=eq.${sessionId}` }, (e) => {
+        const r = e.new as LiveNote; if (r?.question_key) setNotes((m) => ({ ...m, [r.question_key]: r }));
       })
-      .subscribe();
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "live_answer_log", filter: `session_id=eq.${sessionId}` }, (e) => {
+        const r = e.new as LiveAnswer; if (r?.id) setLog((l) => (l.some((x) => x.id === r.id) ? l : [...l, r]));
+      });
+    if (tutor) {
+      ch = ch.on("postgres_changes", { event: "*", schema: "public", table: "live_presence", filter: `session_id=eq.${sessionId}` }, (e) => {
+        if (e.new && "session_id" in e.new) setPresence(e.new as LivePresence);
+      });
+    }
+    ch.subscribe();
     return () => { alive = false; clearInterval(poll); void supabase.removeChannel(ch); };
-  }, [sessionId]);
+  }, [sessionId, tutor]);
 
-  return { session, setSession, responses, setResponses, notes, setNotes };
+  return { session, setSession, responses, setResponses, notes, setNotes, log, setLog, marks, setMarks, presence };
 }
 
 /** Same marking as live_answer() on the server; used only in practice runs from the tutor's preview tab. */
@@ -86,4 +114,17 @@ export function markLocal(type: QVersion["type"], given: string, correct: string
   }
   const n = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
   return n(g) === n(correct);
+}
+
+// ---- Presence: what the pupil's screen is doing right now --------------------------------------------------------
+// The live screen fills these in; the beacon in PortalApp sends them with the page every few seconds.
+export const beacon: { key: string | null; tool: Record<string, unknown> | null; bump: () => void } = { key: null, tool: null, bump: () => {} };
+
+/** Plain-English name for a pupil page, from its path inside /portal. */
+export function pageName(path: string) {
+  const p = path.replace(/^\/tutor\/[^/]+\/as/, "") || "/";
+  if (p === "/" || p === "") return "dashboard";
+  if (p.startsWith("/live")) return "live lesson";
+  if (p.startsWith("/task")) return "a task";
+  return p.replace(/^\//, "");
 }

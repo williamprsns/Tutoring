@@ -10,6 +10,9 @@ import { useTopicStats } from "./Insights";
 type GameRow = { game: string; correct: boolean };
 type RoundRow = { game: string; score: number };
 
+/** William asked (11 Dec) for a simple dashboard: next lesson, live lesson, his work and the games William sends. The rest waits behind this switch. */
+const SHOW_EXTRAS = false;
+
 const KIND_ICON: Record<Assignment["kind"], string> = { timed_test: "⏱", practice: "✏️", simulation: "🔬", game: "🎮", link: "🔗", reading: "📖" };
 
 /**
@@ -33,6 +36,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const [showLater, setShowLater] = useState(false);
   const { stats } = useTopicStats(uid ?? "");
   const [liveNow, setLiveNow] = useState(false);
+  const [sent, setSent] = useState<string[]>([]);
 
   // A live lesson William has started: show a big "Join" button. (In preview, his practice runs.)
   useEffect(() => {
@@ -47,6 +51,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
 
   async function load() {
     if (!profile) return;
+    supabase.from("student_games").select("game").eq("student_id", profile.id).order("pushed_at")
+      .then(({ data }) => setSent(((data as { game: string }[] | null) ?? []).map((g) => g.game)));
     if (preview) supabase.from("profiles").select("display_name").eq("id", profile.id).maybeSingle().then(({ data }) => setPupilName(data?.display_name ?? ""));
     supabase.from("game_answers").select("game, correct").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(2000)
       .then(({ data }) => setPlays((data as GameRow[] | null) ?? []));
@@ -103,7 +109,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
           <span className="font-medium">Join →</span>
         </Link>
       )}
-      <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} preview={preview} back={home} /></div>
+      {SHOW_EXTRAS && <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} preview={preview} back={home} /></div>}
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Next lesson</h2>
@@ -157,6 +163,28 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         </section>
       )}
 
+      {sent.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-1 font-medium">Games from William</h2>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {ARCADE.filter((g) => sent.includes(g.slug)).map((g) => {
+              const best = rounds.find((x) => x.game === g.slug)?.score ?? 0;
+              return (
+                <li key={g.slug}>
+                  <a href={gameUrl(g.slug, { back: home, preview })} className={`${card} block h-full !no-underline hover:border-ring`}>
+                    <span className="block text-2xl" aria-hidden>{g.emoji}</span>
+                    <span className="block font-medium text-foreground">{g.title}</span>
+                    <span className="block text-xs text-muted-foreground">{g.topics}</span>
+                    {best > 0 && <span className="mt-1 block text-xs text-primary">Best {best}</span>}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {SHOW_EXTRAS && <>
       <section className="mt-6">
         <h2 className="mb-2 font-medium">Your worlds</h2>
         <Quest part="worlds" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} onRate={(sk, r) => void rate(sk, r)} preview={preview} back={home} />
@@ -183,7 +211,9 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         </ul>
       </section>
 
-      {attempts.length > 0 && (
+      </>}
+
+      {SHOW_EXTRAS && attempts.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-2 font-medium">Recent results</h2>
           <ul className="space-y-2">

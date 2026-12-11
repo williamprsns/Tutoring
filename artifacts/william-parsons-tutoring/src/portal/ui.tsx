@@ -34,12 +34,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function Shell({ title, children, back }: { title?: string; children: ReactNode; back?: { href: string; label: string } }) {
+export function Shell({ title, children, back, wide = false }: { title?: string; children: ReactNode; back?: { href: string; label: string }; wide?: boolean }) {
   const { profile } = useAuth();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
+        <div className={`mx-auto flex ${wide ? "max-w-[1500px]" : "max-w-4xl"} items-center justify-between gap-3 px-4 py-3`}>
           <Link href="/" className="font-medium text-primary">Tutoring</Link>
           {profile && (
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
@@ -49,7 +49,7 @@ export function Shell({ title, children, back }: { title?: string; children: Rea
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-4xl px-4 py-6">
+      <main className={`mx-auto ${wide ? "max-w-[1500px]" : "max-w-4xl"} px-4 py-6`}>
         {back && <Link href={back.href} className="mb-3 inline-flex min-h-[44px] items-center text-sm text-primary">← {back.label}</Link>}
         {title && <h1 className="mb-2 !text-3xl font-semibold !leading-tight">{title}</h1>}
         {children}

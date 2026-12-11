@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "wouter";
 import { supabase } from "./supabase";
-import type { Assignment, LiveNote, LiveSession, QuestionNote, Variant } from "./types";
-import { btn, btnGhost, card, ErrorNote, Loading, Shell } from "./ui";
-import { topicByKey, topicTitle } from "./data";
+import type { Assignment, LiveMark, LiveNote, LiveSession, Question, ShownVisual, Variant, VisualRow } from "./types";
+import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
+import { ARCADE, topicByKey, topicTitle } from "./data";
 import { Pic } from "./Pic";
-import { clock, keyOf, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
+import { Maths } from "./Maths";
+import { Visual, VISUAL_KINDS } from "./Visual";
+import { PupilScreen } from "./LivePupil";
+import { clock, keyOf, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
 type Rag = "red" | "amber" | "green";
 const RAG_BTN: Record<Rag, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
@@ -12,42 +16,71 @@ const RAG_DOT: Record<Rag, string> = { red: "bg-red-600", amber: "bg-amber-400",
 const VARIANTS: Variant[] = ["steps", "core", "challenge"];
 const VARIANT_HELP: Record<Variant, string> = { steps: "easier, with steps", core: "the question as set", challenge: "harder" };
 const QUICK_MS = 60_000;
+const STALE_MS = 15_000;
 
-const subjectOf = (topic?: string) => (topic ? topicByKey.get(topic)?.subject ?? "Other" : "Other");
+const subjectOf = (topic?: string | null) => (topic ? topicByKey.get(topic)?.subject ?? "Other" : "Other");
 
 /**
  * William's console for a live lesson. He picks the question and its version (Steps, Core or Challenge),
- * reveals hints one at a time, watches the pupil type, marks red/amber/green, and writes notes he can share
- * to the pupil's screen. A practice run does the same against his own "View as" tab and never touches the pupil's record.
+ * reveals hints one at a time, shows visuals and games on the pupil's screen, watches him work (split view),
+ * marks red/amber/green, and writes notes he can share. A practice run does the same against his own "View as" tab
+ * and never touches the pupil's record.
  */
 export function LiveTutor({ studentId, assignmentId }: { studentId: string; assignmentId: string }) {
+  const [, navigate] = useLocation();
   const [w, setW] = useState<Assignment | null>(null);
   const [key, setKey] = useState<Record<string, string>>({});
-  const [rags, setRags] = useState<Record<string, QuestionNote>>({});
   const [name, setName] = useState("him");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [past, setPast] = useState<LiveSession[]>([]);
   const [looked, setLooked] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { session, setSession, responses, notes, setNotes } = useLive(sessionId);
+  const [visuals, setVisuals] = useState<VisualRow[]>([]);
+  const [links, setLinks] = useState<{ question_id: string; visual_id: string; sort_order: number }[]>([]);
+  const [split, setSplit] = useState(true);
+  const { session, setSession, responses, notes, setNotes, log, marks, setMarks, presence } = useLive(sessionId, { tutor: true });
   const now = useNow();
   const noteTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const genTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [noteState, setNoteState] = useState<"" | "saving" | "saved" | "error">("");
+  const [genState, setGenState] = useState<"" | "saving" | "saved" | "error">("");
 
+  async function loadAssignment() {
+    const [a, k] = await Promise.all([
+      supabase.from("assignments").select("*").eq("id", assignmentId).maybeSingle(),
+      supabase.from("assignment_keys").select("answers").eq("assignment_id", assignmentId).maybeSingle(),
+    ]);
+    setW(a.data as Assignment | null);
+    setKey((k.data?.answers as Record<string, string>) ?? {});
+    return a.data as Assignment | null;
+  }
+  async function loadVisuals() {
+    const [v, l] = await Promise.all([
+      supabase.from("visuals").select("*").order("title"),
+      supabase.from("visual_links").select("question_id, visual_id, sort_order").eq("assignment_id", assignmentId),
+    ]);
+    setVisuals((v.data as VisualRow[] | null) ?? []);
+    setLinks((l.data as typeof links | null) ?? []);
+  }
   useEffect(() => {
-    supabase.from("assignments").select("*").eq("id", assignmentId).maybeSingle().then(({ data }) => setW(data as Assignment | null));
-    supabase.from("assignment_keys").select("answers").eq("assignment_id", assignmentId).maybeSingle().then(({ data }) => setKey((data?.answers as Record<string, string>) ?? {}));
-    supabase.from("question_notes").select("*").eq("assignment_id", assignmentId).then(({ data }) =>
-      setRags(Object.fromEntries(((data as QuestionNote[] | null) ?? []).map((n) => [n.question_id, n]))));
+    void loadAssignment();
+    void loadVisuals();
     supabase.from("profiles").select("display_name").eq("id", studentId).maybeSingle().then(({ data }) => setName(data?.display_name?.split(" ")[0] ?? "him"));
-    supabase.from("live_sessions").select("id").eq("assignment_id", assignmentId).eq("status", "live").order("created_at", { ascending: false }).limit(1)
-      .then(({ data }) => { setSessionId(((data as { id: string }[] | null) ?? [])[0]?.id ?? null); setLooked(true); });
+    supabase.from("live_sessions").select("*").eq("assignment_id", assignmentId).order("created_at", { ascending: false }).limit(20)
+      .then(({ data }) => {
+        const rows = (data as LiveSession[] | null) ?? [];
+        setPast(rows.filter((s) => s.status === "ended"));
+        setSessionId(rows.find((s) => s.status === "live")?.id ?? null);
+        setLooked(true);
+      });
   }, [assignmentId, studentId]);
 
   async function start(practice: boolean) {
     if (!w?.questions.length) return;
     setError(null);
+    const q = w.questions[0];
     const { data, error: e } = await supabase.from("live_sessions")
-      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: w.questions[0].id, practice }).select("*").single();
+      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, practice, pen: !!q.pen }).select("*").single();
     if (e || !data) { setError("Couldn't start the lesson. Try again."); return; }
     setSession(data as LiveSession);
     setSessionId((data as LiveSession).id);
@@ -55,17 +88,22 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
   async function update(patch: Partial<LiveSession>) {
     if (!session) return;
-    setSession({ ...session, ...patch });
+    setSession({ ...session, ...patch, updated_at: new Date().toISOString() });
     const { error: e } = await supabase.from("live_sessions").update(patch).eq("id", session.id);
-    if (e) setError("That change didn't reach his screen. Try again.");
+    setError(e ? "That change didn't reach his screen. Try again." : null);
   }
-  const goTo = (question_id: string, variant: Variant) =>
-    update({ question_id, variant, hints_shown: 0, question_started_at: new Date().toISOString() });
+  const goTo = (qs: Question[], question_id: string, variant: Variant) => {
+    const q = qs.find((x) => x.id === question_id);
+    return update({ question_id, variant, hints_shown: 0, question_started_at: new Date().toISOString(), visual: null, pen: !!(q && versionOf(q, variant).pen) });
+  };
 
-  function saveRag(qid: string, rag: Rag | null) {
-    const cur = rags[qid] ?? { assignment_id: assignmentId, question_id: qid, rag: null, note: "", updated_at: "" };
-    setRags((m) => ({ ...m, [qid]: { ...cur, rag } }));
-    void supabase.from("question_notes").upsert({ assignment_id: assignmentId, question_id: qid, rag, note: cur.note });
+  async function saveRag(qid: string, rag: Rag | null) {
+    if (!session) return;
+    setMarks((m) => ({ ...m, [qid]: { session_id: session.id, question_id: qid, rag, updated_at: new Date().toISOString() } as LiveMark }));
+    const a = await supabase.from("live_marks").upsert({ session_id: session.id, question_id: qid, rag, updated_at: new Date().toISOString() });
+    // A real lesson's marks also go on the Teach page; a practice run's stay inside the practice run.
+    const b = session.practice ? { error: null } : await supabase.from("question_notes").upsert({ assignment_id: assignmentId, question_id: qid, rag });
+    setError(a.error || b.error ? "That mark didn't save. Try again." : null);
   }
 
   function saveNote(qkey: string, patch: Partial<Pick<LiveNote, "body" | "shared">>) {
@@ -79,6 +117,23 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
       const { error: e } = await supabase.from("live_notes").upsert({ session_id: session.id, question_key: qkey, body: next.body, shared: next.shared, updated_at: next.updated_at });
       setNoteState(e ? "error" : "saved");
     }, patch.body != null ? 400 : 0);
+  }
+
+  function saveGeneral(text: string) {
+    if (!session) return;
+    setSession({ ...session, general_notes: text, updated_at: new Date().toISOString() });
+    clearTimeout(genTimer.current);
+    genTimer.current = setTimeout(async () => {
+      setGenState("saving");
+      const { error: e } = await supabase.from("live_sessions").update({ general_notes: text }).eq("id", session.id);
+      setGenState(e ? "error" : "saved");
+    }, 500);
+  }
+
+  async function end() {
+    if (!session) return;
+    await update({ status: "ended", ended_at: new Date().toISOString(), visual: null, game: null });
+    navigate(`/tutor/${studentId}/lesson/${session.id}`);
   }
 
   const groups = useMemo(() => {
@@ -97,14 +152,26 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   if (!session || session.status === "ended") {
     return (
       <Shell title={`Live lesson: ${w.title}`} back={back}>
-        {session?.status === "ended" && <p className={`${card} mb-4 text-sm`}>That {session.practice ? "practice run" : "lesson"} has ended. {Object.values(responses).filter((r) => r.answer).length} answers are saved{session.practice ? " (practice, not on his record)" : " and count towards his Insights"}.</p>}
         <HowItWorks name={name} open />
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" className={btn} onClick={() => void start(false)}>Start live lesson with {name}</button>
           <button type="button" className={btnGhost} onClick={() => void start(true)}>Practice run (nothing saved to his record)</button>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions. For a practice run, open "View as {name}" in a second tab and press Live lesson there.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions. For a practice run, open "View as {name}" in a second tab and press Join there.</p>
         <ErrorNote text={error} />
+        {past.length > 0 && (
+          <section className="mt-6">
+            <h2 className="mb-2 font-medium">Earlier lessons</h2>
+            <ul className="space-y-2">
+              {past.map((s) => (
+                <li key={s.id}><Link href={`/tutor/${studentId}/lesson/${s.id}`} className={`${card} flex min-h-[44px] items-center justify-between hover:border-ring`}>
+                  <span>{new Date(s.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="text-sm text-muted-foreground">{s.practice ? "Practice run" : "Lesson"} · summary →</span>
+                </Link></li>
+              ))}
+            </ul>
+          </section>
+        )}
       </Shell>
     );
   }
@@ -119,23 +186,158 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const hints = v.hints ?? [];
   const nextQ = w.questions[idx + 1];
   const prevQ = w.questions[idx - 1];
-  const suggested: Variant = r?.correct === true ? (r.ms != null && r.ms < QUICK_MS ? "challenge" : "core") : r?.correct === false ? "steps" : "core";
-  const why = r?.correct === true ? (suggested === "challenge" ? "right and quick" : "right, took a while") : r?.correct === false ? "not right this time" : "no answer marked yet";
-  const done = Object.values(responses).filter((x) => x.answer);
-  const right = done.filter((x) => x.correct).length;
+  const sends = log.filter((a) => a.question_key === qkey);
+  const lastSend = sends[sends.length - 1];
+  const suggested: Variant = lastSend?.correct === true ? (lastSend.ms != null && lastSend.ms < QUICK_MS ? "challenge" : "core") : lastSend?.correct === false ? "steps" : "core";
+  const why = lastSend?.correct === true ? (suggested === "challenge" ? "right and quick" : "right, took a while") : lastSend?.correct === false ? "not right this time" : "no answer marked yet";
+  const lastPerKey = Object.values(Object.fromEntries(log.map((a) => [a.question_key, a])));
+  const right = lastPerKey.filter((x) => x.correct).length;
+  const rag = marks[q.id]?.rag ?? null;
+  const recommended = links.filter((l) => l.question_id === q.id).sort((a, b) => a.sort_order - b.sort_order).map((l) => visuals.find((x) => x.id === l.visual_id)).filter(Boolean) as VisualRow[];
+
+  // What his screen is doing right now.
+  const seen = presence ? now - new Date(presence.seen_at).getTime() : Infinity;
+  const status: { dot: string; text: string; value?: string } = seen > STALE_MS
+    ? { dot: "🔴", text: `His screen isn't connected${presence ? ` (last seen ${stamp(presence.seen_at)}${presence.page ? `, on ${presence.page}` : ""})` : ""}` }
+    : presence!.page !== "live lesson" ? { dot: "🟠", text: `He's on ${presence!.page}, not the lesson` }
+    : presence!.question_key !== qkey ? { dot: "🟡", text: "His screen is loading this question" }
+    : r?.draft?.trim() && r.draft !== r.answer ? { dot: "🟢", text: v.type === "choice" ? `${name} has selected: ` : `${name} is typing: `, value: r.draft }
+    : sends.length ? { dot: "🟢", text: `${name} has sent an answer. Your move.` }
+    : { dot: "🟢", text: `${name} is looking at the question` };
+
+  const panel = (
+    <div className="space-y-4">
+      <section className={card} aria-label="Current question">
+        <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Version on his screen">
+          {VARIANTS.map((x) => {
+            const has = x === "core" || !!q[x];
+            return (
+              <button key={x} type="button" disabled={!has} aria-pressed={session.variant === x} onClick={() => void goTo(w.questions, q.id, x)}
+                className={`min-h-[44px] flex-1 rounded-md border px-2 text-sm ${session.variant === x ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>
+                {VARIANT_LABEL[x]}<span className="block text-xs opacity-80">{VARIANT_HELP[x]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-muted-foreground">{topicTitle(q.topic)}{q.added_live ? " · added during a lesson" : ""}</p>
+        <p className="mt-1 whitespace-pre-line text-lg font-medium">{idx + 1}. <Maths text={v.prompt} /></p>
+        {!split && <Pic spec={v.pic} />}
+        {v.options && <p className="mt-1 text-sm text-muted-foreground">{v.options.map((o, i) => <span key={o}>{i ? " · " : ""}<Maths text={o} /></span>)}</p>}
+        <p className="mt-3 text-sm"><span className="text-muted-foreground">Answer:</span> <span className="font-semibold">{key[qkey] ? <Maths text={key[qkey]} /> : "(you judge)"}</span></p>
+        <label className="mt-3 flex min-h-[44px] items-center gap-2 text-sm">
+          <input type="checkbox" className="h-5 w-5" checked={session.pen} onChange={(e) => void update({ pen: e.target.checked })} />
+          Pen and paper allowed (shows a green label on his screen)
+        </label>
+
+        <div className="mt-3">
+          <p className="text-sm font-medium">{hints.length ? `Hints on his screen: ${session.hints_shown}/${hints.length}` : "No hints on this version. If he's stuck, switch to Steps."}</p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+            {hints.map((h, i) => <li key={i} className={i < session.hints_shown ? "" : "text-muted-foreground"}><Maths text={h} />{i < session.hints_shown ? " ✓ shown" : ""}</li>)}
+          </ol>
+          {hints.length > 0 && <div className="mt-2 flex gap-2">
+            <button type="button" className={btnGhost} disabled={session.hints_shown >= hints.length} onClick={() => void update({ hints_shown: session.hints_shown + 1 })}>Show next hint</button>
+            {session.hints_shown > 0 && <button type="button" className="min-h-[44px] px-2 text-sm underline" onClick={() => void update({ hints_shown: session.hints_shown - 1 })}>Hide last hint</button>}
+          </div>}
+        </div>
+      </section>
+
+      <section className={card} aria-label="His answers">
+        <p className="text-sm" aria-live="polite"><span aria-hidden>{status.dot} </span>{status.text}{status.value ? <span className="font-medium"><Maths text={status.value} /></span> : null}</p>
+        {sends.length > 0 && (
+          <ol className="mt-2 space-y-1 text-sm" aria-label="Every answer he sent">
+            {sends.map((a) => (
+              <li key={a.id} className="flex flex-wrap gap-x-2 border-t border-border pt-1">
+                <span className="font-mono text-muted-foreground">{stamp(a.at)}</span>
+                <span>{name} sent <span className="font-medium"><Maths text={a.answer} /></span></span>
+                <span>{a.correct === true ? "✅" : a.correct === false ? "❌" : "(you judge)"}</span>
+                {a.ms != null && <span className="text-muted-foreground">after {clock(a.ms)}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <VisualsPanel session={session} q={q} n={idx + 1} recommended={recommended} library={visuals} assignmentId={assignmentId}
+        onShow={(vis) => void update({ visual: vis })} onSaved={loadVisuals} tool={presence?.tool ?? null} />
+
+      <section className={card} aria-label="Mark and note">
+        <p className="mb-2 text-sm font-medium">Mark Q{idx + 1}{session.practice ? " (practice: stays in this run)" : ""}</p>
+        <div className="flex gap-1" role="group" aria-label={`Mark question ${idx + 1}`}>
+          {(["red", "amber", "green"] as Rag[]).map((x) => (
+            <button key={x} type="button" aria-pressed={rag === x} onClick={() => void saveRag(q.id, rag === x ? null : x)}
+              className={`min-h-[44px] flex-1 rounded-md border text-sm capitalize ${rag === x ? `${RAG_BTN[x]} border-transparent font-medium` : "border-border bg-card"}`}>{x}</button>
+          ))}
+        </div>
+        <label className="mt-3 block text-sm">Note on this version ({VARIANT_LABEL[session.variant]})
+          <textarea rows={3} value={note?.body ?? ""} onChange={(e) => saveNote(qkey, { body: e.target.value })}
+            placeholder="What he said, what clicked, a tip for him…" className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
+        </label>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button type="button" className={note?.shared ? btnGhost : btn} disabled={!note?.body?.trim()} onClick={() => saveNote(qkey, { shared: !note?.shared })}>
+            {note?.shared ? "Unshare" : "Share with him"}
+          </button>
+          <span className="text-xs text-muted-foreground" aria-live="polite">{noteState === "saving" ? "Saving…" : noteState === "error" ? "Didn't save" : note?.shared ? "✓ On his screen" : note?.body ? "Saved, only you see it" : ""}</span>
+        </div>
+      </section>
+
+      <section className={card} aria-label="Next question">
+        <p className="text-sm font-medium">{nextQ ? `Next: Q${idx + 2}` : "That was the last question"}</p>
+        {nextQ && (
+          <>
+            <p className="mt-1 text-xs text-muted-foreground">Suggested: {VARIANT_LABEL[suggested]} ({why})</p>
+            <div className="mt-2 grid grid-cols-3 gap-1">
+              {VARIANTS.map((x) => {
+                const has = x === "core" || !!nextQ[x];
+                return (
+                  <button key={x} type="button" disabled={!has} onClick={() => void goTo(w.questions, nextQ.id, x)}
+                    className={`min-h-[44px] rounded-md border text-sm ${x === suggested ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>{VARIANT_LABEL[x]}</button>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {prevQ && <button type="button" className="mt-2 min-h-[44px] text-sm underline" onClick={() => void goTo(w.questions, prevQ.id, "core")}>← Back to Q{idx}</button>}
+      </section>
+
+      <section className={card} aria-label="Lesson notes">
+        <label className="block text-sm font-medium">General lesson notes (only you see these)
+          <textarea rows={4} value={session.general_notes ?? ""} onChange={(e) => saveGeneral(e.target.value)}
+            placeholder="What to improve, what to change next time, how he's feeling…" className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal outline-none focus:border-ring" />
+        </label>
+        <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">{genState === "saving" ? "Saving…" : genState === "saved" ? "Saved" : genState === "error" ? "Didn't save" : ""}</p>
+      </section>
+
+      <AddQuestion w={w} assignmentId={assignmentId} keyMap={key} onAdded={async (id) => { const fresh = await loadAssignment(); void goTo(fresh?.questions ?? w.questions, id, "core"); }} />
+
+      <section className={card} aria-label="Game on his screen">
+        <p className="mb-2 text-sm font-medium">Put a game on his screen</p>
+        <div className="flex flex-wrap gap-2">
+          <select aria-label="Game" className={`${input} mt-0 w-auto`} value={session.game ?? ""} onChange={(e) => void update({ game: e.target.value || null })}>
+            <option value="">No game</option>
+            {ARCADE.map((g) => <option key={g.slug} value={g.slug}>{g.emoji} {g.title}</option>)}
+          </select>
+          {session.game && <button type="button" className={btnGhost} onClick={() => void update({ game: null })}>Take it off his screen</button>}
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">It plays inside his lesson page, under the question.</p>
+      </section>
+
+      <HowItWorks name={name} />
+    </div>
+  );
 
   return (
-    <Shell back={back}>
-      {/* Top bar: where we are, the thinking clock, and the controls that affect his screen. */}
-      <div className="sticky top-0 z-10 -mx-4 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background px-4 py-2 text-sm">
+    <Shell back={back} wide={split}>
+      {/* Top bar: where we are, his status, the thinking clock, and the controls that affect his screen. */}
+      <div className="sticky top-0 z-30 -mx-4 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background px-4 py-2 text-sm">
         <span className="font-medium">{session.practice ? "Practice run" : <><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" aria-hidden />Live with {name}</>}</span>
         <span>Q{idx + 1}/{w.questions.length} · {VARIANT_LABEL[session.variant]}</span>
         <span className="rounded-md bg-card px-2 font-mono text-xl tabular-nums" role="timer" aria-label={`Thinking time ${clock(elapsed)}`}>⏱ {clock(elapsed)}</span>
         <button type="button" className="min-h-[40px] rounded-md border border-border px-3" aria-pressed={session.timer_visible} onClick={() => void update({ timer_visible: !session.timer_visible })}>
           {session.timer_visible ? "Hide clock from him" : "Show clock to him"}
         </button>
-        <span className="text-muted-foreground">{right}/{done.length} right</span>
-        <button type="button" className="ml-auto min-h-[40px] rounded-md border border-red-300 px-3 text-red-800" onClick={() => void update({ status: "ended", ended_at: new Date().toISOString() })}>End {session.practice ? "practice" : "lesson"}</button>
+        <button type="button" className="hidden min-h-[40px] rounded-md border border-border px-3 lg:inline-block" aria-pressed={split} onClick={() => setSplit(!split)}>{split ? "Hide his screen" : "Show his screen"}</button>
+        <span className="text-muted-foreground"><span aria-hidden>{status.dot}</span> {right}/{lastPerKey.length} right</span>
+        <button type="button" className="ml-auto min-h-[40px] rounded-md border border-red-300 px-3 text-red-800" onClick={() => void end()}>End {session.practice ? "practice" : "lesson"}</button>
       </div>
       <ErrorNote text={error} />
 
@@ -144,15 +346,15 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
           <div key={`${g.subject}-${g.items[0].n}`} className="flex flex-wrap items-center gap-1">
             <span className="w-20 shrink-0 text-xs text-muted-foreground">{g.subject}</span>
             {g.items.map(({ id, n }) => {
-              const rag = rags[id]?.rag;
-              const answered = VARIANTS.map((x) => responses[keyOf(id, x)]).filter((x) => x?.answer);
+              const mk = marks[id]?.rag;
+              const answered = VARIANTS.map((x) => lastPerKey.find((a) => a.question_key === keyOf(id, x))).filter(Boolean);
               const ok = answered.some((x) => x!.correct) ? "✓" : answered.length ? "✗" : "";
               return (
-                <button key={id} type="button" onClick={() => void goTo(id, "core")} aria-current={id === q.id ? "true" : undefined}
-                  aria-label={`Question ${n}${rag ? `, marked ${rag}` : ""}${ok === "✓" ? ", right" : ok === "✗" ? ", not right" : ""}`}
+                <button key={id} type="button" onClick={() => void goTo(w.questions, id, "core")} aria-current={id === q.id ? "true" : undefined}
+                  aria-label={`Question ${n}${mk ? `, marked ${mk}` : ""}${ok === "✓" ? ", right" : ok === "✗" ? ", not right" : ""}`}
                   className={`relative min-h-[36px] min-w-[36px] rounded border px-1 text-xs ${id === q.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-ring"}`}>
                   {n}{ok && <span aria-hidden className="ml-0.5">{ok}</span>}
-                  {rag && <span aria-hidden className={`absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ${RAG_DOT[rag]}`} />}
+                  {mk && <span aria-hidden className={`absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ${RAG_DOT[mk]}`} />}
                 </button>
               );
             })}
@@ -160,90 +362,162 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         ))}
       </nav>
 
-      <div className="grid gap-4 md:grid-cols-[1fr_300px]">
-        <section className={card} aria-label="Current question">
-          <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Version on his screen">
-            {VARIANTS.map((x) => {
-              const has = x === "core" || !!q[x];
-              return (
-                <button key={x} type="button" disabled={!has} aria-pressed={session.variant === x} onClick={() => void goTo(q.id, x)}
-                  className={`min-h-[44px] flex-1 rounded-md border px-2 text-sm ${session.variant === x ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>
-                  {VARIANT_LABEL[x]}<span className="block text-xs opacity-80">{VARIANT_HELP[x]}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="text-xs text-muted-foreground">{topicTitle(q.topic)}</p>
-          <p className="mt-1 whitespace-pre-line text-lg font-medium">{idx + 1}. {v.prompt}</p>
-          <Pic spec={v.pic} />
-          {v.options && <p className="mt-1 text-sm text-muted-foreground">{v.options.join(" · ")}</p>}
-          <p className="mt-3 text-sm"><span className="text-muted-foreground">Answer:</span> <span className="font-semibold">{key[qkey] ?? "(you judge)"}</span></p>
-
-          <div className="mt-3 rounded-md border border-border bg-background p-3 text-sm" aria-live="polite">
-            <p><span className="text-muted-foreground">{name} is typing:</span> {r?.draft?.trim() ? <span className="font-medium">{r.draft}</span> : <span className="text-muted-foreground">nothing yet</span>}</p>
-            {r?.answer != null && (
-              <p className="mt-1"><span className="text-muted-foreground">Sent:</span> <span className="font-medium">{r.answer}</span>
-                {r.correct === true ? " ✅" : r.correct === false ? " ❌" : " (you judge)"}{r.ms != null && <span className="text-muted-foreground"> · {clock(r.ms)}</span>}</p>
-            )}
-          </div>
-
-          <div className="mt-3">
-            <p className="text-sm font-medium">{hints.length ? `Hints on his screen: ${session.hints_shown}/${hints.length}` : "No hints on this version. If he's stuck, switch to Steps."}</p>
-            <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
-              {hints.map((h, i) => <li key={i} className={i < session.hints_shown ? "" : "text-muted-foreground"}>{h}{i < session.hints_shown ? " ✓ shown" : ""}</li>)}
-            </ol>
-            {hints.length > 0 && <div className="mt-2 flex gap-2">
-              <button type="button" className={btnGhost} disabled={session.hints_shown >= hints.length} onClick={() => void update({ hints_shown: session.hints_shown + 1 })}>Show next hint</button>
-              {session.hints_shown > 0 && <button type="button" className="min-h-[44px] px-2 text-sm underline" onClick={() => void update({ hints_shown: session.hints_shown - 1 })}>Hide last hint</button>}
-            </div>}
-          </div>
-        </section>
-
-        <aside className="space-y-4">
-          <section className={card} aria-label="Mark and note">
-            <p className="mb-2 text-sm font-medium">Mark Q{idx + 1}</p>
-            <div className="flex gap-1" role="group" aria-label={`Mark question ${idx + 1}`}>
-              {(["red", "amber", "green"] as Rag[]).map((x) => (
-                <button key={x} type="button" aria-pressed={rags[q.id]?.rag === x} onClick={() => saveRag(q.id, rags[q.id]?.rag === x ? null : x)}
-                  className={`min-h-[44px] flex-1 rounded-md border text-sm capitalize ${rags[q.id]?.rag === x ? `${RAG_BTN[x]} border-transparent font-medium` : "border-border bg-card"}`}>{x}</button>
-              ))}
-            </div>
-            <label className="mt-3 block text-sm">Note on this version
-              <textarea rows={4} value={note?.body ?? ""} onChange={(e) => saveNote(qkey, { body: e.target.value })}
-                placeholder="What he said, what clicked, a tip for him…" className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
-            </label>
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <button type="button" className={note?.shared ? btnGhost : btn} disabled={!note?.body?.trim()} onClick={() => saveNote(qkey, { shared: !note?.shared })}>
-                {note?.shared ? "Unshare" : "Share with him"}
-              </button>
-              <span className="text-xs text-muted-foreground" aria-live="polite">{noteState === "saving" ? "Saving…" : noteState === "saved" || note?.shared ? (note?.shared ? "✓ On his screen" : "Saved, only you see it") : noteState === "error" ? "Didn't save" : ""}</span>
-            </div>
+      {split ? (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <section aria-label="His screen" className="rounded-lg border-2 border-dashed border-sky-400 p-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wide text-sky-800">His screen, live · {status.dot} {presence && seen <= STALE_MS ? presence.page : "not connected"}</p>
+            <PupilScreen w={w} session={session} responses={responses} notes={notes} mirror presence={presence} />
           </section>
-
-          <section className={card} aria-label="Next question">
-            <p className="text-sm font-medium">{nextQ ? `Next: Q${idx + 2}` : "That was the last question"}</p>
-            {nextQ && (
-              <>
-                <p className="mt-1 text-xs text-muted-foreground">Suggested: {VARIANT_LABEL[suggested]} ({why})</p>
-                <div className="mt-2 grid grid-cols-3 gap-1">
-                  {VARIANTS.map((x) => {
-                    const has = x === "core" || !!nextQ[x];
-                    return (
-                      <button key={x} type="button" disabled={!has} onClick={() => void goTo(nextQ.id, x)}
-                        className={`min-h-[44px] rounded-md border text-sm ${x === suggested ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>{VARIANT_LABEL[x]}</button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-            {prevQ && <button type="button" className="mt-2 min-h-[44px] text-sm underline" onClick={() => void goTo(prevQ.id, "core")}>← Back to Q{idx}</button>}
-          </section>
-        </aside>
-      </div>
-
-      <div className="mt-6"><HowItWorks name={name} /></div>
-      <Summary w={w} responses={responses} />
+          {panel}
+        </div>
+      ) : panel}
     </Shell>
+  );
+}
+
+function VisualsPanel({ session, q, n, recommended, library, assignmentId, onShow, onSaved, tool }: {
+  session: LiveSession; q: Question; n: number; recommended: VisualRow[]; library: VisualRow[]; assignmentId: string;
+  onShow: (v: ShownVisual | null) => void; onSaved: () => Promise<void>; tool: Record<string, unknown> | null;
+}) {
+  const [pick, setPick] = useState("");
+  const [adding, setAdding] = useState(false);
+  const shown = session.visual;
+  const show = (v: VisualRow) => onShow({ id: v.id, title: v.title, kind: v.kind, params: v.params, reveal: false });
+  const tree = tool && tool.kind === "factortree" ? (tool.done ? "finished ✓" : "filling it in…") : null;
+  return (
+    <section className={card} aria-label="Visuals">
+      <p className="mb-2 text-sm font-medium">Visuals for Q{n}</p>
+      {shown && (
+        <div className="mb-3 rounded-md border border-sky-300 bg-sky-50 p-2 text-sm">
+          <p>On his screen: <span className="font-medium">{shown.title}</span>{tree ? ` · factor tree ${tree}` : ""}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className={btnGhost} aria-pressed={!!shown.reveal} onClick={() => onShow({ ...shown, reveal: !shown.reveal })}>{shown.reveal ? "Hide working" : "Show working"}</button>
+            <button type="button" className={btnGhost} onClick={() => onShow(null)}>Take it off his screen</button>
+          </div>
+        </div>
+      )}
+      {recommended.length > 0 ? (
+        <ul className="space-y-1">
+          {recommended.map((v) => (
+            <li key={v.id} className="flex items-center justify-between gap-2 text-sm">
+              <span>⭐ {v.title}</span>
+              <button type="button" className={shown?.id === v.id ? btnGhost : btn} onClick={() => show(v)} disabled={shown?.id === v.id}>{shown?.id === v.id ? "Showing" : "Show him"}</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-muted-foreground">No recommended visuals yet.</p>}
+      <div className="mt-3 flex flex-wrap items-end gap-2">
+        <label className="text-sm">From the library
+          <select className={`${input} w-auto`} value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Choose a visual…</option>
+            {library.map((v) => <option key={v.id} value={v.id}>{v.title} ({v.kind})</option>)}
+          </select>
+        </label>
+        <button type="button" className={btnGhost} disabled={!pick} onClick={() => { const v = library.find((x) => x.id === pick); if (v) show(v); }}>Show him</button>
+        <button type="button" className={btnGhost} disabled={!pick || recommended.some((r) => r.id === pick)} onClick={async () => {
+          await supabase.from("visual_links").insert({ assignment_id: assignmentId, question_id: q.id, visual_id: pick, sort_order: recommended.length });
+          await onSaved();
+        }}>Recommend for Q{n}</button>
+      </div>
+      <button type="button" className="mt-2 min-h-[44px] text-sm underline" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "Close" : "+ Add a custom visual"}</button>
+      {adding && <CustomVisual qid={q.id} assignmentId={assignmentId} order={recommended.length} onDone={async (v) => { await onSaved(); setAdding(false); if (v) show(v); }} />}
+    </section>
+  );
+}
+
+const TEXT_LISTS = new Set(["items", "lines", "numbers", "steps"]);
+
+function CustomVisual({ qid, assignmentId, order, onDone }: { qid: string; assignmentId: string; order: number; onDone: (v: VisualRow | null) => Promise<void> }) {
+  const [kind, setKind] = useState(VISUAL_KINDS[0].kind);
+  const [title, setTitle] = useState("");
+  const [vals, setVals] = useState<Record<string, string>>({});
+  const [link, setLink] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const spec = VISUAL_KINDS.find((k) => k.kind === kind)!;
+  const params = Object.fromEntries(spec.fields.filter((f) => (vals[f.key] ?? "").trim() !== "").map((f) => {
+    const raw = vals[f.key].trim();
+    if (f.kind === "number") return [f.key, Number(raw)];
+    if (f.kind === "list") return [f.key, raw.split(",").map((s) => s.trim()).filter(Boolean).map((s) => (!TEXT_LISTS.has(f.key) && !Number.isNaN(Number(s)) ? Number(s) : s))];
+    return [f.key, raw];
+  }));
+  async function save() {
+    if (!title.trim()) { setErr("Give it a title."); return; }
+    const { data, error } = await supabase.from("visuals").insert({ title: title.trim(), kind, params }).select("*").single();
+    if (error || !data) { setErr("Couldn't save it. Try again."); return; }
+    if (link) await supabase.from("visual_links").insert({ assignment_id: assignmentId, question_id: qid, visual_id: (data as VisualRow).id, sort_order: order });
+    await onDone(data as VisualRow);
+  }
+  return (
+    <div className="mt-2 space-y-2 rounded-md border border-border p-3">
+      <label className="block text-sm">Kind
+        <select className={input} value={kind} onChange={(e) => { setKind(e.target.value); setVals({}); }}>
+          {VISUAL_KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">Title<input className={input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Bar model: 2/3 of 12" /></label>
+      {spec.fields.map((f) => (
+        <label key={f.key} className="block text-sm">{f.label}
+          <input className={input} value={vals[f.key] ?? ""} inputMode={f.kind === "number" ? "decimal" : "text"} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+        </label>
+      ))}
+      <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={link} onChange={(e) => setLink(e.target.checked)} /> Recommend it for this question</label>
+      <p className="text-xs text-muted-foreground">Preview (as he'll see it with the working hidden):</p>
+      <Visual kind={kind} params={params} readOnly />
+      <button type="button" className={btn} onClick={() => void save()}>Save to the library and show him</button>
+      <ErrorNote text={err} />
+    </div>
+  );
+}
+
+function AddQuestion({ w, assignmentId, keyMap, onAdded }: { w: Assignment; assignmentId: string; keyMap: Record<string, string>; onAdded: (id: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const [type, setType] = useState<"number" | "text" | "choice">("number");
+  const [options, setOptions] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [pen, setPen] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const nextId = `q${Math.max(0, ...w.questions.map((q) => Number(q.id.replace(/\D/g, "")) || 0)) + 1}`;
+  async function add() {
+    setErr(null);
+    if (!prompt.trim()) { setErr("Type the question."); return; }
+    const opts = type === "choice" ? options.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+    if (type === "choice" && (!opts || opts.length < 2)) { setErr("Give at least two options, separated by commas."); return; }
+    const q: Question = { id: nextId, prompt: prompt.trim(), type, ...(opts ? { options: opts } : {}), ...(topic ? { topic } : {}), pen, added_live: true };
+    const { data: cur } = await supabase.from("assignments").select("questions").eq("id", assignmentId).maybeSingle();
+    const list = (cur?.questions as Question[] | undefined) ?? w.questions;
+    const a = await supabase.from("assignments").update({ questions: [...list, q] }).eq("id", assignmentId);
+    const k = answer.trim() ? await supabase.from("assignment_keys").update({ answers: { ...keyMap, [nextId]: answer.trim() } }).eq("assignment_id", assignmentId) : { error: null };
+    if (a.error || k.error) { setErr("Couldn't add it. Try again."); return; }
+    setPrompt(""); setOptions(""); setAnswer(""); setOpen(false);
+    await onAdded(nextId);
+  }
+  const topics = [...new Set(w.questions.map((q) => q.topic).filter(Boolean))] as string[];
+  return (
+    <section className={card} aria-label="Add a question">
+      <button type="button" className="min-h-[44px] text-sm font-medium" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "− " : "+ "}Add a question now ({nextId.replace("q", "Q")}), straight onto his screen</button>
+      {open && (
+        <div className="mt-2 space-y-2">
+          <label className="block text-sm">Question<textarea rows={2} className={`${input} py-2`} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. What is 2/3 of 18?" /></label>
+          <label className="block text-sm">Answer type
+            <select className={input} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+              <option value="number">Number</option><option value="text">Words</option><option value="choice">Multiple choice</option>
+            </select>
+          </label>
+          {type === "choice" && <label className="block text-sm">Options (comma separated)<input className={input} value={options} onChange={(e) => setOptions(e.target.value)} /></label>}
+          <label className="block text-sm">Answer (leave blank to judge it yourself)<input className={input} value={answer} onChange={(e) => setAnswer(e.target.value)} /></label>
+          <label className="block text-sm">Topic
+            <select className={input} value={topic} onChange={(e) => setTopic(e.target.value)}>
+              <option value="">None</option>{topics.map((t) => <option key={t} value={t}>{topicTitle(t)}</option>)}
+            </select>
+          </label>
+          <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={pen} onChange={(e) => setPen(e.target.checked)} /> Pen and paper allowed</label>
+          <button type="button" className={btn} onClick={() => void add()}>Add and show him</button>
+          <ErrorNote text={err} />
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -252,49 +526,17 @@ function HowItWorks({ name, open = false }: { name: string; open?: boolean }) {
     <details className={card} open={open}>
       <summary className="min-h-[44px] cursor-pointer py-2 font-medium">How a live lesson works</summary>
       <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
-        <li>Start the lesson here. A "Join live lesson" button appears on {name}'s dashboard, and his screen then follows yours.</li>
-        <li>Every question starts at Core. The clock on both screens counts up from when it appears; hide it from him if it's making him rush.</li>
+        <li>Start the lesson here. A green "Join" button appears on {name}'s dashboard, and his screen then follows yours. His screen shows on the left of yours, live.</li>
+        <li>The status line tells you what he's doing: looking at the question, typing, which option he's selected, or that he's left the lesson page.</li>
+        <li>Every question starts at Core. The clock on both screens counts up from when it appears; hide it from him if it's making him rush. Tick "Pen and paper allowed" to show him the green label.</li>
         <li>Let him think aloud first. Wait at least five seconds before saying anything, then ask "talk me through it".</li>
-        <li>If he's stuck, show one hint at a time. If he's still stuck after the hints, switch to Steps: an easier version with a staircase of hints.</li>
+        <li>If he's stuck, show one hint at a time, or put a visual on his screen. Visuals show blanks until you press "Show working". If he's still stuck, switch to Steps.</li>
         <li>If he gets it right and quickly, try Challenge on the same question, or start the next question at Challenge.</li>
-        <li>You see his typing as it happens, then the answer he sends, marked against the key, with his time.</li>
-        <li>Mark each question red, amber or green for yourself, and write a note. Press "Share with him" and it appears on his screen at once; unshared notes stay private.</li>
-        <li>For the next question, press Steps, Core or Challenge. The highlighted one is a suggestion: Challenge if he was right in under a minute, Steps if he wasn't right.</li>
-        <li>End the lesson when you're done. Answers from a real lesson count in his Insights; a practice run's never do.</li>
+        <li>Every answer he sends is listed with its time, and none are overwritten, so you see wrong-then-right.</li>
+        <li>Mark each question red, amber or green, and write a note. "Share with him" puts it on his screen at once; unshared notes stay private. Use General lesson notes for anything about the whole lesson.</li>
+        <li>You can add a new question or put a game on his screen at any time.</li>
+        <li>End the lesson when you're done. You get a summary of everything; he gets a "Lesson complete" screen with his stars and the notes you shared. A practice run never touches his record.</li>
       </ol>
     </details>
-  );
-}
-
-function Summary({ w, responses }: { w: Assignment; responses: Record<string, import("./types").LiveResponse> }) {
-  const rows = Object.values(responses).filter((r) => r.answer);
-  if (!rows.length) return null;
-  const by: Record<string, { n: number; right: number; ms: number }> = {};
-  for (const r of rows) {
-    const s = subjectOf(r.topic_key ?? undefined);
-    const t = (by[s] = by[s] ?? { n: 0, right: 0, ms: 0 });
-    t.n++; if (r.correct) t.right++; t.ms += r.ms ?? 0;
-  }
-  const num = (k: string) => w.questions.findIndex((q) => q.id === k.split(".")[0]) + 1;
-  return (
-    <section className={`${card} mt-4`}>
-      <h2 className="mb-2 font-medium">This lesson so far</h2>
-      <table className="w-full text-sm">
-        <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1 font-normal">Subject</th><th className="font-normal">Answered</th><th className="font-normal">Right</th><th className="font-normal">Average time</th></tr></thead>
-        <tbody>
-          {Object.entries(by).map(([s, t]) => (
-            <tr key={s} className="border-t border-border"><td className="py-2">{s}</td><td>{t.n}</td><td>{t.right}</td><td>{clock(t.ms / t.n)}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <details className="mt-2 text-sm">
-        <summary className="min-h-[44px] cursor-pointer py-2">Every answer</summary>
-        <ol className="space-y-1">
-          {[...rows].sort((a, b) => num(a.question_key) - num(b.question_key)).map((r) => (
-            <li key={r.question_key}>Q{num(r.question_key)}{r.question_key.includes(".") ? ` ${VARIANT_LABEL[r.question_key.split(".")[1] as Variant]}` : ""}: {r.answer} {r.correct === true ? "✅" : r.correct === false ? "❌" : ""}{r.ms != null ? ` · ${clock(r.ms)}` : ""}</li>
-          ))}
-        </ol>
-      </details>
-    </section>
   );
 }

@@ -37,10 +37,10 @@ export type TopicStat = {
 export type QuestionNote = { assignment_id: string; question_id: string; rag: "red" | "amber" | "green" | null; note: string; updated_at: string };
 
 /** One version of a question: the core one, or its easier "steps" or harder "challenge" version. */
-export type QVersion = { prompt: string; type: "choice" | "number" | "text"; options?: string[]; hints?: string[]; pic?: string };
+export type QVersion = { prompt: string; type: "choice" | "number" | "text"; options?: string[]; hints?: string[]; pic?: string; pen?: boolean };
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string;
-  hints?: string[]; pic?: string; steps?: QVersion; challenge?: QVersion;
+  hints?: string[]; pic?: string; pen?: boolean; steps?: QVersion; challenge?: QVersion; added_live?: boolean;
 };
 
 export type Assignment = {
@@ -61,7 +61,14 @@ export type LiveSession = {
   id: string; student_id: string; assignment_id: string; lesson_id: string | null; question_id: string; variant: Variant;
   hints_shown: number; question_started_at: string; timer_visible: boolean; status: "live" | "ended"; practice: boolean;
   created_at: string; updated_at: string; ended_at: string | null;
+  general_notes: string; visual: ShownVisual | null; game: string | null; pen: boolean;
 };
+/** A visual on the pupil's screen: what to draw, and whether the working is filled in. */
+export type ShownVisual = { id?: string; title: string; kind: string; params: Record<string, unknown>; reveal?: boolean };
+export type VisualRow = { id: string; title: string; kind: string; params: Record<string, unknown>; note: string; created_at: string };
+export type LiveMark = { session_id: string; question_id: string; rag: "red" | "amber" | "green" | null; updated_at: string };
+export type LivePresence = { session_id: string; page: string; question_key: string | null; tool: Record<string, unknown> | null; seen_at: string };
+export type LiveAnswer = { id: number; session_id: string; question_key: string; answer: string; correct: boolean | null; ms: number | null; at: string };
 export type LiveResponse = {
   session_id: string; question_key: string; topic_key: string | null; draft: string; answer: string | null;
   correct: boolean | null; ms: number | null; submitted_at: string | null; updated_at: string;

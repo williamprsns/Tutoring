@@ -6,6 +6,7 @@ import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } fro
 import { bySubject, fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPICS, topicByKey } from "./data";
 import { Insights, TopicTile, useTopicStats } from "./Insights";
 import { games } from "@/data/games";
+import { ARCADE, gameUrl } from "./data";
 
 type Tab = "plan" | "insights" | "topics" | "work" | "profile";
 type StatMap = Map<string, TopicStat>;
@@ -65,7 +66,7 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
       {tab === "insights" && <Insights studentId={id} skills={skills} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
-      {tab === "work" && <Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} />}
+      {tab === "work" && <><SentGames studentId={id} /><LiveLessons studentId={id} /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
       {tab === "profile" && <ProfileTab student={student} reload={load} />}
     </Shell>
   );
@@ -559,5 +560,67 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
       {msg && <p className="text-sm text-primary">{msg}</p>}
       <ErrorNote text={error} />
     </div>
+  );
+}
+
+/** The games on his dashboard. Nothing shows for him until William has tried a game and sent it. */
+function SentGames({ studentId }: { studentId: string }) {
+  const [sent, setSent] = useState<string[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => supabase.from("student_games").select("game").eq("student_id", studentId)
+    .then(({ data }) => setSent(((data as { game: string }[] | null) ?? []).map((g) => g.game)));
+  useEffect(() => { void load(); }, [studentId]);
+  async function toggle(slug: string) {
+    const on = sent.includes(slug);
+    setSent(on ? sent.filter((g) => g !== slug) : [...sent, slug]);
+    const { error } = on
+      ? await supabase.from("student_games").delete().eq("student_id", studentId).eq("game", slug)
+      : await supabase.from("student_games").insert({ student_id: studentId, game: slug });
+    setErr(error ? "That didn't save. Try again." : null);
+    void load();
+  }
+  return (
+    <section className={`${card} mb-4`}>
+      <h2 className="font-medium">Games on his dashboard</h2>
+      <p className="mb-2 text-sm text-muted-foreground">Try a game yourself first, then press Send. He only sees the games you've sent.</p>
+      <ul className="space-y-1">
+        {ARCADE.map((g) => (
+          <li key={g.slug} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span><span aria-hidden>{g.emoji}</span> {g.title} <span className="text-muted-foreground">· {g.topics}</span></span>
+            <span className="flex gap-2">
+              <a href={gameUrl(g.slug, { back: `/portal/tutor/${studentId}`, preview: true })} className={btnGhost}>Try it</a>
+              <button type="button" className={sent.includes(g.slug) ? btnGhost : btn} aria-pressed={sent.includes(g.slug)} onClick={() => void toggle(g.slug)}>
+                {sent.includes(g.slug) ? "Sent ✓ (take back)" : "Send to him"}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ErrorNote text={err} />
+    </section>
+  );
+}
+
+/** Live lessons and practice runs, newest first, each with its summary. */
+function LiveLessons({ studentId }: { studentId: string }) {
+  const [rows, setRows] = useState<{ id: string; assignment_id: string; practice: boolean; status: string; created_at: string }[]>([]);
+  useEffect(() => {
+    supabase.from("live_sessions").select("id, assignment_id, practice, status, created_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(20)
+      .then(({ data }) => setRows((data as typeof rows | null) ?? []));
+  }, [studentId]);
+  if (!rows.length) return null;
+  return (
+    <section className={`${card} mb-4`}>
+      <h2 className="mb-2 font-medium">Live lessons</h2>
+      <ul className="space-y-1 text-sm">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <Link href={r.status === "live" ? `/tutor/${studentId}/live/${r.assignment_id}` : `/tutor/${studentId}/lesson/${r.id}`} className="inline-flex min-h-[44px] items-center text-primary underline">
+              {new Date(r.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {r.practice ? "practice run" : "lesson"} · {r.status === "live" ? "running now, open console" : "summary"}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
