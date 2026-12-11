@@ -232,7 +232,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         </section>
       )}
 
-      <p className="mt-8 text-sm"><Link href="~/resources" className="text-primary underline">Games and resources on the main site</Link></p>
+      {SHOW_EXTRAS && <p className="mt-8 text-sm"><Link href="~/resources" className="text-primary underline">Games and resources on the main site</Link></p>}
     </Shell>
   );
 }
