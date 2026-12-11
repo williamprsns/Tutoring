@@ -269,6 +269,15 @@ export const gameUrl = (slug: string, opts: { back?: string; preview?: boolean }
   return `/games/${slug}/index.html${qs ? `?${qs}` : ""}`;
 };
 
+/** Subjects William can teach, by stage (from his resources pages, plus the 11+ extras). A pupil's own list is picked from these in Profile. */
+export const SUBJECTS_BY_STAGE: { stage: string; subjects: string[] }[] = [
+  { stage: "11+ and ISEB Pre-Tests", subjects: ["Maths", "English", "Science", "Reasoning", "Geography", "History", "Interview"] },
+  { stage: "13+ Common Entrance", subjects: ["Maths", "English", "Science", "French", "Latin", "Geography", "History", "Interview"] },
+  { stage: "GCSE", subjects: ["Maths", "English", "Biology", "Chemistry", "Physics", "Economics", "Geography", "History"] },
+  { stage: "A-Level", subjects: ["Mathematics", "Further Mathematics", "Physics", "Economics", "TMUA"] },
+];
+export const ALL_SUBJECTS = [...new Set(SUBJECTS_BY_STAGE.flatMap((s) => s.subjects))];
+
 /** The order subjects appear everywhere: the core 11+ subjects first. */
 export const SUBJECT_ORDER = ["Maths", "Science", "Reasoning", "Interview", "English"];
 export const bySubject = (a: string, b: string) => {

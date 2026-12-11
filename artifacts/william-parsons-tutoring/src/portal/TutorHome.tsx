@@ -24,6 +24,7 @@ export function TutorHome() {
 
   return (
     <Shell title="Your pupils">
+      <div className="mb-4 flex flex-wrap gap-2"><Link href="/tutor/questions" className={btn}>Question bank</Link></div>
       {students === null ? <Loading /> : (
         <div className="space-y-3">
           {students.length === 0 && <p className={`${card} text-sm text-muted-foreground`}>No pupils yet. Add the first one below.</p>}

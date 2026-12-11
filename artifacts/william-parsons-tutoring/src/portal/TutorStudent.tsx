@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { callFunction, supabase } from "./supabase";
-import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat } from "./types";
+import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat, VisualRow } from "./types";
+import { loadBank, pointsForSet, toAssignment, type BankQuestion } from "./bank";
+import { BankBrowser } from "./QuestionBank";
+import { Maths } from "./Maths";
+import { Visual } from "./Visual";
 import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
-import { bySubject, fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
+import { bySubject, fmtDay, fmtWhen, fromLocalInput, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, SUBJECTS_BY_STAGE, toLocalInput, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
 import { Insights, TopicTile, useTopicStats, YEAR_CLASS } from "./Insights";
 import { games } from "@/data/games";
 import { ARCADE, gameUrl } from "./data";
@@ -72,7 +76,7 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
       {tab === "insights" && <Insights studentId={id} skills={skills} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
-      {tab === "work" && <><LiveLessons studentId={id} /><SentGames studentId={id} /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
+      {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><VisualsLibrary /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
       {tab === "profile" && <ProfileTab student={student} reload={load} />}
     </Shell>
   );
@@ -543,11 +547,9 @@ const KIND_LABEL: Record<AssignmentKind, string> = { practice: "Practice questio
 const SETTABLE: AssignmentKind[] = ["practice", "timed_test", "simulation", "link", "reading"];
 
 function Work({ studentId, work, attempts, lessons, reload }: { studentId: string; work: Assignment[]; attempts: Attempt[]; lessons: Lesson[]; reload: () => Promise<void> }) {
-  const [open, setOpen] = useState(false);
   return (
     <div className="space-y-3">
-      <button type="button" className={btn} onClick={() => setOpen(!open)}>{open ? "Close" : "+ Set work"}</button>
-      {open && <NewWork studentId={studentId} lessons={lessons} onDone={async () => { setOpen(false); await reload(); }} />}
+      <h2 className="pt-2 font-medium">Work set</h2>
       {work.length === 0 && <p className="text-sm text-muted-foreground">Nothing set yet.</p>}
       {/* In lesson order, finished work at the bottom */}
       {[...work].sort((a, b) => {
@@ -590,84 +592,144 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
   );
 }
 
-function NewWork({ studentId, lessons, onDone }: { studentId: string; lessons: Lesson[]; onDone: () => Promise<void> }) {
+/** "+ Set work" at the top of the Work tab. */
+function SetWork({ student, lessons, reload }: { student: Full; lessons: Lesson[]; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mb-4">
+      <button type="button" className={btn} onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Close" : "+ Set work"}</button>
+      {open && <NewWork student={student} lessons={lessons} onDone={async () => { setOpen(false); await reload(); }} />}
+    </div>
+  );
+}
+
+function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[]; onDone: () => Promise<void> }) {
+  const studentId = student.id;
+  const subjects = student.subjects?.length ? student.subjects : ["Maths", "Science"];
   const [kind, setKind] = useState<AssignmentKind>("practice");
-  const [f, setF] = useState({ title: "", subject: "Maths", instructions: "", url: "", minutes: "10", due: "", source: "", lesson_id: "", points: "10", sim: PHET[0].slug, game: games[0]?.slug ?? "" });
-  const [text, setText] = useState("");
-  const [topic, setTopic] = useState("");
+  const [f, setF] = useState({ title: "", subject: subjects[0], instructions: "", url: "", minutes: "10", due: "", lesson_id: "", sim: PHET[0].slug });
+  const [bank, setBank] = useState<Awaited<ReturnType<typeof loadBank>> | null>(null);
+  const [visualRows, setVisualRows] = useState<VisualRow[]>([]);
+  const [picked, setPicked] = useState<BankQuestion[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const parsed = useMemo(() => parseQuestions(text, topic || undefined), [text, topic]);
   const asks = kind === "timed_test" || kind === "practice";
+  useEffect(() => {
+    void loadBank().then(setBank);
+    supabase.from("visuals").select("*").order("title").then(({ data }) => setVisualRows((data as VisualRow[] | null) ?? []));
+  }, []);
+  const points = asks ? pointsForSet(picked) : 10;
+  const toggle = (q: BankQuestion) => setPicked((p) => (p.some((x) => x.id === q.id) ? p.filter((x) => x.id !== q.id) : [...p, q]));
+  const move = (i: number, d: -1 | 1) => setPicked((p) => { const n = [...p]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n; });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (asks && parsed.questions.length === 0) { setError("Paste at least one question (Q: … then A: …)."); return; }
-    if (asks && parsed.errors.length) { setError(parsed.errors[0]); return; }
-    const sim = PHET.find((s) => s.slug === f.sim);
-    const game = games.find((g) => g.slug === f.game);
-    const url = kind === "simulation" ? phetUrl(f.sim) : kind === "game" ? (game?.url ?? f.url) : f.url || null;
-    const title = f.title.trim() || (kind === "simulation" ? sim?.title : kind === "game" ? game?.title : "") || KIND_LABEL[kind];
+    if (asks && !picked.length) { setError("Pick at least one question from the bank."); return; }
+    setBusy(true);
+    const sim = PHET.find((x) => x.slug === f.sim);
+    const url = kind === "simulation" ? phetUrl(f.sim) : f.url || null;
+    const topicNames = [...new Set(picked.map((q) => topicByKey.get(q.topic_key ?? "")?.title).filter(Boolean))];
+    const title = f.title.trim() || (asks ? `${topicNames.slice(0, 2).join(" and ") || f.subject}${kind === "timed_test" ? " timed test" : " practice"}` : kind === "simulation" ? sim?.title : "") || KIND_LABEL[kind];
+    const built = asks && bank ? toAssignment(picked, bank.links) : null;
     const { data, error: err } = await supabase.from("assignments").insert({
       student_id: studentId, kind, title, subject: f.subject || null, instructions: f.instructions || null, url,
       time_limit_seconds: kind === "timed_test" ? Math.max(1, Number(f.minutes || 10)) * 60 : null,
-      questions: asks ? parsed.questions : [], source: f.source || (kind === "simulation" ? "PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)" : null),
-      due_at: f.due ? fromLocalInput(`${f.due}T18:00`) : null, lesson_id: f.lesson_id || null, points: Number(f.points || 10),
+      questions: built?.questions ?? [], source: kind === "simulation" ? "PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)" : null,
+      due_at: f.due ? fromLocalInput(`${f.due}T18:00`) : null, lesson_id: f.lesson_id || null, points,
     }).select("id").single();
-    if (err) { setError(err.message); return; }
-    if (asks) {
-      const { error: kErr } = await supabase.from("assignment_keys").insert({ assignment_id: data.id, answers: parsed.answers });
-      if (kErr) { setError(kErr.message); return; }
+    if (err) { setBusy(false); setError(err.message); return; }
+    if (built) {
+      const { error: kErr } = await supabase.from("assignment_keys").insert({ assignment_id: data.id, answers: built.answers });
+      if (kErr) { setBusy(false); setError(kErr.message); return; }
+      if (built.visuals.length) await supabase.from("visual_links").insert(built.visuals.map((v) => ({ ...v, assignment_id: data.id })));
     }
+    setBusy(false);
     await onDone();
   }
 
   return (
-    <form onSubmit={submit} className={`${card} grid gap-3 sm:grid-cols-2`}>
-      <label className={label}>Type<select className={input} value={kind} onChange={(e) => setKind(e.target.value as AssignmentKind)}>
-        {SETTABLE.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-      </select></label>
-      <label className={label}>Subject<input className={input} value={f.subject} onChange={set("subject")} /></label>
-      <label className={`${label} sm:col-span-2`}>Title<input className={input} value={f.title} onChange={set("title")} placeholder={kind === "timed_test" ? "e.g. 10-minute fractions sprint" : "Optional"} /></label>
+    <form onSubmit={submit} className={`${card} mt-3 space-y-4`}>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={label}>Type<select className={input} value={kind} onChange={(e) => setKind(e.target.value as AssignmentKind)}>
+          {SETTABLE.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+        </select></label>
+        <label className={label}>Subject<select className={input} value={f.subject} onChange={set("subject")}>
+          {subjects.map((x) => <option key={x}>{x}</option>)}
+        </select></label>
+      </div>
+
+      {asks && (
+        <section aria-label="Questions" className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="font-medium">Questions{picked.length ? ` (${picked.length})` : ""}</p>
+            <Link href="/tutor/questions" className="text-sm text-primary underline">Write new questions in the bank</Link>
+          </div>
+          {picked.length > 0 && (
+            <ol className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2 text-sm">
+              {picked.map((q, i) => (
+                <li key={q.id} className="flex items-center gap-2">
+                  <span className="w-6 text-right tabular-nums text-muted-foreground">{i + 1}.</span>
+                  <span className="font-mono text-xs">{q.id}</span>
+                  <span className="min-w-0 flex-1 truncate"><Maths text={q.prompt.split("\n")[0]} /></span>
+                  <button type="button" className="h-9 w-9 rounded-md border border-border disabled:opacity-30" disabled={i === 0} aria-label={`Move ${q.id} up`} onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" className="h-9 w-9 rounded-md border border-border disabled:opacity-30" disabled={i === picked.length - 1} aria-label={`Move ${q.id} down`} onClick={() => move(i, 1)}>↓</button>
+                  <button type="button" className="h-9 w-9 rounded-md border border-border" aria-label={`Remove ${q.id}`} onClick={() => toggle(q)}>×</button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {bank ? <BankBrowser key={f.subject} data={bank} visuals={visualRows} mode="pick" picked={picked.map((q) => q.id)} onPick={toggle} subjects={[f.subject]} /> : <Loading />}
+        </section>
+      )}
+
       {kind === "simulation" && (
-        <label className={`${label} sm:col-span-2`}>Simulation<select className={input} value={f.sim} onChange={set("sim")}>
-          {PHET.map((s) => <option key={s.slug} value={s.slug}>{s.title} ({s.subject})</option>)}
+        <label className={label}>Simulation<select className={input} value={f.sim} onChange={set("sim")}>
+          {PHET.map((x) => <option key={x.slug} value={x.slug}>{x.title} ({x.subject})</option>)}
         </select></label>
       )}
-      {kind === "game" && (
-        games.length ? (
-          <label className={`${label} sm:col-span-2`}>Game<select className={input} value={f.game} onChange={set("game")}>
-            {games.map((g) => <option key={g.slug} value={g.slug}>{g.title}</option>)}
-          </select></label>
-        ) : <label className={`${label} sm:col-span-2`}>Game link<input className={input} value={f.url} onChange={set("url")} placeholder="/games/… or https://…" /></label>
-      )}
-      {(kind === "link" || kind === "reading") && <label className={`${label} sm:col-span-2`}>Link<input className={input} value={f.url} onChange={set("url")} placeholder="https://…" /></label>}
-      {kind === "timed_test" && <label className={label}>Time limit (minutes)<input className={input} inputMode="numeric" value={f.minutes} onChange={set("minutes")} /></label>}
-      <label className={label}>Due<input className={input} type="date" value={f.due} onChange={set("due")} /></label>
-      <label className={label}>From lesson<select className={input} value={f.lesson_id} onChange={set("lesson_id")}>
-        <option value="">None</option>{lessons.map((l, i) => <option key={l.id} value={l.id}>{i + 1}. {l.title}</option>)}
-      </select></label>
-      <label className={label}>Points for finishing<input className={input} inputMode="numeric" value={f.points} onChange={set("points")} /></label>
-      <label className={`${label} sm:col-span-2`}>Instructions for the pupil<textarea className={`${input} py-2`} rows={2} value={f.instructions} onChange={set("instructions")} /></label>
-      {asks && (
-        <>
-          <label className={`${label} sm:col-span-2`}>Questions (paste from anywhere)
-            <textarea className={`${input} py-2 font-mono text-sm`} rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={"Q: What is 3/4 of 48?\nA: 36\nQ: Which number is prime? | 21 | 23 | 27\nA: 23\nM: 2"} />
-          </label>
-          <label className={`${label} sm:col-span-2`}>Topic for every question (a "T: maths.fdp" line overrides it for one question)
-            <select className={input} value={topic} onChange={(e) => setTopic(e.target.value)}>
-              <option value="">None, or set per question</option>
-              {TOPICS.map((t) => <option key={t.key} value={t.key}>{t.subject}: {t.title} ({t.key})</option>)}
-            </select>
-          </label>
-          <p className="text-sm text-muted-foreground sm:col-span-2">{parsed.questions.length} question{parsed.questions.length === 1 ? "" : "s"} read, {parsed.questions.filter((q) => q.topic).length} with a topic{parsed.errors.length ? `, ${parsed.errors.length} problem${parsed.errors.length === 1 ? "" : "s"}: ${parsed.errors[0]}` : ""}. Options after | make multiple choice; leave out A: to mark it yourself. Answers stay hidden from the pupil.</p>
-          <label className={`${label} sm:col-span-2`}>Source (credit where questions came from)<input className={input} value={f.source} onChange={set("source")} placeholder="e.g. written by William in the style of ISEB" /></label>
-        </>
-      )}
-      <button className={`${btn} sm:col-span-2`}>Set it</button>
+      {(kind === "link" || kind === "reading") && <label className={label}>Link<input className={input} value={f.url} onChange={set("url")} placeholder="https://…" /></label>}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={`${label} sm:col-span-2`}>Title <span className="text-muted-foreground">(optional)</span><input className={input} value={f.title} onChange={set("title")} placeholder={asks ? "Made from the topics if you leave it blank" : ""} /></label>
+        {kind === "timed_test" && <label className={label}>Time limit (minutes)<input className={input} inputMode="numeric" value={f.minutes} onChange={set("minutes")} /></label>}
+        <label className={label}>Due lesson<select className={input} value={f.lesson_id} onChange={set("lesson_id")}>
+          <option value="">None</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+        </select></label>
+        <label className={label}>Due date <span className="text-muted-foreground">(optional)</span><input className={input} type="date" value={f.due} onChange={set("due")} /></label>
+        <label className={`${label} sm:col-span-2`}>Note for him <span className="text-muted-foreground">(optional)</span><textarea className={`${input} py-2`} rows={2} value={f.instructions} onChange={set("instructions")} /></label>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
+        <button className={btn} disabled={busy || (asks && !picked.length)}>{busy ? "Setting…" : "Set it"}</button>
+        <span className="text-sm text-muted-foreground">{points} points for finishing{asks ? ", worked out from the questions' years" : ""}</span>
+      </div>
       <ErrorNote text={error} />
     </form>
+  );
+}
+
+/** The visuals library, so William can see what he can recommend or show. */
+function VisualsLibrary() {
+  const [rows, setRows] = useState<VisualRow[]>([]);
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { supabase.from("visuals").select("*").order("title").then(({ data }) => setRows((data as VisualRow[] | null) ?? [])); }, []);
+  const list = rows.filter((v) => !q.trim() || `${v.title} ${v.note} ${v.kind}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const shown = rows.find((v) => v.id === open);
+  return (
+    <section className={`${card} mb-4`} aria-label="Visuals">
+      <h2 className="font-medium">Visuals ({rows.length})</h2>
+      <p className="mb-2 text-sm text-muted-foreground">Attach them to questions in the question bank, and they're suggested in your live console when that question comes up.</p>
+      <input type="search" className={`${input} mt-0`} placeholder="Find a visual" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="mt-2 flex max-h-[220px] flex-wrap gap-1 overflow-y-auto">
+        {list.map((v) => (
+          <li key={v.id}><button type="button" aria-pressed={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}
+            className={`min-h-[36px] rounded-full border px-3 text-sm ${open === v.id ? "border-primary bg-primary/10" : "border-border bg-card"}`}>{v.title}</button></li>
+        ))}
+      </ul>
+      {shown && <div className="mt-3 rounded-md border border-border p-3"><Visual kind={shown.kind} params={shown.params} title={shown.title} reveal readOnly />{shown.note && <p className="mt-1 text-xs text-muted-foreground">{shown.note}</p>}</div>}
+    </section>
   );
 }
 
@@ -675,14 +737,31 @@ function NewWork({ studentId, lessons, onDone }: { studentId: string; lessons: L
 
 function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<void> }) {
   const [f, setF] = useState({
-    display_name: student.profiles.display_name, year_group: student.year_group ?? "", school: student.school ?? "", goal: student.goal ?? "",
-    interests: student.interests.join(", "), profile_notes: student.profile_notes ?? "", parent_name: student.parent_name ?? "",
-    parent_email: student.parent_email ?? "", notify_email: student.notify_email,
+    display_name: student.profiles.display_name, year_group: student.year_group ?? "", school: student.school ?? "",
+    goals: student.goals?.length ? student.goals : student.goal ? [student.goal] : [], interests: student.interests ?? [], subjects: student.subjects ?? [],
+    profile_notes: student.profile_notes ?? "", parent_name: student.parent_name ?? "", parent_email: student.parent_email ?? "", notify_email: student.notify_email,
   });
+  const [opts, setOpts] = useState<Record<"interest" | "school" | "goal", string[]>>({ interest: [], school: [], goal: [] });
+  const [stage, setStage] = useState(SUBJECTS_BY_STAGE.find((st) => (student.subjects ?? []).every((x) => st.subjects.includes(x)))?.stage ?? SUBJECTS_BY_STAGE[0].stage);
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: "display_name" | "year_group" | "school" | "profile_notes" | "parent_name" | "parent_email" | "notify_email") => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const loadOpts = () => supabase.from("profile_options").select("kind, value").order("value").then(({ data }) => {
+    const o: Record<"interest" | "school" | "goal", string[]> = { interest: [], school: [], goal: [] };
+    for (const r of (data as { kind: "interest" | "school" | "goal"; value: string }[] | null) ?? []) o[r.kind].push(r.value);
+    setOpts(o);
+  });
+  useEffect(() => { void loadOpts(); }, []);
+  async function addOption(kind: "interest" | "school" | "goal", value: string) {
+    const v = value.trim();
+    if (!v) return;
+    await supabase.from("profile_options").upsert({ kind, value: v });
+    await loadOpts();
+    if (kind === "school") setF((x) => ({ ...x, school: v }));
+    else setF((x) => { const k = kind === "goal" ? "goals" : "interests"; return x[k].includes(v) ? x : { ...x, [k]: [...x[k], v] }; });
+  }
+  const toggleIn = (k: "goals" | "interests" | "subjects", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -690,8 +769,8 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
     const [a, b] = await Promise.all([
       supabase.from("profiles").update({ display_name: f.display_name }).eq("id", student.id),
       supabase.from("students").update({
-        year_group: f.year_group || null, school: f.school || null, goal: f.goal || null, profile_notes: f.profile_notes || null,
-        interests: f.interests.split(",").map((x) => x.trim()).filter(Boolean), parent_name: f.parent_name || null,
+        year_group: f.year_group || null, school: f.school || null, goals: f.goals, goal: f.goals.join(", ") || null, subjects: f.subjects,
+        profile_notes: f.profile_notes || null, interests: f.interests, parent_name: f.parent_name || null,
         parent_email: f.parent_email || null, notify_email: f.notify_email.trim(),
       }).eq("id", student.id),
     ]);
@@ -699,6 +778,9 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
     setMsg("Saved.");
     await reload();
   }
+  const chipCls = (on: boolean) => `min-h-[40px] rounded-full border px-3 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`;
+  const stageSubjects = SUBJECTS_BY_STAGE.find((x) => x.stage === stage)?.subjects ?? [];
+
   async function resetPassword() {
     setError(null); setMsg(null);
     const r = await callFunction("admin-users", { action: "set_password", user_id: student.id, password: pw });
@@ -708,13 +790,44 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
 
   return (
     <div className="space-y-4">
-      <form onSubmit={save} className={`${card} grid gap-3 sm:grid-cols-2`}>
+      <form onSubmit={save} className={`${card} grid gap-4 sm:grid-cols-2`}>
         <label className={label}>Name<input className={input} value={f.display_name} onChange={set("display_name")} /></label>
-        <label className={label}>Year group<input className={input} value={f.year_group} onChange={set("year_group")} /></label>
-        <label className={label}>School<input className={input} value={f.school} onChange={set("school")} /></label>
-        <label className={label}>Aiming for<input className={input} value={f.goal} onChange={set("goal")} /></label>
-        <label className={`${label} sm:col-span-2`}>Interests<input className={input} value={f.interests} onChange={set("interests")} /></label>
-        <label className={`${label} sm:col-span-2`}>Profile (what they love, how they learn, what to work on)<textarea className={`${input} py-2`} rows={8} value={f.profile_notes} onChange={set("profile_notes")} /></label>
+        <label className={label}>Year group<select className={input} value={f.year_group} onChange={set("year_group")}>
+          <option value="">Choose</option>{Array.from({ length: 10 }, (_, i) => `Year ${i + 4}`).map((y) => <option key={y}>{y}</option>)}
+        </select></label>
+        <div className={`${label} sm:col-span-2`}>School
+          <div className="mt-1 flex flex-wrap gap-2">
+            <select aria-label="School" className={`${input} mt-0 w-auto min-w-[220px]`} value={f.school} onChange={set("school")}>
+              <option value="">Choose</option>{[...new Set([...opts.school, ...(f.school ? [f.school] : [])])].map((x) => <option key={x}>{x}</option>)}
+            </select>
+            <AddOption placeholder="Add a school" onAdd={(v) => void addOption("school", v)} />
+          </div>
+        </div>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm">Subjects with him</legend>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <select aria-label="Stage" className={`${input} mt-0 w-auto`} value={stage} onChange={(e) => setStage(e.target.value)}>
+              {SUBJECTS_BY_STAGE.map((x) => <option key={x.stage}>{x.stage}</option>)}
+            </select>
+            {stageSubjects.map((x) => <button key={x} type="button" aria-pressed={f.subjects.includes(x)} className={chipCls(f.subjects.includes(x))} onClick={() => toggleIn("subjects", x)}>{x}</button>)}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">{f.subjects.length ? `Chosen: ${f.subjects.join(", ")}. Only these appear when you set work.` : "Pick the subjects you teach him. Only these appear when you set work."}</p>
+        </fieldset>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm">Aiming for</legend>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {[...new Set([...opts.goal, ...f.goals])].map((x) => <button key={x} type="button" aria-pressed={f.goals.includes(x)} className={chipCls(f.goals.includes(x))} onClick={() => toggleIn("goals", x)}>{x}</button>)}
+            <AddOption placeholder="Add a goal" onAdd={(v) => void addOption("goal", v)} />
+          </div>
+        </fieldset>
+        <fieldset className="sm:col-span-2">
+          <legend className="text-sm">Interests</legend>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            {[...new Set([...opts.interest, ...f.interests])].map((x) => <button key={x} type="button" aria-pressed={f.interests.includes(x)} className={chipCls(f.interests.includes(x))} onClick={() => toggleIn("interests", x)}>{x}</button>)}
+            <AddOption placeholder="Add an interest" onAdd={(v) => void addOption("interest", v)} />
+          </div>
+        </fieldset>
+        <label className={`${label} sm:col-span-2`}>More about him (optional notes)<textarea className={`${input} py-2`} rows={5} value={f.profile_notes} onChange={set("profile_notes")} /></label>
         <label className={label}>Parent's name<input className={input} value={f.parent_name} onChange={set("parent_name")} /></label>
         <label className={label}>Parent's email<input className={input} type="email" value={f.parent_email} onChange={set("parent_email")} /></label>
         <label className={`${label} sm:col-span-2`}>Lesson emails go to<input className={input} type="email" value={f.notify_email} onChange={set("notify_email")} /></label>
@@ -732,6 +845,18 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
       {msg && <p className="text-sm text-primary">{msg}</p>}
       <ErrorNote text={error} />
     </div>
+  );
+}
+
+/** A small "add new" box: type and press Add (or Enter). */
+function AddOption({ placeholder, onAdd }: { placeholder: string; onAdd: (v: string) => void }) {
+  const [v, setV] = useState("");
+  return (
+    <span className="inline-flex gap-1">
+      <input aria-label={placeholder} className={`${input} mt-0 w-40`} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onAdd(v); setV(""); } }} />
+      <button type="button" className={btnGhost} disabled={!v.trim()} onClick={() => { onAdd(v); setV(""); }}>Add</button>
+    </span>
   );
 }
 

@@ -13,6 +13,7 @@ export type Student = {
   id: string; year_group: string | null; school: string | null; goal: string | null; interests: string[];
   profile_notes: string | null; parent_name: string | null; parent_email: string | null; notify_email: string;
   points: number; created_at: string;
+  subjects: string[]; goals: string[];
 };
 
 export type Lesson = {
@@ -44,6 +45,8 @@ export type QVersion = { prompt: string; type: "choice" | "number" | "text"; opt
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string;
   hints?: string[]; pic?: string; pen?: boolean; steps?: QVersion; challenge?: QVersion; added_live?: boolean;
+  /** The question bank entry it came from (Q0001…), if any. */
+  bank_id?: string;
 };
 
 export type Assignment = {

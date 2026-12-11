@@ -12,6 +12,7 @@ import { Teach } from "./Teach";
 import { LiveTutor } from "./LiveTutor";
 import { LivePupil } from "./LivePupil";
 import { LiveSummary } from "./LiveSummary";
+import { QuestionBankPage } from "./QuestionBank";
 
 /** The signed-in side of the tutoring site, mounted at /portal. */
 export function PortalApp() {
@@ -36,6 +37,7 @@ function Routes() {
           <Shell><p>This account isn't set up yet. Ask William.</p></Shell>
         ) : profile.role === "tutor" ? (
           <Switch>
+            <Route path="/tutor/questions" component={QuestionBankPage} />
             <Route path="/tutor/:id/as">{(p) => <StudentHome key={p.id} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/as/live">{(p) => <LivePupil key={p.id} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/as/task/:wid">{(p) => <Task key={p.wid} id={p.wid} studentId={p.id} preview />}</Route>
