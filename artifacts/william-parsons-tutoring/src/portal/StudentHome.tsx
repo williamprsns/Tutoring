@@ -4,6 +4,7 @@ import { supabase } from "./supabase";
 import type { Assignment, Attempt, Lesson, Skill, Student } from "./types";
 import { card, Loading, Shell, useAuth } from "./ui";
 import { ARCADE, fmtDay, fmtWhen, gameUrl } from "./data";
+import { GameTopics } from "./GameTopics";
 import { Quest } from "./Quest";
 import { useTopicStats } from "./Insights";
 
@@ -166,6 +167,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
       {sent.length > 0 && (
         <section className="mt-6">
           <h2 className="mb-1 font-medium">Games from William</h2>
+          <p className="mb-2 text-sm text-muted-foreground">The tags show what each game practises.</p>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {ARCADE.filter((g) => sent.includes(g.slug)).map((g) => {
               const best = rounds.find((x) => x.game === g.slug)?.score ?? 0;
@@ -174,7 +176,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
                   <a href={gameUrl(g.slug, { back: home, preview })} className={`${card} block h-full !no-underline hover:border-ring`}>
                     <span className="block text-2xl" aria-hidden>{g.emoji}</span>
                     <span className="block font-medium text-foreground">{g.title}</span>
-                    <span className="block text-xs text-muted-foreground">{g.topics}</span>
+                    <GameTopics slug={g.slug} label="What you'll practise" />
                     {best > 0 && <span className="mt-1 block text-xs text-primary">Best {best}</span>}
                   </a>
                 </li>

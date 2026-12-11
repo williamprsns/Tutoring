@@ -7,6 +7,7 @@ import { bySubject, fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetU
 import { Insights, TopicTile, useTopicStats } from "./Insights";
 import { games } from "@/data/games";
 import { ARCADE, gameUrl } from "./data";
+import { GameTopics } from "./GameTopics";
 
 type Tab = "plan" | "insights" | "topics" | "work" | "profile";
 type StatMap = Map<string, TopicStat>;
@@ -583,10 +584,10 @@ function SentGames({ studentId }: { studentId: string }) {
     <section className={`${card} mb-4`}>
       <h2 className="font-medium">Games on his dashboard</h2>
       <p className="mb-2 text-sm text-muted-foreground">Try a game yourself first, then press Send. He only sees the games you've sent.</p>
-      <ul className="space-y-1">
+      <ul>
         {ARCADE.map((g) => (
-          <li key={g.slug} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span><span aria-hidden>{g.emoji}</span> {g.title} <span className="text-muted-foreground">· {g.topics}</span></span>
+          <li key={g.slug} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm first:border-0">
+            <span className="min-w-0 flex-1"><span aria-hidden>{g.emoji}</span> {g.title}<GameTopics slug={g.slug} /></span>
             <span className="flex gap-2">
               <a href={gameUrl(g.slug, { back: `/portal/tutor/${studentId}`, preview: true })} className={btnGhost}>Try it</a>
               <button type="button" className={sent.includes(g.slug) ? btnGhost : btn} aria-pressed={sent.includes(g.slug)} onClick={() => void toggle(g.slug)}>

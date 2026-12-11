@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, LiveAnswer, LiveNote, LivePresence, LiveResponse, LiveSession } from "./types";
@@ -6,8 +6,9 @@ import { btn, card, input, Loading, Shell, useAuth } from "./ui";
 import { Pic } from "./Pic";
 import { Visual } from "./Visual";
 import { AnswerInput, Maths } from "./Maths";
-import { beacon, clock, keyOf, markLocal, useLive, useNow, versionOf } from "./live";
+import { beacon, clock, keyOf, markLocal, orderOf, useLive, useNow, versionOf } from "./live";
 import { ARCADE, gameUrl } from "./data";
+import { GameTopics } from "./GameTopics";
 
 /**
  * The pupil's side of a live lesson. William chooses the question and its version; this page follows him.
@@ -176,18 +177,22 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
         )}
       </div>
       {session.pen && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-sm font-medium text-white">✏️ Pen and paper allowed</p>}
+      {orderOf(session.layout).map((k) => <Fragment key={k}>{({
+        question: <>
       {mirror
         ? <p className="mt-2 whitespace-pre-line text-lg font-semibold leading-snug"><Maths text={v.prompt} /></p>
         : <h1 className="mt-2 whitespace-pre-line text-2xl font-semibold !leading-snug"><Maths text={v.prompt} /></h1>}
       <Pic spec={v.pic} />
       {!mirror && <p className="mt-2 text-sm text-muted-foreground">Take your time and say what you're thinking out loud.</p>}
-
+      </>,
+        hints: <>
       {hints.length > 0 && (
         <ol className="mt-4 space-y-2" aria-label="Hints" aria-live="polite">
           {hints.map((h, i) => <li key={i} className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sky-950"><span className="font-medium">Hint {i + 1}:</span> <Maths text={h} /></li>)}
         </ol>
       )}
-
+      </>,
+        answer: <>
       <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (!mirror) void submit(); }}>
         {v.type === "choice" && v.options ? (
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Choose an answer">
@@ -214,28 +219,34 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
           </div>
         )}
       </form>
-
+      </>,
+        visual: <>
       {session.visual && (
         <Visual kind={session.visual.kind} params={session.visual.params} reveal={!!session.visual.reveal} title={session.visual.title}
           readOnly={mirror} tool={mirror ? presence?.tool : undefined}
           onTool={mirror ? undefined : (t) => { beacon.tool = t; beacon.bump(); }} />
       )}
-
+      </>,
+        game: <>
       {game && (
         <section className="mt-5" aria-label={`Game: ${game.title}`}>
-          <p className="mb-2 font-medium">{game.emoji} William has sent you a game: {game.title}</p>
+          <p className="font-medium">{game.emoji} William has sent you a game: {game.title}</p>
+          <GameTopics slug={game.slug} label="What you're practising" className="mb-2" />
           {mirror ? <p className="text-sm text-muted-foreground">(Playing on his screen.)</p> : (
             <iframe title={game.title} src={gameUrl(game.slug, { preview })} className="h-[560px] w-full rounded-md border border-border bg-card" />
           )}
         </section>
       )}
-
+      </>,
+        note: <>
       {note?.shared && note.body.trim() && (
         <div className="mt-5 rounded-md border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950" aria-live="polite">
           <p className="text-sm font-medium">From William</p>
           <p className="whitespace-pre-line"><Maths text={note.body} /></p>
         </div>
       )}
+      </>,
+      } as Record<string, ReactNode>)[k]}</Fragment>)}
     </>
   );
 }

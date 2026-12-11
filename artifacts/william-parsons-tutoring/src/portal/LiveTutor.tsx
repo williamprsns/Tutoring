@@ -3,12 +3,13 @@ import { Link, useLocation } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, LiveMark, LiveNote, LiveSession, Question, ShownVisual, Variant, VisualRow } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
-import { ARCADE, topicByKey, topicTitle } from "./data";
+import { ARCADE, gameTopics, topicByKey, topicTitle } from "./data";
+import { GameTopics } from "./GameTopics";
 import { Pic } from "./Pic";
 import { Maths } from "./Maths";
 import { Visual, VISUAL_KINDS } from "./Visual";
 import { PupilScreen } from "./LivePupil";
-import { clock, keyOf, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
+import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
 type Rag = "red" | "amber" | "green";
 const RAG_BTN: Record<Rag, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
@@ -307,6 +308,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">{genState === "saving" ? "Saving…" : genState === "saved" ? "Saved" : genState === "error" ? "Didn't save" : ""}</p>
       </section>
 
+      <ScreenOrder layout={session.layout} visualOn={!!session.visual} gameOn={!!session.game} save={(layout) => update({ layout })} />
+
       <AddQuestion w={w} assignmentId={assignmentId} keyMap={key} onAdded={async (id) => { const fresh = await loadAssignment(); void goTo(fresh?.questions ?? w.questions, id, "core"); }} />
 
       <section className={card} aria-label="Game on his screen">
@@ -314,11 +317,13 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         <div className="flex flex-wrap gap-2">
           <select aria-label="Game" className={`${input} mt-0 w-auto`} value={session.game ?? ""} onChange={(e) => void update({ game: e.target.value || null })}>
             <option value="">No game</option>
-            {ARCADE.map((g) => <option key={g.slug} value={g.slug}>{g.emoji} {g.title}</option>)}
+            {ARCADE.map((g) => <option key={g.slug} value={g.slug}>{g.emoji} {g.title} ({gameTopics(g.slug).map((t) => t.title).join(", ")})</option>)}
           </select>
           {session.game && <button type="button" className={btnGhost} onClick={() => void update({ game: null })}>Take it off his screen</button>}
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">It plays inside his lesson page, under the question.</p>
+        {session.game && <GameTopics slug={session.game} label="This game practises" className="mt-2" />}
+        {session.game && <GameLive studentId={session.student_id} game={session.game} since={session.created_at} practice={session.practice} />}
+        <p className="mt-1 text-xs text-muted-foreground">It plays inside his lesson page. Move it up or down with "His screen" above.</p>
       </section>
 
       <HowItWorks name={name} />
@@ -538,5 +543,63 @@ function HowItWorks({ name, open = false }: { name: string; open?: boolean }) {
         <li>End the lesson when you're done. You get a summary of everything; he gets a "Lesson complete" screen with his stars and the notes you shared. A practice run never touches his record.</li>
       </ol>
     </details>
+  );
+}
+
+/** William reorders what ZiChen sees under the question header. Changes reach his screen within a few seconds. */
+function ScreenOrder({ layout, visualOn, gameOn, save }: { layout: string[] | null; visualOn: boolean; gameOn: boolean; save: (layout: string[] | null) => Promise<unknown> }) {
+  const order = orderOf(layout);
+  const label = (k: string) => SECTIONS.find((x) => x.key === k)?.label ?? k;
+  const empty = (k: string) => (k === "visual" && !visualOn) || (k === "game" && !gameOn);
+  const move = (i: number, d: -1 | 1) => { const o = [...order]; [o[i], o[i + d]] = [o[i + d], o[i]]; void save(o); };
+  const toTop = (k: string) => void save([k, ...order.filter((x) => x !== k)]);
+  return (
+    <section className={card} aria-label="His screen order">
+      <p className="text-sm font-medium">His screen, top to bottom</p>
+      <p className="mb-2 text-xs text-muted-foreground">The question number, clock and pen label always stay at the top.</p>
+      <ol className="space-y-1">
+        {order.map((k, i) => (
+          <li key={k} className="flex items-center gap-1 text-sm">
+            <span className="w-5 text-right tabular-nums text-muted-foreground">{i + 1}.</span>
+            <span className={`flex-1 ${empty(k) ? "text-muted-foreground" : ""}`}>{label(k)}{empty(k) && " (nothing showing)"}</span>
+            <button type="button" className="h-9 w-9 rounded-md border border-border disabled:opacity-30" disabled={i === 0} aria-label={`Move ${label(k)} up`} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className="h-9 w-9 rounded-md border border-border disabled:opacity-30" disabled={i === order.length - 1} aria-label={`Move ${label(k)} down`} onClick={() => move(i, 1)}>↓</button>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-2 flex flex-wrap gap-2 text-sm">
+        <button type="button" className={btnGhost} onClick={() => toTop("visual")}>Visual first</button>
+        <button type="button" className={btnGhost} onClick={() => toTop("game")}>Game first</button>
+        <button type="button" className={btnGhost} onClick={() => toTop("note")}>Note first</button>
+        <button type="button" className={btnGhost} disabled={!layout} onClick={() => void save(null)}>Reset</button>
+      </div>
+    </section>
+  );
+}
+
+/** His answers in the game on his screen, since this lesson started, read back every few seconds. */
+function GameLive({ studentId, game, since, practice }: { studentId: string; game: string; since: string; practice: boolean }) {
+  const [rows, setRows] = useState<{ topic_key: string; correct: boolean; ms: number }[]>([]);
+  useEffect(() => {
+    if (practice) return;
+    let live = true;
+    const load = () => supabase.from("game_answers").select("topic_key, correct, ms").eq("student_id", studentId).eq("game", game).gte("created_at", since)
+      .then(({ data }) => { if (live) setRows((data as typeof rows | null) ?? []); });
+    void load();
+    const t = setInterval(load, 4000);
+    return () => { live = false; clearInterval(t); };
+  }, [studentId, game, since, practice]);
+  if (practice) return <p className="mt-2 text-xs text-muted-foreground">In a practice run the game saves nothing, so his game answers only show here in a real lesson.</p>;
+  if (!rows.length) return <p className="mt-2 text-xs text-muted-foreground">No game answers yet in this lesson. They appear here as he plays.</p>;
+  const by = new Map<string, { n: number; ok: number }>();
+  for (const r of rows) { const t = by.get(r.topic_key) ?? { n: 0, ok: 0 }; t.n++; if (r.correct) t.ok++; by.set(r.topic_key, t); }
+  const ok = rows.filter((r) => r.correct).length;
+  return (
+    <div className="mt-2 text-sm" aria-live="polite">
+      <p className="font-medium">In the game so far: {ok} right of {rows.length}</p>
+      <ul className="text-xs text-muted-foreground">
+        {[...by].map(([k, t]) => <li key={k}>{topicTitle(k)}: {t.ok}/{t.n}</li>)}
+      </ul>
+    </div>
   );
 }

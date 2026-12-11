@@ -196,6 +196,26 @@ export const ARCADE: ArcadeGame[] = [
   { slug: "pitch-perfect", title: "Pitch Perfect", emoji: "🎵", topics: "Sound" },
   { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up" },
 ];
+/**
+ * Exactly which topics each game practises. Taken from the question makers in public/games/generators.js
+ * (TutorQuestionSets plus its topic table), so the tags match what the game saves for each answer.
+ * scripts/check-game-topics.mjs fails if the two ever drift apart.
+ */
+export const GAME_TOPICS: Record<string, string[]> = {
+  "swim-splits": ["maths.decimals", "maths.time", "maths.mean", "maths.speed", "maths.place-value", "maths.mental"],
+  "polygon-hunter": ["maths.polygons", "maths.triangles", "maths.angles", "maths.area"],
+  "hockey-forces": ["science.forces", "science.weight"],
+  "fraction-cricket": ["maths.fractions-of", "maths.equivalent", "maths.fdp", "maths.percentages", "maths.ordering"],
+  "prime-time": ["maths.primes", "maths.hcf-lcm", "maths.powers"],
+  "balance-scales": ["maths.algebra-one", "maths.algebra-two"],
+  "pattern-breaker": ["maths.sequences", "reasoning.codes"],
+  "pitch-perfect": ["science.sound"],
+  "recipe-relay": ["maths.ratio", "maths.proportion"],
+};
+GAME_TOPICS["boss-level"] = [...new Set(Object.values(GAME_TOPICS).flat())];
+/** The topics a game practises, as catalogue entries (subject, strand, title). */
+export const gameTopics = (slug: string) => (GAME_TOPICS[slug] ?? []).map((k) => topicByKey.get(k)).filter((t): t is TopicDef => !!t);
+
 /** Link to a game. `back` is where its "Back to my dashboard" goes; preview games save nothing. */
 export const gameUrl = (slug: string, opts: { back?: string; preview?: boolean } = {}) => {
   const q = new URLSearchParams();

@@ -128,3 +128,19 @@ export function pageName(path: string) {
   if (p.startsWith("/task")) return "a task";
   return p.replace(/^\//, "");
 }
+
+/** The parts of his live screen William can reorder, in their default order. */
+export const SECTIONS = [
+  { key: "question", label: "Question and picture" },
+  { key: "hints", label: "Hints" },
+  { key: "answer", label: "Answer box" },
+  { key: "visual", label: "Visual" },
+  { key: "game", label: "Game" },
+  { key: "note", label: "Your note to him" },
+] as const;
+export const DEFAULT_ORDER: string[] = SECTIONS.map((x) => x.key);
+/** A saved order, cleaned up: unknown keys dropped, any missing ones added at the end. */
+export function orderOf(layout: string[] | null | undefined): string[] {
+  const known = (layout ?? []).filter((k, i, a) => DEFAULT_ORDER.includes(k) && a.indexOf(k) === i);
+  return [...known, ...DEFAULT_ORDER.filter((k) => !known.includes(k))];
+}

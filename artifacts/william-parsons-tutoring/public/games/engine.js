@@ -23,6 +23,8 @@
   .pic{display:flex;justify-content:center;margin:0 0 8px}
   .back{display:inline-block;color:#2f4a6b;font-size:15px;padding:10px 0;text-decoration:none}
   .note{background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:10px;padding:8px 12px;font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px;padding:0;list-style:none}.chips li{margin:0;background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc;border-radius:999px;padding:3px 10px;font-size:14px}
+  .qtag{display:inline-block;background:#f1f5f9;color:#334155;border-radius:999px;padding:2px 10px;font-size:13px;margin-bottom:8px}
   .how{background:#f0f9ff;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:16px}
   a.main.link{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:10px;background:#fff;color:#2f4a6b;border:1px solid #2f4a6b;min-height:48px;margin-top:8px;font-weight:bold}
   button:disabled{opacity:.6;cursor:default}button.main:disabled{opacity:1}
@@ -96,6 +98,10 @@
     document.title = cfg.title;
     const root = document.createElement("div"); root.className = "wrap"; document.body.appendChild(root);
     const makers = (window.TutorQuestionSets[cfg.set] || []).map((k) => window.TutorQuestions[k]).filter(Boolean);
+    const nice = (k) => { const n = TOPIC_NAMES[k] || k; return n.charAt(0).toUpperCase() + n.slice(1); };
+    // What this game practises: one tag per topic its questions are drawn from.
+    const topicKeys = [...new Set(makers.map((m) => { try { return m().topic; } catch { return null; } }).filter(Boolean))];
+    const chips = topicKeys.length ? `<p style="margin:8px 0 0;font-weight:bold">What you're practising</p><ul class="chips" aria-label="What you're practising">${topicKeys.map((k) => `<li>${escH(nice(k))}</li>`).join("")}</ul>` : "";
     const ROUND = cfg.seconds || 60, GOAL = cfg.goal || 12;
     const bestKey = `tutor-game-best-${cfg.set}`;
     let bestScore = Number(localStorage.getItem(bestKey) || 0), bestFromAccount = false;
@@ -104,7 +110,7 @@
     const previewNote = PREVIEW ? `<p class="note">Preview: this plays exactly as it does for him, but nothing is saved.</p>` : "";
 
     function intro() {
-      root.innerHTML = `${backLink}<h1>${cfg.emoji} ${cfg.title}</h1><p class="sub">${cfg.intro}</p>${previewNote}
+      root.innerHTML = `${backLink}<h1>${cfg.emoji} ${cfg.title}</h1><p class="sub">${cfg.intro}</p>${chips}${previewNote}
         <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${ROUND} seconds. Three in a row = bonus points. Get one wrong and the clock stops while you see how to do it.</p>
         <p class="tip" id="best">Your best: <b>${best()}</b></p><button class="main" id="go">Start</button></div>`;
       root.querySelector("#go").onclick = play;
@@ -142,10 +148,10 @@
         c.className = "card";
         const pic = cur.svg ? `<div class="pic">${cur.svg}</div>` : "";
         if (cur.options) {
-          c.innerHTML = `${pic}<p class="q">${cur.q}</p><div class="opts">${cur.options.map((o) => `<button data-o="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")}</div><div class="tip" id="fb"></div>`;
+          c.innerHTML = `<span class="qtag">${escH(nice(cur.topic))}</span>${pic}<p class="q">${cur.q}</p><div class="opts">${cur.options.map((o) => `<button data-o="${o.replace(/"/g, "&quot;")}">${o}</button>`).join("")}</div><div class="tip" id="fb"></div>`;
           c.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => answer(b.getAttribute("data-o"))));
         } else {
-          c.innerHTML = `${pic}<p class="q">${cur.q}</p><form id="f"><input id="a" autocomplete="off" inputmode="${/[A-Za-z]/.test(cur.answer) ? "text" : "decimal"}" aria-label="Your answer"><button class="main">Go</button></form><div class="tip" id="fb"></div>`;
+          c.innerHTML = `<span class="qtag">${escH(nice(cur.topic))}</span>${pic}<p class="q">${cur.q}</p><form id="f"><input id="a" autocomplete="off" inputmode="${/[A-Za-z]/.test(cur.answer) ? "text" : "decimal"}" aria-label="Your answer"><button class="main">Go</button></form><div class="tip" id="fb"></div>`;
           const inp = $("#a"); inp.focus();
           $("#f").onsubmit = (e) => { e.preventDefault(); answer(inp.value); };
         }
