@@ -196,6 +196,14 @@ function TilePicker({ skills, stats, selected, onToggle }: { skills: Skill[]; st
   );
 }
 
+/** Start times every 15 minutes, 07:00 to 21:45, plus the lesson's current time if it's off the grid. */
+function timeSlots(current?: string): string[] {
+  const out: string[] = [];
+  for (let m = 7 * 60; m <= 21 * 60 + 45; m += 15) out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+  if (current && !out.includes(current)) out.push(current), out.sort();
+  return out;
+}
+
 function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesson: Lesson | null; lessons: Lesson[]; onDone: () => Promise<void> }) {
   const lastMeet = [...lessons].reverse().find((l) => l.meet_url)?.meet_url ?? "";
   const [f, setF] = useState({
@@ -241,8 +249,10 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
     await onDone();
   }
 
+  const [sure, setSure] = useState(false);
   async function remove() {
-    if (!lesson || !window.confirm("Delete this lesson for good? Cancelling keeps a record.")) return;
+    if (!lesson) return;
+    if (!sure) { setSure(true); return; } // second tap deletes; no pop-up, so it works in any browser
     await supabase.from("lessons").delete().eq("id", lesson.id);
     await onDone();
   }
@@ -250,8 +260,21 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
   return (
     <form onSubmit={submit} className={`${card} grid gap-3 sm:grid-cols-2`}>
       <label className={`${label} sm:col-span-2`}>Title<input className={input} value={f.title} onChange={set("title")} required /></label>
-      <label className={label}>Starts (UK time)<input className={input} type="datetime-local" value={f.starts} onChange={set("starts")} required /></label>
-      <label className={label}>Length (minutes)<input className={input} inputMode="numeric" value={f.minutes} onChange={set("minutes")} /></label>
+      <div className={`${label} sm:col-span-2`}>Starts (UK time)
+        <div className="mt-1 flex flex-wrap gap-2">
+          <input aria-label="Date" className={`${input} mt-0 w-auto`} type="date" value={f.starts.slice(0, 10)} required
+            onChange={(e) => setF({ ...f, starts: e.target.value ? `${e.target.value}T${f.starts.slice(11, 16) || "15:00"}` : "" })} />
+          <select aria-label="Start time" className={`${input} mt-0 w-auto`} value={f.starts.slice(11, 16)} disabled={!f.starts}
+            onChange={(e) => setF({ ...f, starts: `${f.starts.slice(0, 10)}T${e.target.value}` })}>
+            {timeSlots(f.starts.slice(11, 16)).map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+      </div>
+      <label className={`${label} sm:col-span-2`}>Length: <span className="font-semibold">{f.minutes} minutes</span>
+        <input type="range" min={30} max={120} step={15} value={Math.min(120, Math.max(30, Number(f.minutes) || 60))} onChange={set("minutes")}
+          aria-valuetext={`${f.minutes} minutes`} className="mt-2 block h-8 w-full accent-primary" />
+        <span className="flex justify-between text-xs text-muted-foreground"><span>30</span><span>45</span><span>60</span><span>75</span><span>90</span><span>105</span><span>120</span></span>
+      </label>
       <label className={`${label} sm:col-span-2`}>Aim, one line (goes in the email)<input className={input} value={f.focus} onChange={set("focus")} placeholder="e.g. check-up: what he knows across maths and science" /></label>
       <label className={label}>Google Meet or video link<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>
       <label className={label}>Or a place<input className={input} value={f.location} onChange={set("location")} /></label>
@@ -266,7 +289,7 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button className={btn} disabled={busy}>{busy ? "Saving…" : lesson ? "Save lesson" : "Book lesson"}</button>
         <button type="button" className={btnGhost} onClick={() => void onDone()}>Close</button>
-        {lesson && <button type="button" className={`${btnGhost} text-red-700`} onClick={remove}>Delete</button>}
+        {lesson && <button type="button" className={`${btnGhost} text-red-700`} onClick={remove}>{sure ? "Tap again to delete for good" : "Delete"}</button>}
       </div>
       <ErrorNote text={error} />
     </form>
