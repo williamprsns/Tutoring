@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pic } from "./Pic";
 import { Frac, Maths } from "./Maths";
+import { phetUrl } from "./data";
 
 type P = Record<string, unknown>;
 const num = (v: unknown, d = 0) => (typeof v === "number" ? v : Number(v ?? d));
@@ -258,6 +259,16 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       );
     }
     case "pic": return <Pic spec={str(p.spec)} />;
+    case "phet": {
+      // A PhET simulation, shown in a box like the other visuals so it can be recommended, attached and pushed to his screen.
+      const slug = str(p.slug).replace(/[^a-z0-9-]/g, "");
+      return (
+        <div>
+          <iframe title={`PhET simulation: ${slug}`} src={phetUrl(slug)} className="h-[420px] w-full rounded-md border border-sky-200 bg-white" allow="fullscreen" loading="lazy" />
+          <p className="mt-1 text-xs text-sky-900/80">PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)</p>
+        </div>
+      );
+    }
     case "note":
     default: {
       const lines = arr<string>(p.lines).map(str);

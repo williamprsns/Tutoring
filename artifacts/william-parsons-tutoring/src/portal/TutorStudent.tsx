@@ -714,14 +714,20 @@ function VisualsLibrary() {
   const [rows, setRows] = useState<VisualRow[]>([]);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [only, setOnly] = useState<"" | "mine" | "phet">("");
   useEffect(() => { supabase.from("visuals").select("*").order("title").then(({ data }) => setRows((data as VisualRow[] | null) ?? [])); }, []);
-  const list = rows.filter((v) => !q.trim() || `${v.title} ${v.note} ${v.kind}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = rows.filter((v) => (!only || (only === "phet") === (v.kind === "phet")) && (!q.trim() || `${v.title} ${v.note} ${v.kind}`.toLowerCase().includes(q.trim().toLowerCase())));
   const shown = rows.find((v) => v.id === open);
   return (
     <section className={`${card} mb-4`} aria-label="Visuals">
       <h2 className="font-medium">Visuals ({rows.length})</h2>
-      <p className="mb-2 text-sm text-muted-foreground">Attach them to questions in the question bank, and they're suggested in your live console when that question comes up.</p>
-      <input type="search" className={`${input} mt-0`} placeholder="Find a visual" value={q} onChange={(e) => setQ(e.target.value)} />
+      <p className="mb-2 text-sm text-muted-foreground">Your own visuals and PhET simulations. Attach them to questions in the question bank, and they're suggested in your live console when that question comes up.</p>
+      <div className="flex flex-wrap gap-2">
+        <input type="search" className={`${input} mt-0 min-w-0 flex-1`} placeholder="Find a visual" value={q} onChange={(e) => setQ(e.target.value)} />
+        {([["", "All"], ["mine", "Mine"], ["phet", "PhET"]] as const).map(([k, l]) => (
+          <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className={`min-h-[44px] rounded-full border px-3 text-sm ${only === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{l}</button>
+        ))}
+      </div>
       <ul className="mt-2 flex max-h-[220px] flex-wrap gap-1 overflow-y-auto">
         {list.map((v) => (
           <li key={v.id}><button type="button" aria-pressed={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}
