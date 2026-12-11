@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { callFunction, supabase } from "./supabase";
 import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat } from "./types";
 import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
@@ -21,7 +21,12 @@ function tileStats(s: Skill, stats: StatMap) {
 type Full = Student & { profiles: Profile };
 
 export function TutorStudent({ id }: { id: string }) {
-  const [tab, setTab] = useState<Tab>("plan");
+  // The tab lives in the address (?tab=work), so Back from a lesson summary returns to the tab you were on.
+  const search = useSearch();
+  const [, navigate] = useLocation();
+  const fromUrl = new URLSearchParams(search).get("tab") as Tab | null;
+  const tab: Tab = fromUrl && ["plan", "insights", "topics", "work", "profile"].includes(fromUrl) ? fromUrl : "plan";
+  const setTab = (t: Tab) => navigate(t === "plan" ? `/tutor/${id}` : `/tutor/${id}?tab=${t}`, { replace: true });
   const [student, setStudent] = useState<Full | null>(null);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);

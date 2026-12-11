@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Link } from "wouter";
+import { createContext, useContext, useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { Link, useLocation, useSearch } from "wouter";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import type { Profile } from "./types";
@@ -34,8 +34,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// ---------- Back button that goes to the page you actually came from ----------
+// Each page view is recorded for this browser tab. Going back pops it, so the stack mirrors the tab's history.
+const NAV = "wp-portal-nav";
+const readNav = (): string[] => { try { return JSON.parse(sessionStorage.getItem(NAV) ?? "[]") as string[]; } catch { return []; } };
+function trackNav(full: string) {
+  const s = readNav();
+  const path = (u: string) => u.split("?")[0];
+  if (s[s.length - 1] === full) return;
+  if (s[s.length - 2] === full) s.pop();                                   // went back
+  else if (s.length && path(s[s.length - 1]) === path(full)) s[s.length - 1] = full; // same page, new tab/filter
+  else s.push(full);
+  try { sessionStorage.setItem(NAV, JSON.stringify(s.slice(-60))); } catch { /* private mode: fall back to the fixed link */ }
+}
+
+/** "← Back": the previous page in this tab if there is one, otherwise the page's usual parent. */
+function BackLink({ href, label }: { href: string; label: string }) {
+  const s = readNav();
+  const prev = s.length > 1 ? s[s.length - 2] : null;
+  const parent = `/portal${href === "/" ? "" : href}`;
+  const text = !prev || prev.split("?")[0] === parent || prev.split("?")[0] === href ? label : "Back";
+  return (
+    <Link href={href} className="mb-3 inline-flex min-h-[44px] items-center text-sm text-primary"
+      onClick={(e: MouseEvent) => { if (prev && window.history.length > 1) { e.preventDefault(); window.history.back(); } }}>← {text}</Link>
+  );
+}
+
 export function Shell({ title, children, back, wide = false }: { title?: string; children: ReactNode; back?: { href: string; label: string }; wide?: boolean }) {
   const { profile } = useAuth();
+  const [loc] = useLocation();
+  const search = useSearch();
+  useEffect(() => { trackNav(window.location.pathname + window.location.search); }, [loc, search]);
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border">
@@ -50,7 +79,7 @@ export function Shell({ title, children, back, wide = false }: { title?: string;
         </div>
       </header>
       <main className={`mx-auto ${wide ? "max-w-[1500px]" : "max-w-4xl"} px-4 py-6`}>
-        {back && <Link href={back.href} className="mb-3 inline-flex min-h-[44px] items-center text-sm text-primary">← {back.label}</Link>}
+        {back && <BackLink href={back.href} label={back.label} />}
         {title && <h1 className="mb-2 !text-3xl font-semibold !leading-tight">{title}</h1>}
         {children}
       </main>
