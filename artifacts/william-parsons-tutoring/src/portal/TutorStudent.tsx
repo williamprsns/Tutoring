@@ -67,7 +67,7 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
       {tab === "insights" && <Insights studentId={id} skills={skills} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
-      {tab === "work" && <><SentGames studentId={id} /><LiveLessons studentId={id} /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
+      {tab === "work" && <><LiveLessons studentId={id} /><SentGames studentId={id} /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
       {tab === "profile" && <ProfileTab student={student} reload={load} />}
     </Shell>
   );
@@ -768,26 +768,86 @@ function SentGames({ studentId }: { studentId: string }) {
   );
 }
 
-/** Live lessons and practice runs, newest first, each with its summary. */
+/** Lessons he's done (live lessons and practice runs), newest first, as tiles that open their summary. */
+type SessionTile = { id: string; assignment_id: string; practice: boolean; status: string; created_at: string; undone_at: string | null; assignments: { title: string } | null };
 function LiveLessons({ studentId }: { studentId: string }) {
-  const [rows, setRows] = useState<{ id: string; assignment_id: string; practice: boolean; status: string; created_at: string; undone_at: string | null }[]>([]);
-  useEffect(() => {
-    supabase.from("live_sessions").select("id, assignment_id, practice, status, created_at, undone_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(20)
-      .then(({ data }) => setRows((data as typeof rows | null) ?? []));
-  }, [studentId]);
-  if (!rows.length) return null;
+  const [rows, setRows] = useState<SessionTile[]>([]);
+  const [scores, setScores] = useState<Record<string, { right: number; total: number }>>({});
+  const [confirm, setConfirm] = useState<SessionTile | null>(null);
+  const [showRemoved, setShowRemoved] = useState(false);
+  async function load() {
+    const { data } = await supabase.from("live_sessions").select("id, assignment_id, practice, status, created_at, undone_at, assignments(title)").eq("student_id", studentId).order("created_at", { ascending: false }).limit(40);
+    const list = (data as unknown as SessionTile[] | null) ?? [];
+    setRows(list);
+    if (!list.length) return;
+    const { data: log } = await supabase.from("live_answer_log").select("session_id, question_key, correct, at").in("session_id", list.map((r) => r.id)).order("at");
+    const last: Record<string, Record<string, boolean | null>> = {};
+    for (const a of (log as { session_id: string; question_key: string; correct: boolean | null }[] | null) ?? []) (last[a.session_id] ??= {})[a.question_key] = a.correct;
+    setScores(Object.fromEntries(Object.entries(last).map(([sid, m]) => [sid, { right: Object.values(m).filter(Boolean).length, total: Object.keys(m).length }])));
+  }
+  useEffect(() => { void load(); }, [studentId]);
+  async function setUndone(r: SessionTile, undone: boolean) {
+    await supabase.from("live_sessions").update({ undone_at: undone ? new Date().toISOString() : null }).eq("id", r.id);
+    setConfirm(null);
+    await load();
+  }
+  const shown = rows.filter((r) => !r.undone_at);
+  const removed = rows.filter((r) => r.undone_at);
+  const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   return (
-    <section className={`${card} mb-4`}>
-      <h2 className="mb-2 font-medium">Live lessons</h2>
-      <ul className="space-y-1 text-sm">
-        {rows.map((r) => (
-          <li key={r.id}>
-            <Link href={r.status === "live" ? `/tutor/${studentId}/live/${r.assignment_id}` : `/tutor/${studentId}/lesson/${r.id}`} className="inline-flex min-h-[44px] items-center text-primary underline">
-              {new Date(r.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {r.practice ? (r.undone_at ? "practice run (undone)" : "practice run") : "lesson"} · {r.status === "live" ? "running now, open console" : "summary"}
-            </Link>
-          </li>
-        ))}
-      </ul>
+    <section className={`${card} relative mb-4`} aria-label="Lessons done">
+      <h2 className="font-medium">Lessons done</h2>
+      <p className="mb-2 text-sm text-muted-foreground">{shown.length ? "Tap a lesson for its summary: every answer, your notes and the general notes." : "Nothing yet. Each live lesson and practice run lands here when it ends."}</p>
+      {shown.length > 0 && (
+        <ul className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2">
+          {shown.map((r, i) => {
+            const sc = scores[r.id];
+            return (
+              <li key={r.id} className="w-[220px] shrink-0 snap-start">
+                <div className="flex h-full flex-col rounded-md border border-border bg-background p-3">
+                  <Link href={r.status === "live" ? `/tutor/${studentId}/live/${r.assignment_id}` : `/tutor/${studentId}/lesson/${r.id}`} className="block flex-1 !no-underline">
+                    <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span>Lesson {shown.length - i}</span>
+                      {r.practice ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">Practice run</span> : r.status === "live" ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">Live now</span> : null}
+                    </span>
+                    <span className="mt-1 block font-medium text-foreground">{r.assignments?.title ?? "Lesson"}</span>
+                    <span className="block text-xs text-muted-foreground">{when(r.created_at)}</span>
+                    <span className="mt-2 block text-sm text-foreground">{sc ? `${sc.right} right of ${sc.total} answered` : "No answers yet"}</span>
+                  </Link>
+                  <button type="button" className="mt-2 self-start text-xs text-red-700 underline" onClick={() => setConfirm(r)}>Remove its data</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {removed.length > 0 && (
+        <div className="mt-1">
+          <button type="button" className="min-h-[40px] text-sm text-muted-foreground underline" aria-expanded={showRemoved} onClick={() => setShowRemoved(!showRemoved)}>Removed ({removed.length})</button>
+          {showRemoved && (
+            <ul className="mt-1 space-y-1 text-sm">
+              {removed.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground">{r.assignments?.title ?? "Lesson"} · {when(r.created_at)}{r.practice ? " · practice run" : ""}</span>
+                  <button type="button" className="text-primary underline" onClick={() => void setUndone(r, false)}>Put back</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {confirm && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/85 p-4" role="alertdialog" aria-modal="true" aria-labelledby="rm-title">
+          <div className={`${card} max-w-sm shadow-lg`}>
+            <p id="rm-title" className="font-medium">Remove the data from this {confirm.practice ? "practice run" : "lesson"}?</p>
+            <p className="mt-1 text-sm text-muted-foreground">Its answers stop counting in his scores and insights, and it leaves this list. Nothing is deleted, so you can put it back from Removed.</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" className={btnGhost} autoFocus onClick={() => setConfirm(null)}>Keep it</button>
+              <button type="button" className={`${btn} !bg-red-700`} onClick={() => void setUndone(confirm, true)}>Remove its data</button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

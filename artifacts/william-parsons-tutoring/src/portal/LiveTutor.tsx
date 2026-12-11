@@ -34,6 +34,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const [name, setName] = useState("him");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [past, setPast] = useState<LiveSession[]>([]);
+  const [practiceRun, setPracticeRun] = useState(false);
   const [looked, setLooked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visuals, setVisuals] = useState<VisualRow[]>([]);
@@ -78,6 +79,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
   async function start(practice: boolean) {
     if (!w?.questions.length) return;
+    setPracticeRun(false); // the tick never carries over to the next lesson
     setError(null);
     const q = w.questions[0];
     const { data, error: e } = await supabase.from("live_sessions")
@@ -153,11 +155,11 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   if (!session || session.status === "ended") {
     return (
       <Shell title={`Live: ${w.title}`} back={back}>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <button type="button" className={btn} onClick={() => void start(false)}>Start live lesson with {name}</button>
-          <button type="button" className={btnGhost} onClick={() => void start(true)}>Practice run</button>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button type="button" className={btn} onClick={() => void start(practiceRun)}>Start live lesson with {name}</button>
+          <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={practiceRun} onChange={(e) => setPracticeRun(e.target.checked)} />Practice run</label>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions. Practice run: open "View as {name}" in a second tab and press Join. It saves to his record like a real lesson, and you can undo it from its summary.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions.{practiceRun ? ` Practice run: you answer as ${name} in "View as ${name}" (second tab, press Join). It's labelled "Practice run" in his Work tab, counts like a real lesson, and you can remove its data there.` : ""}</p>
         <ErrorNote text={error} />
         {past.length > 0 && (
           <section className="mt-6">
