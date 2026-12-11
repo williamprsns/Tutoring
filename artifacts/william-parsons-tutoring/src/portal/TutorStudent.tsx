@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "wouter";
 import { callFunction, supabase } from "./supabase";
 import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat } from "./types";
 import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
-import { bySubject, fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPICS, topicByKey } from "./data";
-import { Insights, TopicTile, useTopicStats } from "./Insights";
+import { bySubject, fmtDay, fmtWhen, fromLocalInput, parseQuestions, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, toLocalInput, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
+import { Insights, TopicTile, useTopicStats, YEAR_CLASS } from "./Insights";
 import { games } from "@/data/games";
 import { ARCADE, gameUrl } from "./data";
 import { GameTopics } from "./GameTopics";
@@ -145,7 +145,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
       {lesson.focus && <p className="mt-2 text-sm">{lesson.focus}</p>}
       {tiles.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {tiles.map((s, i) => { const t = tileStats(s, stats); return <TopicTile key={s.id} title={s.title} strand={s.subject} {...t} order={i + 1} />; })}
+          {tiles.map((s, i) => { const t = tileStats(s, stats); return <TopicTile key={s.id} title={s.title} strand={s.subject} years={s.years} {...t} order={i + 1} />; })}
         </div>
       )}
       {!tiles.length && !picking && <p className="mt-2 text-sm text-muted-foreground">No topics yet. Tap Topics to choose.</p>}
@@ -154,7 +154,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
         <ul className="mt-3 space-y-2 text-sm">
           {lessonWork.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-2">
-              <span>{w.title}<span className="text-muted-foreground"> · {w.kind === "timed_test" ? "timed test" : w.kind === "practice" ? "questions" : w.kind} · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "set"}</span></span>
+              <span>{lessonWork.length > 1 ? `${w.title} · ` : ""}{w.kind === "practice" || w.kind === "timed_test" ? `${w.questions.length} questions${w.kind === "timed_test" ? " (timed)" : ""}` : `${w.title} (${w.kind})`}<span className="text-muted-foreground"> · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "not started"}</span></span>
               {(w.kind === "practice" || w.kind === "timed_test") && <span className="flex gap-2"><Link href={`/tutor/${lesson.student_id}/live/${w.id}`} className={btnGhost}>Live</Link><Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className={btnGhost}>Teach</Link></span>}
             </li>
           ))}
@@ -186,7 +186,7 @@ function TilePicker({ skills, stats, selected, onToggle }: { skills: Skill[]; st
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {skills.filter((s) => s.subject === sub).map((s) => {
               const i = selected.indexOf(s.id);
-              return <TopicTile key={s.id} title={s.title} strand={s.strand} {...tileStats(s, stats)} selected={i >= 0} order={i >= 0 ? i + 1 : undefined}
+              return <TopicTile key={s.id} title={s.title} strand={s.strand} years={s.years} {...tileStats(s, stats)} selected={i >= 0} order={i >= 0 ? i + 1 : undefined}
                 onClick={busy ? undefined : async () => { setBusy(true); await onToggle(s); setBusy(false); }} />;
             })}
           </div>
@@ -222,52 +222,74 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
   const [notes, setNotes] = useState("");
   const [email, setEmail] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error" | "draft">(lesson ? "saved" : "draft");
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const original = useRef<Lesson | null>(lesson);        // how the lesson was when the form opened (for emails and the calendar)
+  const latest = useRef(current); latest.current = current;
+  const pending = useRef<Promise<Lesson | null> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const loadedNotes = useRef(!lesson);
 
   useEffect(() => {
-    if (lesson) supabase.from("lesson_notes").select("notes").eq("lesson_id", lesson.id).maybeSingle().then(({ data }) => setNotes(data?.notes ?? ""));
+    if (lesson) supabase.from("lesson_notes").select("notes").eq("lesson_id", lesson.id).maybeSingle().then(({ data }) => { setNotes(data?.notes ?? ""); loadedNotes.current = true; });
   }, [lesson]);
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const saved = await save();
-    if (!saved) return;
-    // Keep the calendar event (and Jing's copy) in step with any change.
-    if (saved.calendar_event_id && saved.status !== "cancelled") {
-      const r = await callFunction("lesson-calendar", { action: "create", lesson_id: saved.id });
-      if (r.error) { setError(`Saved, but the calendar event didn't update: ${r.error}`); return; }
-    }
-    await onDone();
-  }
-
-  /** Save the lesson (and send the booking email if ticked) without closing the form. */
-  async function save(): Promise<Lesson | null> {
-    if (!f.starts) { setError("Pick a date and time."); return null; }
-    setBusy(true); setError(null);
+  /** Save what's in the form. No emails here: those go once, when he closes the form. */
+  async function persist(): Promise<Lesson | null> {
+    if (!f.starts || !f.title.trim()) { setSaveState("draft"); return latest.current; }
+    setSaveState("saving"); setError(null);
     const starts_at = fromLocalInput(f.starts);
     const ends_at = new Date(+new Date(starts_at) + Number(f.minutes || 60) * 60000).toISOString();
     const row = { student_id: student.id, title: f.title.trim(), starts_at, ends_at, focus: f.focus || null, plan: f.plan || null, homework: f.homework || null,
       meet_url: f.mode === "online" ? f.meet_url || null : null, location: f.mode === "in_person" ? f.location || null : null, mode: f.mode, status: f.status as Lesson["status"] };
-    const before = current;
-    const timeMoved = before && (before.starts_at !== starts_at || before.ends_at !== ends_at);
+    const before = latest.current;
     const res = before
       ? await supabase.from("lessons").update(row).eq("id", before.id).select().single()
       : await supabase.from("lessons").insert(row).select().single();
-    if (res.error) { setBusy(false); setError(res.error.message); return null; }
+    if (res.error) { setSaveState("error"); setError(res.error.message); return null; }
     const saved = res.data as Lesson;
-    setCurrent(saved);
-    if (notes || before) await supabase.from("lesson_notes").upsert({ lesson_id: saved.id, notes });
-    let kind: "scheduled" | "updated" | "cancelled" | null = null;
-    if (!before) kind = "scheduled";
-    else if (f.status === "cancelled" && before.status !== "cancelled") kind = "cancelled";
-    else if (timeMoved && f.status === "scheduled") kind = "updated";
-    if (email && kind && f.status !== "done") {
-      const r = await callFunction("lesson-notify", { lesson_id: saved.id, kind });
-      if (r.error) { setBusy(false); setError(`Saved, but the email didn't send: ${r.error}`); return saved; }
+    setCurrent(saved); latest.current = saved;
+    if (loadedNotes.current && (notes || before)) await supabase.from("lesson_notes").upsert({ lesson_id: saved.id, notes });
+    // The lesson's own questions carry its name, so a rename shows everywhere (Live, Teach, his to-do list).
+    if (before && before.title !== saved.title) {
+      const { data: work } = await supabase.from("assignments").select("id").eq("lesson_id", saved.id);
+      if (work?.length === 1) await supabase.from("assignments").update({ title: saved.title.replace(/^lesson\s*\d+\s*:\s*/i, "") }).eq("id", work[0].id);
     }
-    setBusy(false);
+    setSaveState("saved");
     return saved;
+  }
+  const flush = async () => { clearTimeout(timer.current); if (pending.current) await pending.current; pending.current = persist(); return pending.current; };
+
+  // Autosave a moment after each change.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    clearTimeout(timer.current);
+    setSaveState(f.starts && f.title.trim() ? "saving" : "draft");
+    timer.current = setTimeout(() => { void flush(); }, 700);
+    return () => clearTimeout(timer.current);
+  }, [JSON.stringify(f), notes]);
+
+  /** Close: finish saving, send the email once if needed, and bring the calendar event (and Jing's copy) up to date. */
+  async function close() {
+    const saved = await flush();
+    const was = original.current;
+    if (saved) {
+      let kind: "scheduled" | "updated" | "cancelled" | null = null;
+      if (!was) kind = "scheduled";
+      else if (saved.status === "cancelled" && was.status !== "cancelled") kind = "cancelled";
+      else if ((was.starts_at !== saved.starts_at || was.ends_at !== saved.ends_at) && saved.status === "scheduled") kind = "updated";
+      if (email && kind && saved.status !== "done") {
+        const r = await callFunction("lesson-notify", { lesson_id: saved.id, kind });
+        if (r.error) { setError(`Saved, but the email didn't send: ${r.error}`); return; }
+      }
+      const changed = !was || ["title", "starts_at", "ends_at", "focus", "homework", "location", "mode"].some((k) => (was as Record<string, unknown>)[k] !== (saved as Record<string, unknown>)[k]);
+      if (saved.calendar_event_id && saved.status !== "cancelled" && changed && was?.calendar_event_id) {
+        const r = await callFunction("lesson-calendar", { action: "create", lesson_id: saved.id });
+        if (r.error) { setError(`Saved, but the calendar event didn't update: ${r.error}`); return; }
+      }
+    }
+    await onDone();
   }
 
   async function connectCalendar() {
@@ -279,12 +301,13 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
   }
   async function makeEvent() {
     setCal((c) => ({ ...c, busy: "event", msg: null }));
-    const saved = await save();
+    const saved = await flush();
     if (!saved) { setCal((c) => ({ ...c, busy: "" })); return; }
     const r = await callFunction<{ calendar_url: string; meet_url: string | null; updated: boolean }>("lesson-calendar", { action: "create", lesson_id: saved.id });
     if (r.error) { setCal((c) => ({ ...c, busy: "", msg: r.error!, connected: /connect/i.test(r.error!) ? false : c.connected })); return; }
     setF((x) => ({ ...x, meet_url: r.meet_url ?? x.meet_url }));
     setCurrent({ ...saved, calendar_url: r.calendar_url, meet_url: r.meet_url ?? saved.meet_url, calendar_event_id: saved.calendar_event_id ?? "new" });
+    if (original.current) original.current = { ...original.current, calendar_event_id: saved.calendar_event_id ?? "new" };
     setCal((c) => ({ ...c, busy: "", msg: r.updated ? "Calendar event updated." : f.mode === "online" ? "Event created with a Google Meet link." : "Event created." }));
   }
   async function invite() {
@@ -296,16 +319,25 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
     setCal((c) => ({ ...c, busy: "", msg: `Invite sent to ${r.invited}.` }));
   }
 
-  const [sure, setSure] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   async function remove() {
-    if (!current) return;
-    if (!sure) { setSure(true); return; } // second tap deletes; no pop-up, so it works in any browser
+    if (!current) { await onDone(); return; }
+    clearTimeout(timer.current);
     await supabase.from("lessons").delete().eq("id", current.id);
     await onDone();
   }
 
   return (
-    <form onSubmit={submit} className={`${card} grid gap-3 sm:grid-cols-2`}>
+    <form onSubmit={(e) => { e.preventDefault(); void flush(); }} className={`${card} relative grid gap-3 sm:grid-cols-2`}>
+      <div className="flex items-center justify-between sm:col-span-2">
+        <p className="font-medium">{current ? "Edit lesson" : "New lesson"}</p>
+        <span className="inline-flex min-h-[32px] items-center gap-1.5 text-sm" role="status" aria-live="polite">
+          {saveState === "saving" ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden />Saving…</>
+            : saveState === "saved" ? <><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white" aria-hidden>✓</span>Saved</>
+            : saveState === "error" ? <span className="text-red-700">Not saved</span>
+            : <span className="text-muted-foreground">Saves once it has a title and date</span>}
+        </span>
+      </div>
       <label className={`${label} sm:col-span-2`}>Title<input className={input} value={f.title} onChange={set("title")} required /></label>
       <div className={`${label} sm:col-span-2`}>Starts (UK time)
         <div className="mt-1 flex flex-wrap gap-2">
@@ -372,12 +404,24 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
         )}
         {cal.msg && <p className="mt-2 text-sm" aria-live="polite">{cal.msg}</p>}
       </section>
-      <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={email} onChange={(e) => setEmail(e.target.checked)} />Email {student.notify_email} if it's new, moved or cancelled</label>
+      <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={email} onChange={(e) => setEmail(e.target.checked)} />Email {student.notify_email} when you close, if it's new, moved or cancelled</label>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button className={btn} disabled={busy}>{busy ? "Saving…" : current ? "Save lesson" : "Book lesson"}</button>
-        <button type="button" className={btnGhost} onClick={() => void onDone()}>Close</button>
-        {current && <button type="button" className={`${btnGhost} text-red-700`} onClick={remove}>{sure ? "Tap again to delete for good" : "Delete"}</button>}
+        <button type="button" className={btn} onClick={() => void close()} disabled={saveState === "saving"}>Close</button>
+        <button type="button" className={`${btnGhost} text-red-700`} onClick={() => setConfirming(true)}>Delete</button>
       </div>
+      <p className="text-xs text-muted-foreground sm:col-span-2">Changes save as you type. Emails and calendar updates go when you press Close.</p>
+      {confirming && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
+          <div className={`${card} max-w-sm shadow-lg`}>
+            <p id="del-title" className="font-medium">Delete {f.title.trim() || "this lesson"}?</p>
+            <p className="mt-1 text-sm text-muted-foreground">This can't be undone. To keep a record instead, set its status to Cancelled.{current?.calendar_event_id ? " Its Google Calendar event stays; delete that in Calendar." : ""}</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" className={btnGhost} autoFocus onClick={() => setConfirming(false)}>Keep it</button>
+              <button type="button" className={`${btn} !bg-red-700`} onClick={() => void remove()}>Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
       <ErrorNote text={error} />
     </form>
   );
@@ -398,9 +442,13 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
     await supabase.from("skills").update({ status, lesson_id: status === "not_started" ? null : (s.lesson_id ?? lastLesson?.id ?? null) }).eq("id", s.id);
     await reload();
   }
+  async function setYears(s: Skill, years: number[]) {
+    await supabase.from("skills").update({ years }).eq("id", s.id);
+    await reload();
+  }
   async function addCatalogue(key: string) {
     const t = topicByKey.get(key)!;
-    await supabase.from("skills").insert({ student_id: studentId, subject: t.subject, strand: t.strand, title: t.title, topic_key: t.key, sort_order: TOPICS.indexOf(t) + 1 });
+    await supabase.from("skills").insert({ student_id: studentId, subject: t.subject, strand: t.strand, title: t.title, topic_key: t.key, sort_order: TOPICS.indexOf(t) + 1, years: TOPIC_YEARS[t.key] ?? [] });
     await reload();
   }
   async function addCustom(e: FormEvent) {
@@ -432,7 +480,7 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
                 const inLessons = topics.filter((x) => x.skill_id === s.id).map((x) => lessons.findIndex((l) => l.id === x.lesson_id) + 1).filter((n) => n > 0);
                 return (
                   <div key={s.id} className={open === s.id ? "col-span-full" : ""}>
-                    <TopicTile title={s.title} strand={`${STATUS_LABEL[s.status]}${inLessons.length ? ` · lesson ${[...inLessons].sort((a, b) => a - b).join(", ")}` : ""}`} {...t} quietUntried selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
+                    <TopicTile title={s.title} years={s.years} strand={`${STATUS_LABEL[s.status]}${inLessons.length ? ` · lesson ${[...inLessons].sort((a, b) => a - b).join(", ")}` : ""}`} {...t} quietUntried selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
                     {open === s.id && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-background p-2">
                         <span className="w-full text-xs text-muted-foreground">Where is he with this? {s.detail ? `(${s.detail})` : ""}</span>
@@ -440,6 +488,13 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
                           <button key={st} type="button" aria-pressed={s.status === st} onClick={() => void setStatus(s, st)}
                             className={`min-h-[44px] rounded-md border px-3 text-sm ${s.status === st ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{STATUS_LABEL[st]}</button>
                         ))}
+                        <span className="w-full text-xs text-muted-foreground">Which school years? (tap to change)</span>
+                        <span className="flex w-full flex-wrap gap-1" role="group" aria-label="School years">
+                          {[4, 5, 6, 7, 8].map((y) => { const on = s.years?.includes(y); return (
+                            <button key={y} type="button" aria-pressed={on} onClick={() => void setYears(s, on ? s.years.filter((x) => x !== y) : [...(s.years ?? []), y].sort((a, b) => a - b))}
+                              className={`min-h-[40px] min-w-[52px] rounded-md border px-2 text-sm font-medium ${on ? YEAR_CLASS[y] : "border-border bg-card text-muted-foreground"}`}>Year {y}</button>
+                          ); })}
+                        </span>
                         <button type="button" className="ml-auto min-h-[44px] px-2 text-xs text-red-700 underline" onClick={() => void remove(s)}>Remove tile</button>
                         {s.self_rating ? <span className="w-full text-xs text-muted-foreground">He says: {["Not yet", "Getting there", "Got it"][s.self_rating - 1]}</span> : null}
                       </div>
@@ -459,7 +514,7 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
             <>
               <p className="text-sm">Tap to add from the 11+ map:</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {missing.map((t) => <TopicTile key={t.key} title={t.title} strand={t.subject} pct={null} answered={0} rag="none" onClick={() => void addCatalogue(t.key)} />)}
+                {missing.map((t) => <TopicTile key={t.key} title={t.title} strand={t.subject} years={TOPIC_YEARS[t.key]} pct={null} answered={0} rag="none" onClick={() => void addCatalogue(t.key)} />)}
               </div>
             </>
           )}

@@ -152,7 +152,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
   if (!session || session.status === "ended") {
     return (
-      <Shell title={`Live lesson: ${w.title}`} back={back}>
+      <Shell title={`Live: ${w.title}`} back={back}>
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" className={btn} onClick={() => void start(false)}>Start live lesson with {name}</button>
           <button type="button" className={btnGhost} onClick={() => void start(true)}>Practice run</button>

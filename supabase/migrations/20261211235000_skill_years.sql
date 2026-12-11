@@ -1,0 +1,51 @@
+-- Year labels on topic tiles (Year 4 to 8), so William can pitch each topic at the right level.
+-- Defaults follow the English national curriculum (KS2 Years 4-6, KS3 Years 7-8); William can change any tile.
+-- Backup first: backup.skills_202612112350.
+alter table public.skills add column if not exists years smallint[] not null default '{}';
+update public.skills s set years = d.years
+  from (values
+  ('maths.mental', '{5,6,7,8}'::smallint[]),
+  ('maths.place-value', '{5,6}'::smallint[]),
+  ('maths.decimals', '{5,6}'::smallint[]),
+  ('maths.negatives', '{6,7}'::smallint[]),
+  ('maths.primes', '{5,6}'::smallint[]),
+  ('maths.hcf-lcm', '{6,7}'::smallint[]),
+  ('maths.powers', '{5,6,7}'::smallint[]),
+  ('maths.fractions-of', '{5,6}'::smallint[]),
+  ('maths.equivalent', '{5,6}'::smallint[]),
+  ('maths.fdp', '{6,7}'::smallint[]),
+  ('maths.percentages', '{6,7}'::smallint[]),
+  ('maths.ordering', '{5,6}'::smallint[]),
+  ('maths.ratio', '{6,7}'::smallint[]),
+  ('maths.proportion', '{6,7}'::smallint[]),
+  ('maths.algebra-one', '{6,7}'::smallint[]),
+  ('maths.algebra-two', '{7,8}'::smallint[]),
+  ('maths.sequences', '{6,7}'::smallint[]),
+  ('maths.polygons', '{5,6}'::smallint[]),
+  ('maths.triangles', '{5,6}'::smallint[]),
+  ('maths.angles', '{5,6,7}'::smallint[]),
+  ('maths.area', '{5,6,7}'::smallint[]),
+  ('maths.time', '{4,5}'::smallint[]),
+  ('maths.speed', '{7,8}'::smallint[]),
+  ('maths.mean', '{6,7}'::smallint[]),
+  ('maths.charts', '{5,6}'::smallint[]),
+  ('maths.probability', '{7,8}'::smallint[]),
+  ('reasoning.codes', '{5,6}'::smallint[]),
+  ('reasoning.spatial', '{5,6}'::smallint[]),
+  ('science.forces', '{5,7}'::smallint[]),
+  ('science.weight', '{5,7}'::smallint[]),
+  ('science.sound', '{4,7}'::smallint[]),
+  ('science.light', '{6,7}'::smallint[]),
+  ('science.electricity', '{6,7}'::smallint[]),
+  ('science.space', '{5,7}'::smallint[]),
+  ('science.materials', '{4,7}'::smallint[]),
+  ('science.mixtures', '{5,7}'::smallint[]),
+  ('science.living', '{4,6}'::smallint[]),
+  ('science.body', '{6,7}'::smallint[]),
+  ('science.plants', '{5,7}'::smallint[]),
+  ('science.enquiry', '{5,6,7,8}'::smallint[]),
+  ('interview.speaking', '{5,6}'::smallint[]),
+  ('interview.thinking', '{5,6}'::smallint[]),
+  ('english.writing', '{5,6,7,8}'::smallint[])
+  ) as d(topic_key, years)
+ where s.topic_key = d.topic_key and s.years = '{}';

@@ -171,8 +171,22 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
 }
 
 /** A topic tile, coloured by how he's doing on it. */
-export function TopicTile({ title, strand, pct, answered, rag, selected, order, onClick, small, quietUntried }: {
-  title: string; strand?: string; pct: number | null; answered: number; rag: "green" | "amber" | "red" | "none";
+/** Year 4 blue, 5 green, 6 yellow, 7 orange, 8 red: easier to harder, matching his school years. */
+export const YEAR_CLASS: Record<number, string> = {
+  4: "bg-sky-100 text-sky-900 border-sky-300", 5: "bg-emerald-100 text-emerald-900 border-emerald-300", 6: "bg-yellow-100 text-yellow-900 border-yellow-300",
+  7: "bg-orange-100 text-orange-900 border-orange-300", 8: "bg-red-100 text-red-900 border-red-300",
+};
+export function YearChips({ years, className = "" }: { years?: number[] | null; className?: string }) {
+  if (!years?.length) return null;
+  return (
+    <span className={`flex flex-wrap gap-1 ${className}`} aria-label={`Year ${years.join(" and ")}`}>
+      {[...years].sort((a, b) => a - b).map((y) => <span key={y} className={`rounded border px-1 text-[10px] font-semibold leading-4 ${YEAR_CLASS[y] ?? "bg-card"}`}>Y{y}</span>)}
+    </span>
+  );
+}
+
+export function TopicTile({ title, strand, pct, answered, rag, selected, order, onClick, small, quietUntried, years }: {
+  title: string; strand?: string; pct: number | null; answered: number; rag: "green" | "amber" | "red" | "none"; years?: number[] | null;
   selected?: boolean; order?: number; onClick?: () => void; small?: boolean;
   /** Don't add "not tried" to the subtitle (when the subtitle already says where he is). */
   quietUntried?: boolean;
@@ -183,6 +197,7 @@ export function TopicTile({ title, strand, pct, answered, rag, selected, order, 
       className={`relative rounded-md border text-left ${RAG_CLASS[rag]} ${small ? "px-2 py-1 text-xs" : "min-h-[72px] p-3 text-sm"} ${selected ? "ring-2 ring-primary" : ""} ${onClick ? "hover:ring-2 hover:ring-ring/40" : ""}`}>
       {order != null && <span className="absolute right-1 top-1 rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{order}</span>}
       <span className="block font-medium leading-tight">{title}</span>
+      {!small && <YearChips years={years} className="mt-1" />}
       {!small && <span className="mt-1 block text-xs opacity-75">{[strand, pct == null ? (quietUntried ? null : "not tried") : `${pct}% of ${answered}`].filter(Boolean).join(" · ")}</span>}
     </Tag>
   );

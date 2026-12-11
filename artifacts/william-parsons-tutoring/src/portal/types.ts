@@ -26,6 +26,8 @@ export type Skill = {
   id: string; student_id: string; subject: string; strand: string; title: string; detail: string | null;
   sort_order: number; status: SkillStatus; self_rating: number | null; lesson_id: string | null; updated_at: string;
   topic_key: string | null;
+  /** School years this topic is taught in (4-8), for pitching it at his level. */
+  years: number[];
 };
 
 export type LessonTopic = { lesson_id: string; skill_id: string; position: number };
