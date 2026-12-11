@@ -715,9 +715,9 @@ function SentGames({ studentId }: { studentId: string }) {
 
 /** Live lessons and practice runs, newest first, each with its summary. */
 function LiveLessons({ studentId }: { studentId: string }) {
-  const [rows, setRows] = useState<{ id: string; assignment_id: string; practice: boolean; status: string; created_at: string }[]>([]);
+  const [rows, setRows] = useState<{ id: string; assignment_id: string; practice: boolean; status: string; created_at: string; undone_at: string | null }[]>([]);
   useEffect(() => {
-    supabase.from("live_sessions").select("id, assignment_id, practice, status, created_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(20)
+    supabase.from("live_sessions").select("id, assignment_id, practice, status, created_at, undone_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(20)
       .then(({ data }) => setRows((data as typeof rows | null) ?? []));
   }, [studentId]);
   if (!rows.length) return null;
@@ -728,7 +728,7 @@ function LiveLessons({ studentId }: { studentId: string }) {
         {rows.map((r) => (
           <li key={r.id}>
             <Link href={r.status === "live" ? `/tutor/${studentId}/live/${r.assignment_id}` : `/tutor/${studentId}/lesson/${r.id}`} className="inline-flex min-h-[44px] items-center text-primary underline">
-              {new Date(r.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {r.practice ? "practice run" : "lesson"} · {r.status === "live" ? "running now, open console" : "summary"}
+              {new Date(r.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {r.practice ? (r.undone_at ? "practice run (undone)" : "practice run") : "lesson"} · {r.status === "live" ? "running now, open console" : "summary"}
             </Link>
           </li>
         ))}

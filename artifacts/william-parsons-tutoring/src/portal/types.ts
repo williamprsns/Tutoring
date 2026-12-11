@@ -65,6 +65,8 @@ export type LiveSession = {
   general_notes: string; visual: ShownVisual | null; game: string | null; pen: boolean;
   /** Order of the sections on his screen; null = the default order. */
   layout: string[] | null;
+  /** A practice run William took back off the record (kept, not deleted). */
+  undone_at: string | null;
 };
 /** A visual on the pupil's screen: what to draw, and whether the working is filled in. */
 export type ShownVisual = { id?: string; title: string; kind: string; params: Record<string, unknown>; reveal?: boolean };

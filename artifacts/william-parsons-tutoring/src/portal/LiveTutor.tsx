@@ -153,12 +153,11 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   if (!session || session.status === "ended") {
     return (
       <Shell title={`Live lesson: ${w.title}`} back={back}>
-        <HowItWorks name={name} open />
         <div className="mt-4 flex flex-wrap gap-3">
           <button type="button" className={btn} onClick={() => void start(false)}>Start live lesson with {name}</button>
-          <button type="button" className={btnGhost} onClick={() => void start(true)}>Practice run (nothing saved to his record)</button>
+          <button type="button" className={btnGhost} onClick={() => void start(true)}>Practice run</button>
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions. For a practice run, open "View as {name}" in a second tab and press Join there.</p>
+        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions. Practice run: open "View as {name}" in a second tab and press Join. It saves to his record like a real lesson, and you can undo it from its summary.</p>
         <ErrorNote text={error} />
         {past.length > 0 && (
           <section className="mt-6">
@@ -167,7 +166,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
               {past.map((s) => (
                 <li key={s.id}><Link href={`/tutor/${studentId}/lesson/${s.id}`} className={`${card} flex min-h-[44px] items-center justify-between hover:border-ring`}>
                   <span>{new Date(s.created_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                  <span className="text-sm text-muted-foreground">{s.practice ? "Practice run" : "Lesson"} · summary →</span>
+                  <span className="text-sm text-muted-foreground">{s.practice ? (s.undone_at ? "Practice run (undone)" : "Practice run") : "Lesson"} · summary →</span>
                 </Link></li>
               ))}
             </ul>
@@ -262,7 +261,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         onShow={(vis) => void update({ visual: vis })} onSaved={loadVisuals} tool={presence?.tool ?? null} />
 
       <section className={card} aria-label="Mark and note">
-        <p className="mb-2 text-sm font-medium">Mark Q{idx + 1}{session.practice ? " (practice: stays in this run)" : ""}</p>
+        <p className="mb-2 text-sm font-medium">Mark Q{idx + 1}{session.practice ? " (practice run)" : ""}</p>
         <div className="flex gap-1" role="group" aria-label={`Mark question ${idx + 1}`}>
           {(["red", "amber", "green"] as Rag[]).map((x) => (
             <button key={x} type="button" aria-pressed={rag === x} onClick={() => void saveRag(q.id, rag === x ? null : x)}
@@ -326,7 +325,6 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         <p className="mt-1 text-xs text-muted-foreground">It plays inside his lesson page. Move it up or down with "His screen" above.</p>
       </section>
 
-      <HowItWorks name={name} />
     </div>
   );
 
@@ -526,25 +524,6 @@ function AddQuestion({ w, assignmentId, keyMap, onAdded }: { w: Assignment; assi
   );
 }
 
-function HowItWorks({ name, open = false }: { name: string; open?: boolean }) {
-  return (
-    <details className={card} open={open}>
-      <summary className="min-h-[44px] cursor-pointer py-2 font-medium">How a live lesson works</summary>
-      <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm">
-        <li>Start the lesson here. A green "Join" button appears on {name}'s dashboard, and his screen then follows yours. His screen shows on the left of yours, live.</li>
-        <li>The status line tells you what he's doing: looking at the question, typing, which option he's selected, or that he's left the lesson page.</li>
-        <li>Every question starts at Core. The clock on both screens counts up from when it appears; hide it from him if it's making him rush. Tick "Pen and paper allowed" to show him the green label.</li>
-        <li>Let him think aloud first. Wait at least five seconds before saying anything, then ask "talk me through it".</li>
-        <li>If he's stuck, show one hint at a time, or put a visual on his screen. Visuals show blanks until you press "Show working". If he's still stuck, switch to Steps.</li>
-        <li>If he gets it right and quickly, try Challenge on the same question, or start the next question at Challenge.</li>
-        <li>Every answer he sends is listed with its time, and none are overwritten, so you see wrong-then-right.</li>
-        <li>Mark each question red, amber or green, and write a note. "Share with him" puts it on his screen at once; unshared notes stay private. Use General lesson notes for anything about the whole lesson.</li>
-        <li>You can add a new question or put a game on his screen at any time.</li>
-        <li>End the lesson when you're done. You get a summary of everything; he gets a "Lesson complete" screen with his stars and the notes you shared. A practice run never touches his record.</li>
-      </ol>
-    </details>
-  );
-}
 
 /** William reorders what ZiChen sees under the question header. Changes reach his screen within a few seconds. */
 function ScreenOrder({ layout, visualOn, gameOn, save }: { layout: string[] | null; visualOn: boolean; gameOn: boolean; save: (layout: string[] | null) => Promise<unknown> }) {

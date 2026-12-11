@@ -134,7 +134,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
                 {nextTopics.map((t) => <li key={t} className="rounded-full border border-border bg-background px-3 py-1 text-sm">{t}</li>)}
               </ul>
             )}
-            {next.meet_url && <a href={next.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium !text-primary-foreground !no-underline">Join the lesson</a>}
+            {next.mode === "in_person" && next.location && <p className="mt-3 text-sm"><span className="font-medium">Where:</span> {next.location}</p>}
+            {next.mode !== "in_person" && next.meet_url && <a href={next.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium !text-primary-foreground !no-underline">{/meet\.google\.com/.test(next.meet_url) ? "Join the lesson on Google Meet" : "Join the lesson"}</a>}
           </div>
         ) : <p className={`${card} text-sm text-muted-foreground`}>Nothing booked yet.</p>}
         {lastDone?.homework && <p className="mt-2 text-sm"><span className="font-medium">Before next time:</span> {lastDone.homework}</p>}

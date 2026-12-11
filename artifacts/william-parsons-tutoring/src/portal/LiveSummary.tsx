@@ -79,7 +79,7 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
     <Shell back={back}>
       <h1 className="text-2xl font-semibold">Lesson summary</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        {w.title} · {s.practice ? "Practice run (not on his record)" : "Live lesson"} · {new Date(s.created_at).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}{mins != null ? ` · ${mins} min` : ""}
+        {w.title} · {s.practice ? (s.undone_at ? "Practice run (undone, not on his record)" : "Practice run (on his record)") : "Live lesson"} · {new Date(s.created_at).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}{mins != null ? ` · ${mins} min` : ""}
       </p>
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         <span className={`${card} py-2`}>{right} right of {lastPerKey.length} answered</span>
@@ -91,7 +91,15 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
         <button type="button" className={btnGhost} onClick={async () => { await navigator.clipboard.writeText(asText()); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? "Copied ✓" : "Copy as text"}</button>
         <button type="button" className={btnGhost} onClick={() => window.print()}>Print</button>
         <Link href={`/tutor/${studentId}/live/${w.id}`} className={btnGhost}>Back to the live console</Link>
+        {s.practice && (
+          <button type="button" className={`${btnGhost} ${s.undone_at ? "" : "text-red-700"}`} onClick={async () => {
+            const undone_at = s.undone_at ? null : new Date().toISOString();
+            const { error } = await supabase.from("live_sessions").update({ undone_at }).eq("id", s.id);
+            if (!error) setS({ ...s, undone_at });
+          }}>{s.undone_at ? "Put this practice run back on his record" : "Undo this practice run"}</button>
+        )}
       </div>
+      {s.practice && <p className="mt-2 text-xs text-muted-foreground">{s.undone_at ? "Undone: his scores and insights ignore this run. Nothing was deleted, so you can put it back." : "This run counts in his scores and insights, like a real lesson. Undo takes it off his record."}</p>}
 
       <section className={`${card} mt-4`}>
         <h2 className="font-medium">General notes</h2>
