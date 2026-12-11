@@ -74,6 +74,16 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     setLoaded(true);
   }
   useEffect(() => { void load(); }, [uid]);
+  // Keep his dashboard up to date without a reload: anything William changes (lesson name, time, Meet link,
+  // topics, new work, games sent) shows within a few seconds, and straight away when he comes back to the tab.
+  useEffect(() => {
+    if (!uid) return;
+    const refresh = () => { if (!document.hidden) void load(); };
+    const t = setInterval(refresh, 4000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
+  }, [uid]);
 
   const now = new Date().toISOString();
   const next = lessons.find((l) => l.ends_at >= now && l.status === "scheduled");

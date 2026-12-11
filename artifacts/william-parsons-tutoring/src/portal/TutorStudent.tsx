@@ -137,6 +137,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
           <p className="text-sm text-muted-foreground">{fmtWhen(lesson.starts_at)}{lesson.notified_at ? " · email sent" : ""}{lesson.reminded_at ? " · reminder sent" : ""}</p>
         </div>
         <span className="flex gap-1">
+          {lesson.meet_url && <a href={lesson.meet_url} target="_blank" rel="noopener noreferrer" className={`${btn} !no-underline`}>Join Meet</a>}
           <button type="button" className={btnGhost} onClick={() => setPicking(!picking)} aria-expanded={picking}>{picking ? "Done" : "Topics"}</button>
           <button type="button" className={btnGhost} onClick={onEdit}>Edit</button>
         </span>
