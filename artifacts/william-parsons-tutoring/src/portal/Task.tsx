@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, Attempt, QuestionNote } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
+import { Pic } from "./Pic";
 
 /** Marks answers the same way the server's submit_attempt does (used in the tutor's preview). */
 function markLocal(w: Assignment, key: Record<string, string>, answers: Record<string, string>) {
@@ -184,6 +185,7 @@ function Quiz({ w, last, onDone, preview = false, homeHref }: { w: Assignment; l
             return (
               <li key={q.id} className={card}>
                 <p className="whitespace-pre-line text-sm">{i + 1}. {q.prompt}</p>
+                <Pic spec={q.pic} className="max-h-24 w-auto" />
                 <p className="mt-1 text-sm">Your answer: {answers[q.id] || "(blank)"} {m?.correct === true ? "✅" : m?.correct === false ? `❌ The answer is ${m.answer}` : "(William will mark this)"}</p>
                 {notes[q.id]?.note && <p className="mt-2 rounded-md bg-background px-3 py-2 text-sm"><span className="font-medium">William: </span>{notes[q.id].note}</p>}
               </li>
@@ -223,6 +225,7 @@ function Quiz({ w, last, onDone, preview = false, homeHref }: { w: Assignment; l
           <li key={q.id} className={card}>
             <p className="whitespace-pre-line">{i + 1}. {q.prompt}{q.marks && q.marks > 1 ? <span className="text-sm text-muted-foreground"> ({q.marks} marks)</span> : null}</p>
             {q.image && <img src={q.image} alt="" className="mt-2 max-h-64 rounded" />}
+            <Pic spec={q.pic} />
             {q.type === "choice" && q.options ? (
               <div className="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={`Question ${i + 1}`}>
                 {q.options.map((o) => (

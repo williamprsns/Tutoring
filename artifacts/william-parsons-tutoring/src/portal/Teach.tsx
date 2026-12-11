@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import type { Assignment, Attempt, QuestionNote } from "./types";
-import { card, Loading, Shell } from "./ui";
+import { Link } from "wouter";
+import { btnGhost, card, Loading, Shell } from "./ui";
 import { topicTitle } from "./data";
+import { Pic } from "./Pic";
 
 type Rag = "red" | "amber" | "green";
 const RAG_STYLE: Record<Rag, string> = {
@@ -90,6 +92,7 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
         <span className="flex items-center gap-3">
           {inProgress && <button type="button" onClick={jump} className="min-h-[40px] rounded-md border border-primary px-3 text-sm text-primary">Jump to Q{currentIdx + 1}</button>}
           <span className="text-muted-foreground">{Object.values(notes).filter((n) => n.rag).length}/{w.questions.length} marked</span>
+          <Link href={`/tutor/${studentId}/live/${assignmentId}`} className={btnGhost}>Run as a live lesson</Link>
         </span>
       </div>
 
@@ -105,6 +108,7 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
                 <div className="min-w-0">
                   <p className="mb-1 text-xs text-muted-foreground">{topicTitle(q.topic)}{q.marks && q.marks > 1 ? ` · ${q.marks} marks` : ""}</p>
                   <p className="whitespace-pre-line">{i + 1}. {q.prompt}</p>
+                  <Pic spec={q.pic} />
                   {q.options && <p className="mt-1 text-sm text-muted-foreground">{q.options.join(" · ")}</p>}
                   <p className="mt-2 text-sm"><span className="text-muted-foreground">Answer:</span> <span className="font-medium">{key[q.id] ?? "(you mark)"}</span></p>
                   <p className="text-sm">

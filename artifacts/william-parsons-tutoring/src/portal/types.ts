@@ -36,7 +36,12 @@ export type TopicStat = {
 
 export type QuestionNote = { assignment_id: string; question_id: string; rag: "red" | "amber" | "green" | null; note: string; updated_at: string };
 
-export type Question = { id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string };
+/** One version of a question: the core one, or its easier "steps" or harder "challenge" version. */
+export type QVersion = { prompt: string; type: "choice" | "number" | "text"; options?: string[]; hints?: string[]; pic?: string };
+export type Question = {
+  id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string;
+  hints?: string[]; pic?: string; steps?: QVersion; challenge?: QVersion;
+};
 
 export type Assignment = {
   id: string; student_id: string; kind: AssignmentKind; subject: string | null; title: string; instructions: string | null;
@@ -49,3 +54,16 @@ export type Attempt = {
   answers: Record<string, string>; marked: Record<string, { correct: boolean | null; answer: string }> | null;
   score: number | null; max_score: number | null; seconds_taken: number | null; timings: Record<string, number>;
 };
+
+export type Variant = "core" | "steps" | "challenge";
+
+export type LiveSession = {
+  id: string; student_id: string; assignment_id: string; lesson_id: string | null; question_id: string; variant: Variant;
+  hints_shown: number; question_started_at: string; timer_visible: boolean; status: "live" | "ended"; practice: boolean;
+  created_at: string; updated_at: string; ended_at: string | null;
+};
+export type LiveResponse = {
+  session_id: string; question_key: string; topic_key: string | null; draft: string; answer: string | null;
+  correct: boolean | null; ms: number | null; submitted_at: string | null; updated_at: string;
+};
+export type LiveNote = { session_id: string; question_key: string; body: string; shared: boolean; updated_at: string };

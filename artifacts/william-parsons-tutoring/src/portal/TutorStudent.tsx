@@ -152,7 +152,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
           {lessonWork.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-2">
               <span>{w.title}<span className="text-muted-foreground"> · {w.kind === "timed_test" ? "timed test" : w.kind === "practice" ? "questions" : w.kind} · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "set"}</span></span>
-              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className={btnGhost}>Teach</Link>}
+              {(w.kind === "practice" || w.kind === "timed_test") && <span className="flex gap-2"><Link href={`/tutor/${lesson.student_id}/live/${w.id}`} className={btnGhost}>Live</Link><Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className={btnGhost}>Teach</Link></span>}
             </li>
           ))}
         </ul>
@@ -406,7 +406,7 @@ function Work({ studentId, work, attempts, lessons, reload }: { studentId: strin
               </details>
             )}
             <div className="mt-2 flex flex-wrap gap-2">
-              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${studentId}/teach/${w.id}`} className={btn}>Teach / review</Link>}
+              {(w.kind === "practice" || w.kind === "timed_test") && <><Link href={`/tutor/${studentId}/live/${w.id}`} className={btn}>Live lesson</Link><Link href={`/tutor/${studentId}/teach/${w.id}`} className={btnGhost}>Teach / review</Link></>}
               {w.status === "done" && <button type="button" className={btnGhost} onClick={async () => { await supabase.from("assignments").update({ status: "set", completed_at: null }).eq("id", w.id); await reload(); }}>Set again</button>}
               <button type="button" className="ml-auto min-h-[44px] px-2 text-xs text-red-700 underline" onClick={async () => { if (window.confirm("Delete this work and its results?")) { await supabase.from("assignments").delete().eq("id", w.id); await reload(); } }}>Delete</button>
             </div>

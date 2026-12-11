@@ -6,6 +6,8 @@ import { TutorStudent } from "./TutorStudent";
 import { StudentHome } from "./StudentHome";
 import { Task } from "./Task";
 import { Teach } from "./Teach";
+import { LiveTutor } from "./LiveTutor";
+import { LivePupil } from "./LivePupil";
 
 /** The signed-in side of the tutoring site, mounted at /portal. */
 export function PortalApp() {
@@ -29,7 +31,9 @@ function Routes() {
         ) : profile.role === "tutor" ? (
           <Switch>
             <Route path="/tutor/:id/as">{(p) => <StudentHome key={p.id} studentId={p.id} preview />}</Route>
+            <Route path="/tutor/:id/as/live">{(p) => <LivePupil key={p.id} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/as/task/:wid">{(p) => <Task key={p.wid} id={p.wid} studentId={p.id} preview />}</Route>
+            <Route path="/tutor/:id/live/:wid">{(p) => <LiveTutor key={p.wid} studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id/teach/:wid">{(p) => <Teach studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id">{(p) => <TutorStudent id={p.id} />}</Route>
             <Route path="/tutor" component={TutorHome} />
@@ -37,6 +41,7 @@ function Routes() {
           </Switch>
         ) : (
           <Switch>
+            <Route path="/live">{() => <LivePupil />}</Route>
             <Route path="/task/:id">{(p) => <Task id={p.id} />}</Route>
             <Route path="/">{() => <StudentHome />}</Route>
             <Route><Redirect to="/" /></Route>

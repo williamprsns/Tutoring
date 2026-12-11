@@ -32,6 +32,18 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const [rounds, setRounds] = useState<RoundRow[]>([]);
   const [showLater, setShowLater] = useState(false);
   const { stats } = useTopicStats(uid ?? "");
+  const [liveNow, setLiveNow] = useState(false);
+
+  // A live lesson William has started: show a big "Join" button. (In preview, his practice runs.)
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    const check = () => supabase.from("live_sessions").select("id").eq("student_id", uid).eq("status", "live").eq("practice", preview).limit(1)
+      .then(({ data }) => { if (alive) setLiveNow(!!(data as unknown[] | null)?.length); });
+    void check();
+    const t = setInterval(() => { if (!document.hidden) void check(); }, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [uid, preview]);
 
   async function load() {
     if (!profile) return;
@@ -85,6 +97,12 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     <Shell back={shellBack}>
       {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">This is {profile?.display_name.split(" ")[0] || "the pupil"}'s dashboard exactly as he sees it, and everything works: tasks, tests, games and ratings. Nothing you do here is saved to his record.</p>}
       <h1 className="text-2xl font-semibold">Hi {profile?.display_name.split(" ")[0]}!</h1>
+      {liveNow && (
+        <Link href={preview ? `/tutor/${uid}/as/live` : "/live"} className="mt-4 flex min-h-[56px] items-center justify-between gap-3 rounded-md border-2 border-emerald-500 bg-emerald-50 px-4 py-3 text-emerald-950 !no-underline hover:bg-emerald-100">
+          <span><span className="mr-2 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" aria-hidden /><span className="font-medium">William has started your live lesson</span></span>
+          <span className="font-medium">Join →</span>
+        </Link>
+      )}
       <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} preview={preview} back={home} /></div>
 
       <section className="mt-6">
