@@ -6,7 +6,19 @@
 //   create   -> { calendar_url, meet_url }         create (or update) the lesson's event; online = new Meet link
 //   invite   -> { invited: email }                 add the parent to the event; Google emails them the invite
 // GET ?code&state: Google sends William back here after Allow; we keep the refresh token in private.app_secrets.
-import { admin, cors, json, secret, tutorFrom } from "../_shared/mail.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import { admin, cors, json, secret } from "../_shared/mail.ts";
+
+/** Is the caller the tutor? The database checks their session itself (row-level security), so a forged or pupil token gets nothing. */
+async function isTutor(req: Request): Promise<boolean> {
+  const auth = req.headers.get("Authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return false;
+  const key = Deno.env.get("SUPABASE_ANON_KEY")!;
+  const user = createClient(Deno.env.get("SUPABASE_URL")!, key, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+  // visuals is tutor-only (RLS: private.is_tutor()); a pupil or a bad token reads nothing.
+  const { data, error } = await user.from("visuals").select("id").limit(1);
+  return !error && (data?.length ?? 0) > 0;
+}
 
 const SELF = "https://vhnbnayygcvmwdxijgik.supabase.co/functions/v1/lesson-calendar";
 const SCOPE = "https://www.googleapis.com/auth/calendar.events";
@@ -64,7 +76,7 @@ Deno.serve(async (req) => {
   }
 
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  if (!(await tutorFrom(req, db))) return json({ error: "Only the tutor can do this." }, 403);
+  if (!(await isTutor(req))) return json({ error: "Only the tutor can do this." }, 403);
   const { action, lesson_id } = await req.json().catch(() => ({}));
 
   if (action === "status") {
