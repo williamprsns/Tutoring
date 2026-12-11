@@ -49,3 +49,4 @@ Thumbs.db
 .local/
 supabase/seed/*.sql
 __pycache__/
+supabase/seed/baseline_variants.py
