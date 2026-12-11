@@ -55,6 +55,8 @@
   const P = new URLSearchParams(location.search);
   const PREVIEW = P.get("preview") === "1";
   const BACK = /^\/(?!\/)/.test(P.get("back") || "") ? P.get("back") : "/portal";
+  // Inside a live lesson the game sits in a box on his lesson page, so there's no "back" to go to.
+  const EMBEDDED = window.self !== window.top;
   async function post(table, rows) {
     const s = session();
     if (PREVIEW || !s || !rows.length) return false;
@@ -98,7 +100,7 @@
     const bestKey = `tutor-game-best-${cfg.set}`;
     let bestScore = Number(localStorage.getItem(bestKey) || 0), bestFromAccount = false;
     const best = () => bestScore;
-    const backLink = `<a class="back" href="${BACK}">← ${PREVIEW ? "Back to his dashboard" : "My dashboard"}</a>`;
+    const backLink = EMBEDDED ? "" : `<a class="back" href="${BACK}">← ${PREVIEW ? "Back to his dashboard" : "My dashboard"}</a>`;
     const previewNote = PREVIEW ? `<p class="note">Preview: this plays exactly as it does for him, but nothing is saved.</p>` : "";
 
     function intro() {
@@ -192,7 +194,7 @@
           <p class="tip" id="saved">${PREVIEW ? "Preview: nothing was saved." : signedIn ? "Saving…" : `Not saved. <a href="/portal/login">Sign in</a> first so William can see your progress.`}</p>
           ${missed.length ? `<p><b>Learn from these:</b></p><ol>${missed.map((m) => `<li>${m.q}<br><span class="bad">You: ${escH(m.given) || "(blank)"}</span> · <span class="good">Answer: ${m.a}</span><div class="tip">${m.tip || ""}</div></li>`).join("")}</ol>` : "<p class='good'>No mistakes. Brilliant!</p>"}
           <button class="main" id="again">Play again</button>
-          <a class="main link" href="${BACK}">${PREVIEW ? "Back to his dashboard" : "Back to my dashboard"}</a></div>`;
+          ${EMBEDDED ? "" : `<a class="main link" href="${BACK}">${PREVIEW ? "Back to his dashboard" : "Back to my dashboard"}</a>`}</div>`;
         root.querySelector("#again").onclick = play;
         // Only say "saved" once the database has actually said yes.
         if (!PREVIEW && signedIn) Promise.all(saves).then(() => {

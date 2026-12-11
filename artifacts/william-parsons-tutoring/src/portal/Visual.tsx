@@ -114,13 +114,16 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
           <p className="mb-1 text-center text-sm">Whole bar: {total != null ? u(total) : <Blank show={r}>{each != null ? u(each * parts) : "?"}</Blank>}</p>
           <div className="flex">
             {Array.from({ length: parts }, (_, i) => (
-              <div key={i} className={`flex h-12 flex-1 items-center justify-center border border-foreground/60 text-sm ${i < shaded ? "bg-sky-300" : "bg-card"} ${groups.length && i === groups[0] ? "ml-2" : ""}`}>
+              <div key={i} className={`flex h-12 flex-1 items-center justify-center border border-foreground/60 text-sm ${groups.length ? (i < groups[0] ? "bg-sky-200" : "bg-amber-200") : i < shaded ? "bg-sky-300" : "bg-card"} ${groups.length && i === groups[0] ? "ml-2" : ""}`}>
                 {each != null ? <Blank show={r}>{u(each)}</Blank> : ""}
               </div>
             ))}
           </div>
-          <p className="mt-1 text-sm">Shaded ({shaded} of {parts} boxes): {sv != null ? u(sv) : <Blank show={r}>{each != null ? u(each * shaded) : "?"}</Blank>}</p>
-          {groups.length > 0 && <p className="text-sm text-muted-foreground">Groups: {groups.join(" : ")}</p>}
+          {groups.length > 0 ? (
+            <p className="mt-1 text-sm">{groups.map((gn, gi) => <span key={gi} className="mr-4">{gi === 0 ? "🟦" : "🟨"} {gn} part{gn > 1 ? "s" : ""}: <Blank show={r}>{each != null ? u(each * gn) : "?"}</Blank></span>)}</p>
+          ) : (
+            <p className="mt-1 text-sm">Shaded ({shaded} of {parts} boxes): {sv != null ? u(sv) : <Blank show={r}>{each != null ? u(each * shaded) : "?"}</Blank>}</p>
+          )}
         </div>
       );
     }
@@ -162,9 +165,9 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       const n = num(p.num), d = num(p.den), g = num(p.group, 1);
       return (
         <div>
-          <div className="flex max-w-xl flex-wrap">
+          <div className="flex max-w-xl gap-0">
             {Array.from({ length: d }, (_, i) => (
-              <div key={i} className={`h-10 border border-foreground/40 ${i < n ? "bg-sky-300" : "bg-card"} ${r && (i + 1) % g === 0 && i + 1 < d ? "mr-2 border-r-4 border-r-sky-900" : ""}`} style={{ width: `${Math.max(100 / d, 3)}%` }} />
+              <div key={i} className={`h-12 min-w-0 flex-1 border-y border-l border-foreground/40 last:border-r ${i < n ? "bg-sky-300" : "bg-card"} ${r && (i + 1) % g === 0 && i + 1 < d ? "!border-r-4 !border-r-sky-900" : ""}`} />
             ))}
           </div>
           <p className="mt-2 text-lg"><Frac n={n} d={d} /> = <Blank show={r}><Frac n={n / g} d={d / g} /></Blank> {r && <span className="text-sm text-muted-foreground">(groups of {g})</span>}</p>
@@ -267,28 +270,44 @@ function NumberLine({ p, r }: { p: P; r: boolean }) {
   const start = num(p.start), end = num(p.end), step = num(p.step, 1) || 1, vertical = !!p.vertical;
   const marks = arr<{ at: number; label: string } | number>(p.marks).map((m) => (typeof m === "object" ? m : { at: Number(m), label: fmt(Number(m)) }));
   const gap = arr<number>(p.gap), find = arr<number>(p.find);
-  const L = 520, pad = 40, pos = (v: number) => pad + ((v - start) / (end - start)) * L;
   const ticks: number[] = []; for (let v = start; v <= end + 1e-9; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
-  const g = (
-    <g>
-      <line x1={pad} y1={60} x2={pad + L} y2={60} stroke="currentColor" strokeWidth={2} />
-      {ticks.map((t) => <g key={t}><line x1={pos(t)} y1={54} x2={pos(t)} y2={66} stroke="currentColor" /><text x={pos(t)} y={84} textAnchor="middle" fontSize={12} fill="currentColor">{t < 0 ? `−${fmt(-t)}` : fmt(t)}</text></g>)}
-      {start < 0 && end > 0 && <line x1={pos(0)} y1={46} x2={pos(0)} y2={74} stroke="currentColor" strokeWidth={3} />}
-      {marks.map((m, i) => <g key={i}><circle cx={pos(m.at)} cy={60} r={6} fill="#0284c7" /><text x={pos(m.at)} y={i % 2 ? 108 : 36} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">{m.label}</text></g>)}
-      {gap.length === 2 && <g><path d={`M${pos(gap[0])},${118} L${pos(gap[0])},${126} L${pos(gap[1])},${126} L${pos(gap[1])},${118}`} fill="none" stroke="#b45309" strokeWidth={2} />
-        <text x={(pos(gap[0]) + pos(gap[1])) / 2} y={144} textAnchor="middle" fontSize={14} fill="#b45309">{r ? `${fmt(Math.abs(gap[1] - gap[0]))} apart` : "how far apart?"}</text>
-        {start < 0 && end > 0 && r && <text x={(pos(gap[0]) + pos(0)) / 2} y={160} textAnchor="middle" fontSize={12} fill="#b45309">{fmt(Math.abs(gap[0]))} to zero, then {fmt(Math.abs(gap[1]))} more</text>}</g>}
-      {find.length === 2 && <text x={pad + L / 2} y={144} textAnchor="middle" fontSize={14} fill="#b45309">{r ? `Nearer ${fmt(Math.abs(marks[0]?.at - find[0]) < Math.abs(marks[0]?.at - find[1]) ? find[0] : find[1])}` : `Is it nearer ${fmt(find[0])} or ${fmt(find[1])}?`}</text>}
-    </g>
-  );
+  const every = ticks.length > 7 ? Math.ceil(ticks.length / 6) : 1; // label at most about six ticks
+  const lab = (t: number) => (t < 0 ? `−${fmt(-t)}` : fmt(t));
+  const zero = start < 0 && end > 0;
+  const note = gap.length === 2
+    ? (r ? `${fmt(Math.abs(gap[1] - gap[0]))} apart${zero ? `: ${fmt(Math.abs(gap[0]))} up to zero, then ${fmt(Math.abs(gap[1]))} more` : ""}` : "How far apart are they?")
+    : find.length === 2 ? (r ? `Nearer ${fmt(Math.abs((marks[0]?.at ?? 0) - find[0]) < Math.abs((marks[0]?.at ?? 0) - find[1]) ? find[0] : find[1])}` : `Is it nearer ${fmt(find[0])} or ${fmt(find[1])}?`) : "";
   if (vertical) {
+    // A thermometer: bottom to top, numbers on the left, marks labelled on the right. Text stays upright.
+    const H = 360, top = 16, pos = (v: number) => top + H - ((v - start) / (end - start)) * H;
     return (
-      <svg viewBox={`0 0 200 ${L + 2 * pad}`} height={360} className="max-w-full" role="img" aria-label={`Vertical number line from ${start} to ${end}`}>
-        <g transform={`translate(30, ${L + 2 * pad}) rotate(-90)`}>{g}</g>
-      </svg>
+      <div>
+        <svg viewBox={`0 0 300 ${H + 2 * top}`} width={300} className="h-auto max-w-full" role="img" aria-label={`Vertical number line from ${lab(start)} to ${lab(end)}`}>
+          <line x1={70} y1={pos(start)} x2={70} y2={pos(end)} stroke="currentColor" strokeWidth={3} />
+          {ticks.map((t, i) => <g key={t}><line x1={62} y1={pos(t)} x2={78} y2={pos(t)} stroke="currentColor" strokeWidth={t === 0 ? 4 : 1.5} />
+            {i % every === 0 || t === 0 ? <text x={54} y={pos(t) + 6} textAnchor="end" fontSize={17} fill="currentColor" fontWeight={t === 0 ? 700 : 400}>{lab(t)}</text> : null}</g>)}
+          {gap.length === 2 && <path d={`M100,${pos(gap[0])} H112 V${pos(gap[1])} H100`} fill="none" stroke="#b45309" strokeWidth={3} />}
+          {marks.map((m, i) => <g key={i}><circle cx={70} cy={pos(m.at)} r={8} fill="#0284c7" /><text x={124} y={pos(m.at) + 6} fontSize={17} fontWeight={600} fill="currentColor">{m.label}</text></g>)}
+        </svg>
+        {note && <p className="mt-1 text-lg font-medium text-amber-800">{note}</p>}
+      </div>
     );
   }
-  return <svg viewBox={`0 0 ${L + 2 * pad} 170`} width={L + 2 * pad} className="max-w-full" role="img" aria-label={`Number line from ${start} to ${end}`}>{g}</svg>;
+  const L = 330, pad = 34, pos = (v: number) => pad + ((v - start) / (end - start)) * L;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${L + 2 * pad} 150`} width={L + 2 * pad} className="h-auto max-w-full" role="img" aria-label={`Number line from ${lab(start)} to ${lab(end)}`}>
+        <line x1={pad} y1={86} x2={pad + L} y2={86} stroke="currentColor" strokeWidth={3} />
+        {ticks.map((t, i) => <g key={t}><line x1={pos(t)} y1={78} x2={pos(t)} y2={94} stroke="currentColor" strokeWidth={t === 0 ? 4 : 1.5} />
+          {i % every === 0 || t === 0 ? <text x={pos(t)} y={120} textAnchor="middle" fontSize={15} fill="currentColor">{lab(t)}</text> : null}</g>)}
+        {gap.length === 2 && <path d={`M${pos(gap[0])},134 V142 H${pos(gap[1])} V134`} fill="none" stroke="#b45309" strokeWidth={3} />}
+        {marks.map((m, i) => <g key={i}><circle cx={pos(m.at)} cy={86} r={8} fill="#0284c7" />
+          {marks.length > 1 && <line x1={pos(m.at)} y1={86} x2={pos(m.at)} y2={22 + (i % 3) * 20} stroke="#0284c7" strokeWidth={1} strokeDasharray="2 2" />}
+          <text x={Math.min(Math.max(pos(m.at), 40), L + 2 * pad - 40)} y={18 + (i % 3) * 20} textAnchor="middle" fontSize={16} fontWeight={700} fill="currentColor">{m.label}</text></g>)}
+      </svg>
+      {note && <p className="mt-1 text-lg font-medium text-amber-800">{note}</p>}
+    </div>
+  );
 }
 
 const primeFactors = (n: number) => { const f: number[] = []; let x = n; for (let d = 2; d * d <= x; d++) while (x % d === 0) { f.push(d); x /= d; } if (x > 1) f.push(x); return f; };
@@ -312,7 +331,8 @@ function Venn({ a, b, r }: { a: number; b: number; r: boolean }) {
         <text x={180} y={110} textAnchor="middle" fontSize={15} fontWeight={700} fill="currentColor">{r ? list(both) : "?"}</text>
         <text x={265} y={110} textAnchor="middle" fontSize={15} fill="currentColor">{r ? list(restB) : "?"}</text>
       </svg>
-      <p className="text-lg">Middle multiplied = HCF: <Blank show={r}>{hcf}</Blank>　Left over: <Blank show={r}><Frac n={a / hcf} d={b / hcf} /></Blank></p>
+      <p className="text-lg">Middle multiplied = HCF: <Blank show={r}>{hcf}</Blank></p>
+      <p className="text-lg">What's left on each side: <Blank show={r}><Frac n={a / hcf} d={b / hcf} /></Blank></p>
     </div>
   );
 }
@@ -320,17 +340,18 @@ function Venn({ a, b, r }: { a: number; b: number; r: boolean }) {
 function Forces({ p, r }: { p: P; r: boolean }) {
   const left = arr<number | string>(p.left), right = arr<number | string>(p.right), up = arr<string>(p.up), down = arr<string>(p.down), unit = str(p.unit);
   const L = left.reduce<number>((s, x) => s + (Number(x) || 0), 0), R = right.reduce<number>((s, x) => s + (Number(x) || 0), 0);
+  const len = (x: number | string) => 30 + Math.min(Number(x) || 30, 60) * 1.1;
   return (
     <div>
-      <svg viewBox="0 0 420 200" width={420} className="max-w-full" role="img" aria-label="Force arrows on an object">
-        <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="currentColor" /></marker></defs>
-        <rect x={170} y={70} width={80} height={60} fill="#e5e7eb" stroke="currentColor" />
-        {left.map((x, i) => <g key={`l${i}`}><line x1={165} y1={90 + i * 20} x2={165 - 40 - (Number(x) || 30) * 1.2} y2={90 + i * 20} stroke="currentColor" strokeWidth={3} markerEnd="url(#ah)" /><text x={60} y={86 + i * 20} fontSize={13} fill="currentColor">{x}{unit}</text></g>)}
-        {right.map((x, i) => <g key={`r${i}`}><line x1={255} y1={90 + i * 20} x2={255 + 40 + (Number(x) || 30) * 1.2} y2={90 + i * 20} stroke="currentColor" strokeWidth={3} markerEnd="url(#ah)" /><text x={330} y={86 + i * 20} fontSize={13} fill="currentColor">{x}{unit}</text></g>)}
-        {up.map((t, i) => <g key={`u${i}`}><line x1={210} y1={65} x2={210} y2={15} stroke="currentColor" strokeWidth={3} markerEnd="url(#ah)" /><text x={218} y={30} fontSize={13} fill="currentColor">{t}</text></g>)}
-        {down.map((t, i) => <g key={`d${i}`}><line x1={210} y1={135} x2={210} y2={190} stroke="currentColor" strokeWidth={3} markerEnd="url(#ah)" /><text x={218} y={180} fontSize={13} fill="currentColor">{t}</text></g>)}
+      <svg viewBox="0 0 440 240" width={440} className="h-auto max-w-full" role="img" aria-label="Force arrows on an object">
+        <defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="12" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16 z" fill="currentColor" /></marker></defs>
+        <rect x={180} y={90} width={80} height={60} fill="#e5e7eb" stroke="currentColor" strokeWidth={2} />
+        {left.map((x, i) => { const y = 110 + i * 22; const x2 = 175 - len(x); return <g key={`l${i}`}><line x1={175} y1={y} x2={x2} y2={y} stroke="currentColor" strokeWidth={4} markerEnd="url(#ah)" /><text x={(175 + x2) / 2} y={y - 14} textAnchor="middle" fontSize={18} fontWeight={600} fill="currentColor">{x} {unit}</text></g>; })}
+        {right.map((x, i) => { const y = 110 + i * 22; const x2 = 265 + len(x); return <g key={`r${i}`}><line x1={265} y1={y} x2={x2} y2={y} stroke="currentColor" strokeWidth={4} markerEnd="url(#ah)" /><text x={(265 + x2) / 2} y={y - 14} textAnchor="middle" fontSize={18} fontWeight={600} fill="currentColor">{x} {unit}</text></g>; })}
+        {up.map((t, i) => <g key={`u${i}`}><line x1={220} y1={85} x2={220} y2={30} stroke="currentColor" strokeWidth={4} markerEnd="url(#ah)" /><text x={238} y={62} fontSize={18} fill="currentColor">{t}</text></g>)}
+        {down.map((t, i) => <g key={`d${i}`}><line x1={220} y1={155} x2={220} y2={212} stroke="currentColor" strokeWidth={4} markerEnd="url(#ah)" /><text x={238} y={190} fontSize={18} fill="currentColor">{t}</text></g>)}
       </svg>
-      {(left.length > 0 || right.length > 0) && <p className="text-lg">Resultant: <Blank show={r}>{fmt(Math.abs(R - L))}{unit} {R > L ? "to the right" : L > R ? "to the left" : "(balanced)"}</Blank></p>}
+      {(left.length > 0 || right.length > 0) && <p className="text-lg">Resultant: <Blank show={r}>{fmt(Math.abs(R - L))} {unit} {R > L ? "to the right" : L > R ? "to the left" : "(balanced)"}</Blank></p>}
       {str(p.caption) && <p className="text-sm">{str(p.caption)}</p>}
     </div>
   );
@@ -362,19 +383,19 @@ function FactorTree({ n, onTool, tool, readOnly }: { n: number; onTool?: (t: Rec
         ) : !node.prime && !readOnly ? (
           <div className="mt-2 flex flex-col items-center gap-1 text-sm">
             <span className="flex items-center gap-1">
-              <input aria-label={`First factor of ${node.n}`} value={a} onChange={(e) => setA(e.target.value)} inputMode="numeric" className="h-10 w-14 rounded border border-input bg-card text-center" />
+              <input aria-label={`First factor of ${node.n}`} value={a} onChange={(e) => setA(e.target.value)} inputMode="numeric" className="h-11 w-16 rounded border border-input bg-card text-center text-lg" />
               ×
-              <input aria-label={`Second factor of ${node.n}`} value={b} onChange={(e) => setB(e.target.value)} inputMode="numeric" className="h-10 w-14 rounded border border-input bg-card text-center" />
+              <input aria-label={`Second factor of ${node.n}`} value={b} onChange={(e) => setB(e.target.value)} inputMode="numeric" className="h-11 w-16 rounded border border-input bg-card text-center text-lg" />
             </span>
             <span className="flex gap-1">
-              <button type="button" className="min-h-[40px] rounded-md border border-border bg-card px-2" onClick={() => act(path, (x) => {
+              <button type="button" className="min-h-[44px] rounded-md border border-border bg-card px-3" onClick={() => act(path, (x) => {
                 const p = Number(a), q = Number(b);
                 if (!p || !q) { x.msg = "Type two numbers."; return; }
                 if (p === 1 || q === 1) { x.msg = `1 isn't a prime number, so it doesn't go in a factor tree. Find two numbers bigger than 1 that make ${x.n}.`; return; }
                 if (p * q !== x.n) { x.msg = `${p} × ${q} = ${p * q}, not ${x.n}. Try again.`; return; }
                 x.kids = [{ n: p }, { n: q }]; x.msg = undefined;
               })}>Split</button>
-              <button type="button" className="min-h-[40px] rounded-md border border-emerald-600 bg-card px-2" onClick={() => act(path, (x) => {
+              <button type="button" className="min-h-[44px] rounded-md border border-emerald-600 bg-card px-3" onClick={() => act(path, (x) => {
                 if (isPrime(x.n)) { x.prime = true; x.msg = undefined; }
                 else { const f = primeFactors(x.n)[0]; x.msg = `${x.n} isn't prime: ${f} goes into it. Split it.`; }
               })}>It's prime</button>
