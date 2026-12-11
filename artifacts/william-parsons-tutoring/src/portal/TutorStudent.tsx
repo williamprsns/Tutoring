@@ -205,14 +205,20 @@ function timeSlots(current?: string): string[] {
 }
 
 function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesson: Lesson | null; lessons: Lesson[]; onDone: () => Promise<void> }) {
-  const lastMeet = [...lessons].reverse().find((l) => l.meet_url)?.meet_url ?? "";
   const [f, setF] = useState({
     title: lesson?.title ?? `Lesson ${lessons.length + 1}`,
     starts: lesson ? toLocalInput(lesson.starts_at) : "",
     minutes: lesson ? String(Math.round((+new Date(lesson.ends_at) - +new Date(lesson.starts_at)) / 60000)) : "60",
     focus: lesson?.focus ?? "", plan: lesson?.plan ?? "", homework: lesson?.homework ?? "",
-    meet_url: lesson?.meet_url ?? lastMeet, location: lesson?.location ?? "", status: lesson?.status ?? "scheduled",
+    meet_url: lesson?.meet_url ?? "", location: lesson?.location ?? "", status: lesson?.status ?? "scheduled",
+    mode: (lesson?.mode ?? "online") as "online" | "in_person",
   });
+  const [current, setCurrent] = useState<Lesson | null>(lesson);
+  const [cal, setCal] = useState<{ connected: boolean | null; busy: "" | "event" | "invite" | "connect"; msg: string | null }>({ connected: null, busy: "", msg: null });
+  useEffect(() => { void callFunction<{ connected: boolean }>("lesson-calendar", { action: "status" }).then((r) => setCal((c) => ({ ...c, connected: !!r.connected }))); }, []);
+  // Everything the calendar event needs, in the order William fills them in.
+  const needs = [!f.title.trim() && "title", !f.starts.slice(0, 10) && "date", !f.starts.slice(11, 16) && "start time", !f.minutes && "length",
+    !f.focus.trim() && "aim", !f.homework.trim() && "between lessons", f.mode === "in_person" && !f.location.trim() && "place"].filter(Boolean) as string[];
   const [notes, setNotes] = useState("");
   const [email, setEmail] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -225,35 +231,76 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!f.starts) { setError("Pick a date and time."); return; }
+    const saved = await save();
+    if (!saved) return;
+    // Keep the calendar event (and Jing's copy) in step with any change.
+    if (saved.calendar_event_id && saved.status !== "cancelled") {
+      const r = await callFunction("lesson-calendar", { action: "create", lesson_id: saved.id });
+      if (r.error) { setError(`Saved, but the calendar event didn't update: ${r.error}`); return; }
+    }
+    await onDone();
+  }
+
+  /** Save the lesson (and send the booking email if ticked) without closing the form. */
+  async function save(): Promise<Lesson | null> {
+    if (!f.starts) { setError("Pick a date and time."); return null; }
     setBusy(true); setError(null);
     const starts_at = fromLocalInput(f.starts);
     const ends_at = new Date(+new Date(starts_at) + Number(f.minutes || 60) * 60000).toISOString();
-    const row = { student_id: student.id, title: f.title.trim(), starts_at, ends_at, focus: f.focus || null, plan: f.plan || null, homework: f.homework || null, meet_url: f.meet_url || null, location: f.location || null, status: f.status as Lesson["status"] };
-    const timeMoved = lesson && (lesson.starts_at !== starts_at || lesson.ends_at !== ends_at);
-    const res = lesson
-      ? await supabase.from("lessons").update(row).eq("id", lesson.id).select().single()
+    const row = { student_id: student.id, title: f.title.trim(), starts_at, ends_at, focus: f.focus || null, plan: f.plan || null, homework: f.homework || null,
+      meet_url: f.mode === "online" ? f.meet_url || null : null, location: f.mode === "in_person" ? f.location || null : null, mode: f.mode, status: f.status as Lesson["status"] };
+    const before = current;
+    const timeMoved = before && (before.starts_at !== starts_at || before.ends_at !== ends_at);
+    const res = before
+      ? await supabase.from("lessons").update(row).eq("id", before.id).select().single()
       : await supabase.from("lessons").insert(row).select().single();
-    if (res.error) { setBusy(false); setError(res.error.message); return; }
+    if (res.error) { setBusy(false); setError(res.error.message); return null; }
     const saved = res.data as Lesson;
-    if (notes || lesson) await supabase.from("lesson_notes").upsert({ lesson_id: saved.id, notes });
+    setCurrent(saved);
+    if (notes || before) await supabase.from("lesson_notes").upsert({ lesson_id: saved.id, notes });
     let kind: "scheduled" | "updated" | "cancelled" | null = null;
-    if (!lesson) kind = "scheduled";
-    else if (f.status === "cancelled" && lesson.status !== "cancelled") kind = "cancelled";
+    if (!before) kind = "scheduled";
+    else if (f.status === "cancelled" && before.status !== "cancelled") kind = "cancelled";
     else if (timeMoved && f.status === "scheduled") kind = "updated";
     if (email && kind && f.status !== "done") {
       const r = await callFunction("lesson-notify", { lesson_id: saved.id, kind });
-      if (r.error) { setBusy(false); setError(`Saved, but the email didn't send: ${r.error}`); return; }
+      if (r.error) { setBusy(false); setError(`Saved, but the email didn't send: ${r.error}`); return saved; }
     }
     setBusy(false);
-    await onDone();
+    return saved;
+  }
+
+  async function connectCalendar() {
+    setCal((c) => ({ ...c, busy: "connect", msg: null }));
+    const r = await callFunction<{ url: string }>("lesson-calendar", { action: "connect" });
+    if (r.error || !r.url) { setCal((c) => ({ ...c, busy: "", msg: r.error ?? "Couldn't start the Google sign-in." })); return; }
+    window.open(r.url, "_blank", "noopener");
+    setCal((c) => ({ ...c, busy: "", msg: "Press Allow in the Google tab as studio@williamparsons.me, then come back and press Check again." }));
+  }
+  async function makeEvent() {
+    setCal((c) => ({ ...c, busy: "event", msg: null }));
+    const saved = await save();
+    if (!saved) { setCal((c) => ({ ...c, busy: "" })); return; }
+    const r = await callFunction<{ calendar_url: string; meet_url: string | null; updated: boolean }>("lesson-calendar", { action: "create", lesson_id: saved.id });
+    if (r.error) { setCal((c) => ({ ...c, busy: "", msg: r.error!, connected: /connect/i.test(r.error!) ? false : c.connected })); return; }
+    setF((x) => ({ ...x, meet_url: r.meet_url ?? x.meet_url }));
+    setCurrent({ ...saved, calendar_url: r.calendar_url, meet_url: r.meet_url ?? saved.meet_url, calendar_event_id: saved.calendar_event_id ?? "new" });
+    setCal((c) => ({ ...c, busy: "", msg: r.updated ? "Calendar event updated." : f.mode === "online" ? "Event created with a Google Meet link." : "Event created." }));
+  }
+  async function invite() {
+    if (!current) return;
+    setCal((c) => ({ ...c, busy: "invite", msg: null }));
+    const r = await callFunction<{ invited: string; at: string }>("lesson-calendar", { action: "invite", lesson_id: current.id });
+    if (r.error) { setCal((c) => ({ ...c, busy: "", msg: r.error! })); return; }
+    setCurrent({ ...current, invited_at: r.at, invited_email: r.invited });
+    setCal((c) => ({ ...c, busy: "", msg: `Invite sent to ${r.invited}.` }));
   }
 
   const [sure, setSure] = useState(false);
   async function remove() {
-    if (!lesson) return;
+    if (!current) return;
     if (!sure) { setSure(true); return; } // second tap deletes; no pop-up, so it works in any browser
-    await supabase.from("lessons").delete().eq("id", lesson.id);
+    await supabase.from("lessons").delete().eq("id", current.id);
     await onDone();
   }
 
@@ -276,20 +323,60 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
         <span className="flex justify-between text-xs text-muted-foreground"><span>30</span><span>45</span><span>60</span><span>75</span><span>90</span><span>105</span><span>120</span></span>
       </label>
       <label className={`${label} sm:col-span-2`}>Aim, one line (goes in the email)<input className={input} value={f.focus} onChange={set("focus")} placeholder="e.g. check-up: what he knows across maths and science" /></label>
-      <label className={label}>Google Meet or video link<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>
-      <label className={label}>Or a place<input className={input} value={f.location} onChange={set("location")} /></label>
       <label className={`${label} sm:col-span-2`}>Between lessons (the pupil sees this)<input className={input} value={f.homework} onChange={set("homework")} /></label>
+      <fieldset className="sm:col-span-2">
+        <legend className="text-sm font-medium">Where</legend>
+        <div className="mt-1 flex flex-wrap gap-2" role="radiogroup">
+          {(["online", "in_person"] as const).map((m) => (
+            <label key={m} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md border px-3 text-sm ${f.mode === m ? "border-primary bg-primary/10 font-medium" : "border-border bg-card"}`}>
+              <input type="radio" name="mode" className="h-4 w-4" checked={f.mode === m} onChange={() => setF({ ...f, mode: m })} />{m === "online" ? "Online (Google Meet)" : "In person"}
+            </label>
+          ))}
+        </div>
+        {f.mode === "in_person"
+          ? <label className={`${label} mt-2`}>Place<input className={input} value={f.location} onChange={set("location")} placeholder="e.g. 12 Example Road, London" /></label>
+          : <label className={`${label} mt-2`}>Meet link (made for you by Create calendar event, or paste one)<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>}
+      </fieldset>
       <label className={`${label} sm:col-span-2`}>Private notes (only you)<textarea className={`${input} py-2`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       {lesson && (
         <label className={label}>Status<select className={input} value={f.status} onChange={set("status")}>
           <option value="scheduled">Booked</option><option value="done">Done</option><option value="cancelled">Cancelled</option>
         </select></label>
       )}
+      <section className="rounded-md border border-border bg-background p-3 sm:col-span-2" aria-label="Calendar">
+        <p className="text-sm font-medium">Calendar (studio@williamparsons.me)</p>
+        {cal.connected === false ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" className={btn} disabled={cal.busy === "connect"} onClick={() => void connectCalendar()}>Connect calendar</button>
+            <button type="button" className={btnGhost} onClick={() => void callFunction<{ connected: boolean }>("lesson-calendar", { action: "status" }).then((r) => setCal((c) => ({ ...c, connected: !!r.connected, msg: r.connected ? "Connected ✓" : "Not connected yet." })))}>Check again</button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className={btn} disabled={!!needs.length || cal.busy !== "" || cal.connected === null} onClick={() => void makeEvent()}>
+                {cal.busy === "event" ? "Creating…" : current?.calendar_event_id ? "Update calendar event" : "Create calendar event"}
+              </button>
+              {current?.calendar_event_id && (
+                <button type="button" className={current.invited_at ? btnGhost : btn} disabled={cal.busy !== "" || !student.parent_email} onClick={() => void invite()}>
+                  {cal.busy === "invite" ? "Sending…" : current.invited_at ? "Send invite to parent again" : "Send invite to parent"}
+                </button>
+              )}
+            </div>
+            {needs.length > 0 && <p className="mt-1 text-xs text-muted-foreground">Fill in the {needs.join(", ")} first.</p>}
+            {current?.calendar_url && (
+              <p className="mt-2 text-sm"><a href={current.calendar_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">Open in Google Calendar</a>
+                {current.mode !== "in_person" && f.meet_url && <> · <a href={f.meet_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">{f.meet_url.replace("https://", "")}</a></>}</p>
+            )}
+            {current?.calendar_event_id && <p className="mt-1 text-xs text-muted-foreground">{current.invited_at ? `Invite sent to ${current.invited_email} ${fmtWhen(current.invited_at)}. Changes you save update her copy.` : student.parent_email ? `The invite goes to ${student.parent_email}.` : "Add the parent's email in Profile to send an invite."}</p>}
+          </>
+        )}
+        {cal.msg && <p className="mt-2 text-sm" aria-live="polite">{cal.msg}</p>}
+      </section>
       <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={email} onChange={(e) => setEmail(e.target.checked)} />Email {student.notify_email} if it's new, moved or cancelled</label>
       <div className="flex flex-wrap gap-2 sm:col-span-2">
-        <button className={btn} disabled={busy}>{busy ? "Saving…" : lesson ? "Save lesson" : "Book lesson"}</button>
+        <button className={btn} disabled={busy}>{busy ? "Saving…" : current ? "Save lesson" : "Book lesson"}</button>
         <button type="button" className={btnGhost} onClick={() => void onDone()}>Close</button>
-        {lesson && <button type="button" className={`${btnGhost} text-red-700`} onClick={remove}>{sure ? "Tap again to delete for good" : "Delete"}</button>}
+        {current && <button type="button" className={`${btnGhost} text-red-700`} onClick={remove}>{sure ? "Tap again to delete for good" : "Delete"}</button>}
       </div>
       <ErrorNote text={error} />
     </form>

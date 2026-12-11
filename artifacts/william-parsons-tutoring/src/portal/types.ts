@@ -19,6 +19,7 @@ export type Lesson = {
   id: string; student_id: string; starts_at: string; ends_at: string; title: string; focus: string | null;
   plan: string | null; homework: string | null; meet_url: string | null; location: string | null;
   status: LessonStatus; notified_at: string | null; reminded_at: string | null; created_at: string; updated_at: string;
+  mode: "online" | "in_person"; calendar_event_id: string | null; calendar_url: string | null; invited_at: string | null; invited_email: string | null;
 };
 
 export type Skill = {
