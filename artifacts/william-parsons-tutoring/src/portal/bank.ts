@@ -14,9 +14,9 @@ export type Source = { id: string; name: string };
 
 export const TYPE_LABEL: Record<BankQuestion["type"], string> = { choice: "Multiple choice", number: "Number answer", text: "Written answer" };
 
-/** Points for finishing: harder years are worth more. A Year 5 question is 5, Year 8 is 10. */
+/** Points for finishing: harder years are worth more. A question counts at its lowest year (the level it's pitched at): Year 5 is 5 points, Year 8 is 10. */
 const YEAR_POINTS: Record<number, number> = { 4: 4, 5: 5, 6: 6, 7: 8, 8: 10 };
-export const pointsFor = (q: Pick<BankQuestion, "years">) => (q.years.length ? YEAR_POINTS[Math.max(...q.years)] ?? 5 : 5);
+export const pointsFor = (q: Pick<BankQuestion, "years">) => (q.years.length ? YEAR_POINTS[Math.min(...q.years)] ?? 5 : 5);
 export const pointsForSet = (qs: Pick<BankQuestion, "years">[]) => qs.reduce((n, q) => n + pointsFor(q), 0);
 
 export type BankFilters = { text: string; subject: string; year: number | null; type: string; source: string; topic: string };

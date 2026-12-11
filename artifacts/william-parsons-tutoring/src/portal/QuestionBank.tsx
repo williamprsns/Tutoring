@@ -9,6 +9,7 @@ import { Pic } from "./Pic";
 import { Visual } from "./Visual";
 import { loadBank, matches, NO_FILTERS, pointsFor, TYPE_LABEL, type BankFilters, type BankQuestion, type BankVersion, type Source } from "./bank";
 
+const select = "block min-h-[44px] w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/20";
 const chip = (on: boolean) => `min-h-[36px] whitespace-nowrap rounded-full border px-3 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-ring"}`;
 
 /** The question bank page: create questions at the top, then find any question with one-tap filters or a search. */
@@ -28,31 +29,31 @@ export function QuestionBankPage() {
     <Shell title="Question bank" back={{ href: "/tutor", label: "Pupils" }}>
       <p className="mb-3 text-sm text-muted-foreground">Write a question once, then pick it into any pupil's work. Answers stay with you.</p>
       {!creating && <button type="button" className={btn} onClick={() => { setCreating(true); setSaved(null); }}>+ Create a question</button>}
-      {saved && !creating && <p className="mt-2 text-sm text-emerald-800" role="status">Saved as {saved}.</p>}
+      {saved && !creating && <p className="mt-2 text-sm text-emerald-800" role="status">Saved as {saved}. It's shown below; clear the search to see them all.</p>}
       {creating && (
         <QuestionForm sources={data.sources} visuals={visuals} links={data.links}
           onCancel={() => setCreating(false)} onSaved={async (id) => { setCreating(false); setSaved(id); await reload(); }} />
       )}
       <div className="mt-6">
-        <BankBrowser data={data} visuals={visuals} mode="manage" editing={editing} setEditing={setEditing} reload={reload} />
+        <BankBrowser key={saved ?? "all"} focusId={saved ?? undefined} data={data} visuals={visuals} mode="manage" editing={editing} setEditing={setEditing} reload={reload} />
       </div>
     </Shell>
   );
 }
 
 /** Filters, search and the list. In "pick" mode each question gets a tick for setting work. */
-export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing, setEditing, reload, subjects }: {
+export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing, setEditing, reload, subjects, focusId }: {
   data: Awaited<ReturnType<typeof loadBank>>; visuals: VisualRow[]; mode: "manage" | "pick";
   picked?: string[]; onPick?: (q: BankQuestion) => void; editing?: string | null; setEditing?: (id: string | null) => void;
-  reload?: () => Promise<void>; subjects?: string[];
+  reload?: () => Promise<void>; subjects?: string[]; focusId?: string;
 }) {
-  const [f, setF] = useState<BankFilters>({ ...NO_FILTERS, subject: subjects?.length === 1 ? subjects[0] : "" });
+  const [f, setF] = useState<BankFilters>({ ...NO_FILTERS, text: focusId ?? "", subject: subjects?.length === 1 ? subjects[0] : "" });
   const [limit, setLimit] = useState(30);
   const subjectsHere = useMemo(() => [...new Set(data.questions.map((q) => q.subject))].filter((s) => !subjects || subjects.includes(s)), [data, subjects]);
   const topics = useMemo(() => TOPICS.filter((t) => (!f.subject || t.subject === f.subject) && data.questions.some((q) => q.topic_key === t.key)), [data, f.subject]);
   const list = data.questions.filter((q) => (!subjects || subjects.includes(q.subject)) && matches(q, f, data.sources));
   const set = (patch: Partial<BankFilters>) => { setF({ ...f, ...patch }); setLimit(30); };
-  const anyFilter = f.text || f.subject || f.year || f.type || f.source || f.topic;
+  const anyFilter = f.text || (f.subject && subjectsHere.length > 1) || f.year || f.type || f.source || f.topic;
   return (
     <section aria-label="Find questions">
       <label className="block">
@@ -60,30 +61,34 @@ export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing,
         <input type="search" className={input} placeholder="Search words, a topic, or an ID like Q12" value={f.text} onChange={(e) => set({ text: e.target.value })} />
       </label>
       <div className="mt-3 space-y-2" role="group" aria-label="Filters">
-        <div className="flex gap-1 overflow-x-auto pb-1">
-          <button type="button" className={chip(!f.subject)} onClick={() => set({ subject: "", topic: "" })}>All subjects</button>
-          {subjectsHere.map((s) => <button key={s} type="button" className={chip(f.subject === s)} aria-pressed={f.subject === s} onClick={() => set({ subject: f.subject === s ? "" : s, topic: "" })}>{s}</button>)}
-        </div>
-        <div className="flex flex-wrap gap-1">
+        {subjectsHere.length > 1 && (
+          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+            <button type="button" className={chip(!f.subject)} onClick={() => set({ subject: "", topic: "" })}>All subjects</button>
+            {subjectsHere.map((s) => <button key={s} type="button" className={chip(f.subject === s)} aria-pressed={f.subject === s} onClick={() => set({ subject: f.subject === s ? "" : s, topic: "" })}>{s}</button>)}
+          </div>
+        )}
+        <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
           {[4, 5, 6, 7, 8].map((y) => (
             <button key={y} type="button" aria-pressed={f.year === y} onClick={() => set({ year: f.year === y ? null : y })}
-              className={`min-h-[36px] rounded-full border px-3 text-sm font-medium ${f.year === y ? `${YEAR_CLASS[y]} ring-2 ring-primary/40` : "border-border bg-card text-muted-foreground"}`}>Year {y}</button>
+              className={`min-h-[36px] shrink-0 rounded-full border px-3 text-sm font-medium ${f.year === y ? `${YEAR_CLASS[y]} ring-2 ring-primary/40` : "border-border bg-card text-muted-foreground"}`}>Y{y}</button>
           ))}
-          <span className="mx-1 w-px self-stretch bg-border" aria-hidden />
-          {(["choice", "number", "text"] as const).map((t) => <button key={t} type="button" className={chip(f.type === t)} aria-pressed={f.type === t} onClick={() => set({ type: f.type === t ? "" : t })}>{TYPE_LABEL[t]}</button>)}
+          <span className="mx-1 w-px shrink-0 self-stretch bg-border" aria-hidden />
+          {(["choice", "number", "text"] as const).map((t) => <button key={t} type="button" className={`${chip(f.type === t)} shrink-0`} aria-pressed={f.type === t} onClick={() => set({ type: f.type === t ? "" : t })}>{TYPE_LABEL[t]}</button>)}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Topic" className={`${input} mt-0 w-auto min-w-[200px]`} value={f.topic} onChange={(e) => set({ topic: e.target.value })}>
+        <div className="grid grid-cols-2 gap-2">
+          <select aria-label="Topic" className={select} value={f.topic} onChange={(e) => set({ topic: e.target.value })}>
             <option value="">Any topic</option>
             {topics.map((t) => <option key={t.key} value={t.key}>{t.title}</option>)}
           </select>
-          <select aria-label="Source" className={`${input} mt-0 w-auto min-w-[180px]`} value={f.source} onChange={(e) => set({ source: e.target.value })}>
+          <select aria-label="Source" className={select} value={f.source} onChange={(e) => set({ source: e.target.value })}>
             <option value="">Any source</option>
             <option value="organic">Made up by me</option>
             {data.sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
-          {anyFilter && <button type="button" className="min-h-[36px] px-2 text-sm text-primary underline" onClick={() => set({ ...NO_FILTERS })}>Clear</button>}
-          <span className="ml-auto text-sm text-muted-foreground" aria-live="polite">{list.length} question{list.length === 1 ? "" : "s"}</span>
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          {anyFilter ? <button type="button" className="min-h-[36px] text-primary underline" onClick={() => set({ ...NO_FILTERS, subject: subjects?.length === 1 ? subjects[0] : "" })}>Clear filters</button> : <span />}
+          <span className="text-muted-foreground" aria-live="polite">{list.length} question{list.length === 1 ? "" : "s"}</span>
         </div>
       </div>
       <ul className="mt-3 space-y-2">
@@ -195,7 +200,44 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
     <form className={`${card} mt-3 space-y-4 border-primary`} onSubmit={(e) => { e.preventDefault(); void save(); }} aria-label={q ? `Edit ${q.id}` : "New question"}>
       <p className="font-medium">{q ? `Edit ${q.id}` : "New question"}</p>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <label className={label}>Question
+        <textarea className={`${input} py-2`} rows={3} value={f.prompt} onChange={(e) => setF({ ...f, prompt: e.target.value })} placeholder="e.g. What is 3/4 of 48?" />
+      </label>
+      {f.prompt.trim() && <p className="-mt-2 rounded-md bg-background px-3 py-2 text-sm"><span className="text-muted-foreground">He'll see: </span><Maths text={f.prompt} /></p>}
+      {q?.pic && <Pic spec={q.pic} />}
+
+      <fieldset>
+        <legend className="text-sm">Answer type</legend>
+        <div className="mt-1 inline-flex overflow-hidden rounded-md border border-border" role="radiogroup">
+          {(["number", "choice", "text"] as const).map((t) => (
+            <button key={t} type="button" role="radio" aria-checked={f.type === t} onClick={() => setF({ ...f, type: t })}
+              className={`min-h-[44px] px-3 text-sm ${f.type === t ? "bg-primary font-medium text-primary-foreground" : "bg-card"}`}>{TYPE_LABEL[t]}</button>
+          ))}
+        </div>
+      </fieldset>
+
+      {f.type === "choice" ? (
+        <fieldset>
+          <legend className="text-sm">Options (tick the right one)</legend>
+          <div className="mt-1 space-y-2">
+            {f.options.map((o, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <input type="radio" name="correct" aria-label={`Option ${i + 1} is right`} className="h-5 w-5" checked={f.correct === i} onChange={() => setF({ ...f, correct: i })} />
+                <input className={`${input} mt-0`} value={o} placeholder={`Option ${i + 1}`} onChange={(e) => { const opts = [...f.options]; opts[i] = e.target.value; setF({ ...f, options: opts }); }} />
+              </div>
+            ))}
+            {f.options.length < 6 && <button type="button" className="text-sm text-primary underline" onClick={() => setF({ ...f, options: [...f.options, ""] })}>+ another option</button>}
+          </div>
+        </fieldset>
+      ) : (
+        <label className={label}>Answer {f.type === "text" && <span className="text-muted-foreground">(leave blank to mark it yourself)</span>}
+          <input className={input} value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })} inputMode={f.type === "number" ? "decimal" : "text"} placeholder={f.type === "number" ? "e.g. 36" : ""} />
+        </label>
+      )}
+
+      <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={f.pen} onChange={(e) => setF({ ...f, pen: e.target.checked })} />Pen and paper allowed</label>
+
+      <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
         <label className={label}>Subject
           <select className={input} value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value, topic_key: "" })}>
             {[...new Set(["Maths", "Science", "Reasoning", "English", "Interview", ...ALL_SUBJECTS])].map((s) => <option key={s}>{s}</option>)}
@@ -218,43 +260,6 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
           ); })}
         </div>
       </fieldset>
-
-      <fieldset>
-        <legend className="text-sm">Answer type</legend>
-        <div className="mt-1 inline-flex overflow-hidden rounded-md border border-border" role="radiogroup">
-          {(["number", "choice", "text"] as const).map((t) => (
-            <button key={t} type="button" role="radio" aria-checked={f.type === t} onClick={() => setF({ ...f, type: t })}
-              className={`min-h-[44px] px-3 text-sm ${f.type === t ? "bg-primary font-medium text-primary-foreground" : "bg-card"}`}>{TYPE_LABEL[t]}</button>
-          ))}
-        </div>
-      </fieldset>
-
-      <label className={label}>Question
-        <textarea className={`${input} py-2`} rows={3} value={f.prompt} onChange={(e) => setF({ ...f, prompt: e.target.value })} placeholder="e.g. What is 3/4 of 48?" />
-      </label>
-      {f.prompt.trim() && <p className="-mt-2 rounded-md bg-background px-3 py-2 text-sm"><span className="text-muted-foreground">He'll see: </span><Maths text={f.prompt} /></p>}
-      {q?.pic && <Pic spec={q.pic} />}
-
-      {f.type === "choice" ? (
-        <fieldset>
-          <legend className="text-sm">Options (tick the right one)</legend>
-          <div className="mt-1 space-y-2">
-            {f.options.map((o, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <input type="radio" name="correct" aria-label={`Option ${i + 1} is right`} className="h-5 w-5" checked={f.correct === i} onChange={() => setF({ ...f, correct: i })} />
-                <input className={`${input} mt-0`} value={o} placeholder={`Option ${i + 1}`} onChange={(e) => { const opts = [...f.options]; opts[i] = e.target.value; setF({ ...f, options: opts }); }} />
-              </div>
-            ))}
-            {f.options.length < 6 && <button type="button" className="text-sm text-primary underline" onClick={() => setF({ ...f, options: [...f.options, ""] })}>+ another option</button>}
-          </div>
-        </fieldset>
-      ) : (
-        <label className={label}>Answer {f.type === "text" && <span className="text-muted-foreground">(leave blank to mark it yourself)</span>}
-          <input className={input} value={f.answer} onChange={(e) => setF({ ...f, answer: e.target.value })} inputMode={f.type === "number" ? "decimal" : "text"} placeholder={f.type === "number" ? "e.g. 36" : ""} />
-        </label>
-      )}
-
-      <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={f.pen} onChange={(e) => setF({ ...f, pen: e.target.checked })} />Pen and paper allowed</label>
 
       <div className="grid gap-3 sm:grid-cols-2">
         {f.hints.map((h, i) => (
