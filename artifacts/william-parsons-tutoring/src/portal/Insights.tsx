@@ -3,7 +3,9 @@ import { supabase } from "./supabase";
 import type { Skill, TopicStat } from "./types";
 import { card, Loading } from "./ui";
 import { RAG_CLASS, ragOf, TOPICS, topicByKey, topicTitle, type TopicDef } from "./data";
+import { ChartTile, ChartsForTutor, useShares } from "./Charts";
 
+export type InsightRow = Row;
 type Row = {
   key: string; def: TopicDef | undefined; title: string; subject: string; strand: string;
   answered: number; correct: number; pct: number | null; recentPct: number | null; recentN: number;
@@ -43,16 +45,16 @@ export function buildRows(stats: TopicStat[], skills: Skill[]): Row[] {
 const SUBJECT_ORDER = ["Maths", "Science", "Reasoning", "Interview", "English", "Other"];
 
 /** Topic-by-topic performance: accuracy, recent form, speed and where the answers came from. */
-export function Insights({ studentId, skills, compact = false }: { studentId: string; skills: Skill[]; compact?: boolean }) {
+export function Insights({ studentId, skills, compact = false, points = 0, name = "him" }: { studentId: string; skills: Skill[]; compact?: boolean; points?: number; name?: string }) {
   const { stats } = useTopicStats(studentId);
   const [sort, setSort] = useState<"weakest" | "curriculum" | "slowest">("weakest");
   const rows = useMemo(() => (stats ? buildRows(stats, skills) : []), [stats, skills]);
+  const shares = useShares(compact ? "" : studentId);
   if (!stats) return <Loading />;
 
   const tried = rows.filter((r) => r.answered >= 3);
   const strongest = [...tried].filter((r) => (r.pct ?? 0) >= 70).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0) || (a.secs ?? 99) - (b.secs ?? 99)).slice(0, 3);
   const focus = [...tried].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0) || (b.secs ?? 0) - (a.secs ?? 0)).filter((r) => (r.pct ?? 100) < 80).slice(0, 3);
-  const total = rows.reduce((a, r) => a + r.answered, 0);
 
   if (compact) {
     return (
@@ -77,8 +79,9 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className={card}><p className="text-2xl font-semibold">{total}</p><p className="text-sm text-muted-foreground">questions answered</p></div>
+      {/* Raw data first: how many questions in each area. */}
+      <ChartTile tile="counts" rows={rows} points={points} audience="tutor" name={name} shared={(shares.shared ?? []).includes("counts")} onToggle={() => void shares.toggle("counts")} />
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing at 70%+ yet" : "Not enough answers yet"}</p>}</div>
         <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing under 80%. Great!" : "Not enough answers yet. Play a few games or do the check-up first."}</p>}</div>
       </div>
@@ -165,7 +168,8 @@ export function Insights({ studentId, skills, compact = false }: { studentId: st
           </section>
         );
       })}
-      <p className="text-xs text-muted-foreground">Accuracy counts every question he's answered on the topic in games and marked work. Green 80%+, amber 50–79%, red under 50%; grey until there are 3 answers. Avg time is per question.</p>
+      <p className="text-xs text-muted-foreground">Accuracy counts every question he's answered on the topic in games, marked work and live lessons. Green 80%+, amber 50–79%, red under 50%; grey until there are 3 answers. Avg time is per question.</p>
+      <ChartsForTutor rows={rows} points={points} name={name} shares={shares} />
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { card, Loading, Shell, useAuth } from "./ui";
 import { ARCADE, fmtDay, fmtWhen, gameUrl } from "./data";
 import { GameTopics } from "./GameTopics";
 import { Quest } from "./Quest";
-import { useTopicStats } from "./Insights";
+import { buildRows, useTopicStats } from "./Insights";
+import { MyData } from "./Charts";
 
 type GameRow = { game: string; correct: boolean };
 type RoundRow = { game: string; score: number };
@@ -38,6 +39,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const { stats } = useTopicStats(uid ?? "");
   const [liveNow, setLiveNow] = useState(false);
   const [sent, setSent] = useState<string[]>([]);
+  const [shares, setShares] = useState<string[]>([]);
 
   // A live lesson William has started: show a big "Join" button. (In preview, his practice runs.)
   useEffect(() => {
@@ -54,6 +56,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     if (!profile) return;
     supabase.from("student_games").select("game").eq("student_id", profile.id).order("pushed_at")
       .then(({ data }) => setSent(((data as { game: string }[] | null) ?? []).map((g) => g.game)));
+    supabase.from("insight_shares").select("tile").eq("student_id", profile.id)
+      .then(({ data }) => setShares(((data as { tile: string }[] | null) ?? []).map((r) => r.tile)));
     if (preview) supabase.from("profiles").select("display_name").eq("id", profile.id).maybeSingle().then(({ data }) => setPupilName(data?.display_name ?? ""));
     supabase.from("game_answers").select("game, correct").eq("student_id", profile.id).order("created_at", { ascending: false }).limit(2000)
       .then(({ data }) => setPlays((data as GameRow[] | null) ?? []));
@@ -140,6 +144,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         ) : <p className={`${card} text-sm text-muted-foreground`}>Nothing booked yet.</p>}
         {lastDone?.homework && <p className="mt-2 text-sm"><span className="font-medium">Before next time:</span> {lastDone.homework}</p>}
       </section>
+
+      {shares.length > 0 && <MyData rows={stats ? buildRows(stats, skills) : []} points={me?.points ?? 0} shared={shares} />}
 
       <section className="mt-6">
         <h2 className="mb-2 font-medium">To do{todo.length ? ` (${todo.length})` : ""}</h2>

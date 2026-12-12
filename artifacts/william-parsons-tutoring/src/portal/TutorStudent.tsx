@@ -74,7 +74,7 @@ export function TutorStudent({ id }: { id: string }) {
         ))}
       </div>
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
-      {tab === "insights" && <Insights studentId={id} skills={skills} />}
+      {tab === "insights" && <Insights studentId={id} skills={skills} points={student.points} name={student.profiles.display_name.split(" ")[0]} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
       {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><VisualsLibrary /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
       {tab === "profile" && <ProfileTab student={student} reload={load} />}
