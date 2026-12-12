@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, LiveAnswer, LiveMark, LiveNote, LiveSession, Variant } from "./types";
 import { btnGhost, card, Loading, Shell } from "./ui";
+import type { Question } from "./types";
 import { topicByKey } from "./data";
 import { Maths } from "./Maths";
 import { clock, stamp, VARIANT_LABEL, versionOf } from "./live";
@@ -19,6 +20,36 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
   const [marks, setMarks] = useState<LiveMark[]>([]);
   const [filter, setFilter] = useState<"all" | "attention">("all");
   const [copied, setCopied] = useState(false);
+  const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const [showUntouched, setShowUntouched] = useState(false);
+
+  /** Notes and marks can be edited here after the lesson; each change saves a moment after you stop typing. */
+  function later(key: string, fn: () => PromiseLike<{ error: unknown }>, ms = 600) {
+    clearTimeout(timers.current[key]);
+    setSaveState("saving");
+    timers.current[key] = setTimeout(async () => { const { error } = await fn(); setSaveState(error ? "error" : "saved"); }, ms);
+  }
+  function editGeneral(text: string) {
+    if (!s) return;
+    setS({ ...s, general_notes: text });
+    later("general", () => supabase.from("live_sessions").update({ general_notes: text }).eq("id", s.id));
+  }
+  function editNote(qkey: string, patch: Partial<Pick<LiveNote, "body" | "shared">>) {
+    const cur = notes.find((x) => x.question_key === qkey) ?? { session_id: sessionId, question_key: qkey, body: "", shared: false, updated_at: "" };
+    const next = { ...cur, ...patch, updated_at: new Date().toISOString() };
+    setNotes((list) => [...list.filter((x) => x.question_key !== qkey), next]);
+    later(`n:${qkey}`, () => supabase.from("live_notes").upsert({ session_id: sessionId, question_key: qkey, body: next.body, shared: next.shared, updated_at: next.updated_at }), patch.body != null ? 600 : 0);
+  }
+  function editMark(qid: string, rag: LiveMark["rag"]) {
+    setMarks((list) => [...list.filter((m) => m.question_id !== qid), { session_id: sessionId, question_id: qid, rag, updated_at: new Date().toISOString() }]);
+    later(`m:${qid}`, async () => {
+      const a = await supabase.from("live_marks").upsert({ session_id: sessionId, question_id: qid, rag, updated_at: new Date().toISOString() });
+      // A real lesson's marks also count on the question notes, as in the live console.
+      if (!a.error && s && !s.practice) return supabase.from("question_notes").upsert({ assignment_id: s.assignment_id, question_id: qid, rag });
+      return a;
+    }, 0);
+  }
 
   useEffect(() => {
     (async () => {
@@ -101,9 +132,13 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
       </div>
       {s.practice && <p className="mt-2 text-xs text-muted-foreground">{s.undone_at ? "Undone: his scores and insights ignore this run. Nothing was deleted, so you can put it back." : "This run counts in his scores and insights, like a real lesson. Undo takes it off his record."}</p>}
 
-      <section className={`${card} mt-4`}>
-        <h2 className="font-medium">General notes</h2>
-        <p className="mt-1 whitespace-pre-line text-sm">{s.general_notes.trim() || <span className="text-muted-foreground">None written.</span>}</p>
+      <section className={`${card} mt-4 print:border-0`}>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="font-medium">General notes <span className="text-xs font-normal text-muted-foreground">(only you see these)</span></h2>
+          <span className="text-xs text-muted-foreground" role="status" aria-live="polite">{saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved ✓" : saveState === "error" ? "Didn't save, try again" : "Edit any note or mark here"}</span>
+        </div>
+        <textarea aria-label="General notes" rows={3} value={s.general_notes} onChange={(e) => editGeneral(e.target.value)} placeholder="What to improve, what to change next time, how he was feeling…"
+          className="mt-2 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
       </section>
 
       <ol className="mt-4 space-y-3">
@@ -114,9 +149,14 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">Q{r.n}</span>
                 <span className="text-xs text-muted-foreground">{r.subject}</span>
-                {r.rag && <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${RAG_CHIP[r.rag]}`}>{r.rag}</span>}
+                <span className="ml-auto flex gap-1" role="group" aria-label={`Mark Q${r.n}`}>
+                  {(["red", "amber", "green"] as const).map((x) => (
+                    <button key={x} type="button" aria-pressed={r.rag === x} onClick={() => editMark(r.qid, r.rag === x ? null : x)}
+                      className={`min-h-[36px] rounded-full border px-3 text-xs capitalize ${r.rag === x ? `${RAG_CHIP[x]} border-transparent font-medium` : "border-border bg-card"}`}>{x}</button>
+                  ))}
+                </span>
               </div>
-              {r.keys.map((k) => {
+              {(r.keys.length ? r.keys : [r.qid]).map((k) => {
                 const v = versionOf(q, variantOf(k));
                 const sends = log.filter((a) => a.question_key === k);
                 const nt = notes.find((x) => x.question_key === k);
@@ -128,7 +168,13 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
                         {sends.map((a) => <li key={a.id}><span className="font-mono text-muted-foreground">{stamp(a.at)}</span> sent <span className="font-medium"><Maths text={a.answer} /></span> {a.correct === true ? "✅" : a.correct === false ? "❌" : "(you judge)"}{a.ms != null ? <span className="text-muted-foreground"> after {clock(a.ms)}</span> : null}</li>)}
                       </ol>
                     ) : <p className="text-muted-foreground">No answer sent.</p>}
-                    {nt?.body.trim() && <p className="mt-1 whitespace-pre-line rounded bg-background p-2"><span className="text-xs font-medium">{nt.shared ? "Note, shared with him" : "Note, only you"}:</span> <Maths text={nt.body} /></p>}
+                    <div className="mt-2">
+                      <textarea aria-label={`Note on Q${r.n} ${VARIANT_LABEL[variantOf(k)]}`} rows={2} value={nt?.body ?? ""} onChange={(e) => editNote(k, { body: e.target.value })}
+                        placeholder="Add a note…" className="block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
+                      {nt?.body.trim() && (
+                        <label className="mt-1 flex min-h-[36px] items-center gap-2 text-xs"><input type="checkbox" className="h-4 w-4" checked={nt.shared} onChange={(e) => editNote(k, { shared: e.target.checked })} />Shared with him (he sees it with this question)</label>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -137,6 +183,17 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
         })}
       </ol>
       {shown.length === 0 && <p className={`${card} mt-4 text-sm text-muted-foreground`}>Nothing here yet.</p>}
+      {(() => {
+        const reached = new Set(rows.map((r) => r.qid));
+        const rest = w.questions.map((q, i) => ({ q, n: i + 1 })).filter(({ q }) => !reached.has(q.id));
+        if (!rest.length || filter !== "all") return null;
+        return (
+          <section className={`${card} mt-3`}>
+            <button type="button" className="min-h-[40px] text-sm font-medium" aria-expanded={showUntouched} onClick={() => setShowUntouched(!showUntouched)}>{rest.length} question{rest.length === 1 ? "" : "s"} not reached in this lesson {showUntouched ? "▲" : "▼"}</button>
+            {showUntouched && <ol className="mt-1 space-y-1 text-sm">{rest.map(({ q, n }: { q: Question; n: number }) => <li key={q.id}><span className="font-medium">Q{n}</span> <Maths text={q.prompt.split("\n")[0]} /></li>)}</ol>}
+          </section>
+        );
+      })()}
     </Shell>
   );
 }

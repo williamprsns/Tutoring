@@ -22,3 +22,11 @@ Checks before each publish: typecheck, production build, Playwright with stubbed
 1. Linked PhET sims as recommended visuals only where the sim shows the idea directly: Equality Explorer on the 11 equation questions, Area Builder on 7 area/perimeter questions, Area Model on 13², Build a Fraction on 4 simplifying questions, Ratio and Proportion on 7 ratio/proportion questions, Forces and Motion on 7 resultant-force/friction questions, Waves Intro on 5 pitch/loudness questions, and one each of the circuit kit, States of Matter and Gravity and Orbits. Left out sims with no matching question (Density, Under Pressure, Balancing Act, Energy Skate Park, Graphing Lines, Arithmetic, Geometric Optics).
 2. Linked the new triangle visual to the 5 "two angles of a triangle" questions.
 3. Backup first (backup.bank_question_visuals_202612120105); additive only; rollback in supabase/rollbacks. 50 new links (112 in total).
+
+## 5. Work tab: no more "Work set" list
+1. Removed the "Work set" list at the bottom of the Work tab. Why: the lesson tiles (Plan) and Lessons done summaries already show the same work, so it was a second copy to scroll past. It also removes the list's hard "Delete" button, which deleted work and its results outright.
+2. Each lesson summary already shows every answer with its time (21:57:55 sent 85 ✅ after 12s) under its question; it now also lists the questions that weren't reached, so the summary covers the whole set.
+
+## 6. Teach retired; notes editable in the lesson summary
+1. Took the Teach button off the lesson tiles; Live is the one way in. The /teach/ address still works for old links and now says it's been replaced.
+2. The lesson summary is now editable: general notes, a note on every question (with a "Shared with him" tick) and the red/amber/green mark, each saving as you type (Saving… / Saved ✓). Why: after a lesson you can tidy notes in one place instead of reopening the live console. A real lesson's marks still count on the question notes, as in the console.

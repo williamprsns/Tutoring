@@ -96,6 +96,7 @@ export function Teach({ studentId, assignmentId }: { studentId: string; assignme
         </span>
       </div>
 
+      <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">Teach has been replaced by the live lesson and its summary (Work tab › Lessons done), where you can now edit notes and marks too. This page stays for old links.</p>
       <ol className="space-y-3">
         {w.questions.map((q, i) => {
           const n = notes[q.id];

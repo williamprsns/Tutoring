@@ -76,7 +76,7 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
       {tab === "insights" && <Insights studentId={id} skills={skills} points={student.points} name={student.profiles.display_name.split(" ")[0]} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
-      {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><VisualsLibrary /><Work studentId={id} work={work} attempts={attempts} lessons={lessons} reload={load} /></>}
+      {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><VisualsLibrary /></>}
       {tab === "profile" && <ProfileTab student={student} reload={load} />}
     </Shell>
   );
@@ -164,7 +164,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
           {lessonWork.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-2">
               <span>{lessonWork.length > 1 ? `${w.title} · ` : ""}{w.kind === "practice" || w.kind === "timed_test" ? `${w.questions.length} questions${w.kind === "timed_test" ? " (timed)" : ""}` : `${w.title} (${w.kind})`}<span className="text-muted-foreground"> · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "not started"}</span></span>
-              {(w.kind === "practice" || w.kind === "timed_test") && <span className="flex gap-2"><Link href={`/tutor/${lesson.student_id}/live/${w.id}`} className={btnGhost}>Live</Link><Link href={`/tutor/${lesson.student_id}/teach/${w.id}`} className={btnGhost}>Teach</Link></span>}
+              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/live/${w.id}`} className={btnGhost}>Live</Link>}
             </li>
           ))}
         </ul>
@@ -545,52 +545,6 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
 const KIND_LABEL: Record<AssignmentKind, string> = { practice: "Practice questions", timed_test: "Timed test", simulation: "PhET simulation", game: "Game", link: "Link", reading: "Reading" };
 // Games live in his arcade now, so they aren't set as work.
 const SETTABLE: AssignmentKind[] = ["practice", "timed_test", "simulation", "link", "reading"];
-
-function Work({ studentId, work, attempts, lessons, reload }: { studentId: string; work: Assignment[]; attempts: Attempt[]; lessons: Lesson[]; reload: () => Promise<void> }) {
-  return (
-    <div className="space-y-3">
-      <h2 className="pt-2 font-medium">Work set</h2>
-      {work.length === 0 && <p className="text-sm text-muted-foreground">Nothing set yet.</p>}
-      {/* In lesson order, finished work at the bottom */}
-      {[...work].sort((a, b) => {
-        const at = (w: Assignment) => lessons.find((l) => l.id === w.lesson_id)?.starts_at ?? w.due_at ?? w.created_at;
-        return Number(a.status === "done") - Number(b.status === "done") || at(a).localeCompare(at(b)) || a.created_at.localeCompare(b.created_at);
-      }).map((w) => {
-        const done = attempts.filter((a) => a.assignment_id === w.id && a.finished_at);
-        const best = done.reduce<Attempt | null>((b, a) => (b && (b.score ?? 0) >= (a.score ?? 0) ? b : a), null);
-        return (
-          <div key={w.id} className={card}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-medium">{w.title}</p>
-                {w.lesson_id && <p className="text-xs text-muted-foreground">{lessons.find((l) => l.id === w.lesson_id)?.title}</p>}
-                <p className="text-sm text-muted-foreground">{[KIND_LABEL[w.kind], w.subject, w.time_limit_seconds && `${Math.round(w.time_limit_seconds / 60)} min`, w.questions.length ? `${w.questions.length} questions` : null, w.due_at && `due ${fmtDay(w.due_at)}`].filter(Boolean).join(" · ")}</p>
-              </div>
-              <span className={`rounded-full px-2 py-1 text-xs ${w.status === "done" ? "bg-primary text-primary-foreground" : "bg-border"}`}>{w.status === "done" ? "Done" : w.status === "in_progress" ? "Started" : "Set"}</span>
-            </div>
-            {best && best.max_score != null && <p className="mt-2 text-sm">Score {best.score}/{best.max_score}{best.seconds_taken != null ? ` in ${Math.floor(best.seconds_taken / 60)}m ${best.seconds_taken % 60}s` : ""}</p>}
-            {best?.marked && (
-              <details className="mt-1 text-sm">
-                <summary className="min-h-[44px] cursor-pointer py-2 text-primary">See answers</summary>
-                <ol className="list-decimal space-y-1 pl-5">
-                  {w.questions.map((q) => {
-                    const m = best.marked?.[q.id];
-                    return <li key={q.id}>{q.prompt.split("\n")[0]} <span className="text-muted-foreground">: {best.answers[q.id] || "(blank)"}</span> {m?.correct === true ? "✓" : m?.correct === false ? `✗ (${m.answer})` : "(you mark)"}</li>;
-                  })}
-                </ol>
-              </details>
-            )}
-            <div className="mt-2 flex flex-wrap gap-2">
-              {(w.kind === "practice" || w.kind === "timed_test") && <><Link href={`/tutor/${studentId}/live/${w.id}`} className={btn}>Live lesson</Link><Link href={`/tutor/${studentId}/teach/${w.id}`} className={btnGhost}>Teach / review</Link></>}
-              {w.status === "done" && <button type="button" className={btnGhost} onClick={async () => { await supabase.from("assignments").update({ status: "set", completed_at: null }).eq("id", w.id); await reload(); }}>Set again</button>}
-              <button type="button" className="ml-auto min-h-[44px] px-2 text-xs text-red-700 underline" onClick={async () => { if (window.confirm("Delete this work and its results?")) { await supabase.from("assignments").delete().eq("id", w.id); await reload(); } }}>Delete</button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 /** "+ Set work" at the top of the Work tab. */
 function SetWork({ student, lessons, reload }: { student: Full; lessons: Lesson[]; reload: () => Promise<void> }) {
