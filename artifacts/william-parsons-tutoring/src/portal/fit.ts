@@ -47,6 +47,7 @@ function quantities(text: string): Qty[] {
   return out;
 }
 const fractions = (t: string) => [...clean(t).matchAll(/(\d+)\s*\/\s*(\d+)/g)].map((m) => ({ n: Number(m[1]), d: Number(m[2]), at: m.index ?? 0 }));
+const lab = (n: number) => (n < 0 ? `−${(-n).toLocaleString("en-GB")}` : n.toLocaleString("en-GB"));
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
 const toNum = (s: string) => {
   const x = clean(s).trim();
@@ -120,7 +121,8 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
   const out: P = { ...base };
   const none = (reason: string): Fit => ({ params: null, reason });
   if (kind === "pic") return q.pic ? { params: { ...base, spec: q.pic } } : { params: base, fixed: true };
-  if (kind === "forces" && !Array.isArray(base.left) && !Array.isArray(base.right)) return { params: base, fixed: true };
+  if (kind === "forces" && !Array.isArray(base.left) && !Array.isArray(base.right))
+    return /fall|drop|parachute|air resistance|sheet/i.test(all) ? { params: base, fixed: true } : none("This version isn't about falling objects.");
   if (FIXED.has(kind)) return { params: base, fixed: true };
   const qs = quantities(text);
   const fr = fractions(text);
@@ -148,7 +150,7 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
       if (round || dp) {
         const n = Number((round ?? dp)![1]), k = round ? Number(round[2]) : 0.1;
         const lo = Math.floor(n / k) * k, hi = lo + k;
-        return { params: { start: lo, end: hi, step: k / 10, marks: [{ at: n, label: (round ?? dp)![1] }], find: [+lo.toFixed(2), +hi.toFixed(2)] } };
+        return { params: { start: lo, end: hi, step: k / 10, marks: [{ at: n, label: lab(n) }], find: [+lo.toFixed(2), +hi.toFixed(2)] } };
       }
       const back = t.match(/start at (-?\d+) and count back (\d+)/i);
       if (back) {
@@ -167,7 +169,7 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
       if (ns.length < 2 || !ns.some((n) => n < 0)) return none("No temperatures or negative numbers to put on the line.");
       const mn = Math.min(...ns.slice(0, 2), 0), mx = Math.max(...ns.slice(0, 2), 0);
       const lo = mx - mn <= 12 ? mn - 2 : Math.floor((mn - 2) / 5) * 5, hi = mx - mn <= 12 ? mx + 2 : Math.ceil((mx + 2) / 5) * 5;
-      return { params: { start: lo, end: hi, step: hi - lo > 40 ? 5 : 1, marks: ns.slice(0, 2).map((n) => ({ at: n, label: String(n) })), gap: ns.slice(0, 2), vertical: base.vertical } };
+      return { params: { start: lo, end: hi, step: hi - lo > 40 ? 5 : 1, marks: ns.slice(0, 2).map((n) => ({ at: n, label: `${lab(n)}°C` })), gap: ns.slice(0, 2), vertical: base.vertical } };
     }
     case "bar": {
       const t = clean(text);
@@ -177,7 +179,8 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
         const a = every ? Number(every[1]) : ratio ? Number(ratio[1]) : null, b = every ? Number(every[3]) : ratio ? Number(ratio[2]) : null;
         if (a == null || b == null) return none("Couldn't read the ratio.");
         const share = t.match(/share\s+£?(\d+)/i);
-        return { params: { parts: a + b, groups: [a, b], shaded: b, ...(share ? { total: Number(share[1]) } : {}), unit: share && /£/.test(t) ? "£" : "" } };
+        const first = every ? t.match(new RegExp(`(?:there are|if there are)\\s+(\\d+)\\s+${every[2]}`, "i")) : null;
+        return { params: { parts: a + b, groups: [a, b], shaded: b, ...(share ? { total: Number(share[1]) } : {}), ...(first ? { firstValue: Number(first[1]) } : {}), unit: share && /£/.test(t) ? "£" : "" } };
       }
       const money = qs.find((x) => x.unit === "£");
       const pc = qs.find((x) => x.unit === "%");
@@ -207,11 +210,13 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
     }
     case "wall": {
       if (!fr.length) return none("No fraction in this question.");
+      if (!/simplif|lowest terms|equivalent/i.test(text) || /equivalent/i.test(text) && !/simplif/i.test(text) && gcd(fr[0].n, fr[0].d) === 1) return none("Nothing to simplify here.");
       const f = fr[0], g = gcd(f.n, f.d);
       if (f.d > 30) return none("Too many pieces for a fraction wall.");
       return { params: { num: f.n, den: f.d, group: g } };
     }
     case "venn": {
+      if (!/simplif|lowest terms|highest common|HCF/i.test(text)) return none("Not a simplifying or HCF question.");
       const f = fr[0];
       if (f) return { params: { a: f.n, b: f.d } };
       const ns = operands(text).filter((n) => Number.isInteger(n) && n > 1);
@@ -219,7 +224,7 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
     }
     case "factortree": {
       if (!/prime|factor/i.test(text)) return none("Not a question about factors or primes.");
-      if (!q.options?.length && /between/i.test(text)) return { params: base, fixed: true };
+      if (/between/i.test(text)) return none("Counts primes in a range; a single factor tree doesn't fit.");
       const ns = [...qs.map((x) => x.v), ...(q.options ?? []).map((o) => toNum(o) ?? NaN)].filter((n) => Number.isInteger(n) && n > 3);
       return ns.length ? { params: { n: ns[0] } } : none("No whole number to break into factors.");
     }
@@ -229,7 +234,7 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
       const lcm = (x: number, y: number) => (x * y) / gcd(x, y);
       const three = ns.length >= 3 && /three|all/i.test(text);
       const l = three ? lcm(lcm(ns[0], ns[1]), ns[2]) : lcm(ns[0], ns[1]);
-      const count = Math.min(Math.max(Math.ceil(l / Math.min(...ns.slice(0, three ? 3 : 2))) + 1, 6), 13);
+      const count = Math.min(Math.max(Math.ceil(l / Math.min(...ns.slice(0, three ? 3 : 2))) + 1, 6), 21);
       return { params: { a: ns[0], b: ns[1], ...(three ? { c: ns[2] } : {}), count } };
     }
     case "area": {

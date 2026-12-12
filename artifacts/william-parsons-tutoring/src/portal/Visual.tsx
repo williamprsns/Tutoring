@@ -184,12 +184,12 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     }
     case "bar": {
       const parts = num(p.parts, 4), shaded = num(p.shaded), total = p.total != null ? num(p.total) : null, sv = p.shadedValue != null ? num(p.shadedValue) : null;
-      const each = total != null ? total / parts : sv != null ? sv / shaded : null;
-      const groups = arr<number>(p.groups), unit = str(p.unit);
+      const groups = arr<number>(p.groups), unit = str(p.unit), fv = p.firstValue != null ? num(p.firstValue) : null;
+      const each = total != null ? total / parts : sv != null ? sv / shaded : fv != null && groups.length ? fv / groups[0] : null;
       const u = (v: number) => (unit === "£" ? `£${fmt(v)}` : `${fmt(v)}${unit}`);
       return (
         <div className="max-w-xl">
-          <p className="mb-1 text-center text-sm">Whole bar: {total != null ? u(total) : <Blank show={r}>{each != null ? u(each * parts) : "?"}</Blank>}</p>
+          <p className="mb-1 text-center text-sm">Whole bar: {total != null ? u(total) : <Blank show={r}>{each != null ? u(each * parts) : "?"}</Blank>}{fv != null && groups.length ? ` · 🟦 ${groups[0]} parts are ${u(fv)}` : ""}</p>
           <div className="flex">
             {Array.from({ length: parts }, (_, i) => (
               <div key={i} className={`flex h-12 flex-1 items-center justify-center border border-foreground/60 text-sm ${groups.length ? (i < groups[0] ? "bg-sky-200" : "bg-amber-200") : i < shaded ? "bg-sky-300" : "bg-card"} ${groups.length && i === groups[0] ? "ml-2" : ""}`}>
@@ -198,7 +198,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
             ))}
           </div>
           {groups.length > 0 ? (
-            <p className="mt-1 text-sm">{groups.map((gn, gi) => <span key={gi} className="mr-4">{gi === 0 ? "🟦" : "🟨"} {gn} part{gn > 1 ? "s" : ""}: <Blank show={r}>{each != null ? u(each * gn) : "?"}</Blank></span>)}</p>
+            <p className="mt-1 text-sm">{groups.map((gn, gi) => <span key={gi} className="mr-4">{gi === 0 ? "🟦" : "🟨"} {gn} part{gn > 1 ? "s" : ""}: {gi === 0 && fv != null ? u(fv) : <Blank show={r}>{each != null ? u(each * gn) : "?"}</Blank>}</span>)}</p>
           ) : (
             <p className="mt-1 text-sm">Shaded ({shaded} of {parts} boxes): {sv != null ? u(sv) : <Blank show={r}>{each != null ? u(each * shaded) : "?"}</Blank>}</p>
           )}
@@ -363,11 +363,13 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     }
     case "scale": {
       // Two rows: what you know, then what you're asked. "÷ then ×" through 1 when it isn't a simple multiple.
-      const known = arr<number | string>(p.known).map(Number), ask = num(p.ask), L = str(p.left), R = str(p.right);
+      const known = arr<number | string>(p.known).map(Number), ask = num(p.ask), R = str(p.right);
+      const one = (u: string, n: number | string) => (Number(n) === 1 ? ({ people: "person", lengths: "length", laps: "lap" } as Record<string, string>)[u] ?? u : u);
+      const Lraw = str(p.left);
       if (known.length < 2 || !known[0]) return <p className="text-lg">Add what you know (two amounts) and what you're asked.</p>;
       const per = known[1] / known[0], ans = per * ask, k = ask / known[0];
       const via1 = !Number.isInteger(k) && ask !== 1;
-      const Row = ({ l, rr, q }: { l: ReactNode; rr: ReactNode; q?: boolean }) => <tr><td className="border border-border px-4 py-2 text-right">{l} {L}</td><td className={`border border-border px-4 py-2 ${q ? "bg-amber-50" : ""}`}>{rr} {R}</td></tr>;
+      const Row = ({ l, rr, q }: { l: ReactNode; rr: ReactNode; q?: boolean }) => <tr><td className="border border-border px-4 py-2 text-right">{l} {one(Lraw, typeof l === "string" || typeof l === "number" ? String(l) : "")}</td><td className={`border border-border px-4 py-2 ${q ? "bg-amber-50" : ""}`}>{rr} {R}</td></tr>;
       return (
         <div className="flex flex-wrap items-center gap-4 font-mono text-lg">
           <table aria-label="Ratio table"><tbody>
