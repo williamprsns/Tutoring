@@ -3,12 +3,12 @@ import { supabase } from "./supabase";
 import type { Skill, TopicStat } from "./types";
 import { card, Loading } from "./ui";
 import { RAG_CLASS, ragOf, TOPICS, topicByKey, topicTitle, type TopicDef } from "./data";
-import { ChartTile, ChartsForTutor, fmtSecs, Sources, useProgress, useShares } from "./Charts";
+import { ChartTile, ChartsForTutor, fmtSecs, scoreClass, scoreOf, Sources, useProgress, useShares } from "./Charts";
 
 export type InsightRow = Row;
 type Row = {
   key: string; def: TopicDef | undefined; title: string; subject: string; strand: string;
-  answered: number; correct: number; pct: number | null; recentPct: number | null; recentN: number;
+  answered: number; correct: number; pct: number | null; score: number | null; recentPct: number | null; recentN: number;
   games: number; work: number; lessons: number; secs: number | null; rag: "green" | "amber" | "red" | "none"; lastAt: string | null;
 };
 
@@ -34,7 +34,7 @@ export function buildRows(stats: TopicStat[], skills: Skill[]): Row[] {
       const answered = s?.answered ?? 0, correct = s?.correct ?? 0;
       return {
         key: k, def, title: topicTitle(k), subject: def?.subject ?? s?.subject ?? "Other", strand: def?.strand ?? "",
-        answered, correct, pct: answered ? Math.round((correct / answered) * 100) : null,
+        answered, correct, pct: answered ? Math.round((correct / answered) * 100) : null, score: scoreOf(correct, answered),
         recentPct: s?.recent_answered ? Math.round((s.recent_correct / s.recent_answered) * 100) : null, recentN: s?.recent_answered ?? 0,
         games: s?.game_answered ?? 0, work: s?.work_answered ?? 0, lessons: s?.lesson_answered ?? 0, secs: s?.avg_ms ? Math.round(s.avg_ms / 100) / 10 : null,
         rag: ragOf(correct, answered), lastAt: s?.last_at ?? null,
@@ -48,25 +48,25 @@ const SUBJECT_ORDER = ["Maths", "Science", "Reasoning", "Interview", "English", 
 export function Insights({ studentId, skills, compact = false, name = "him" }: { studentId: string; skills: Skill[]; compact?: boolean; points?: number; name?: string }) {
   const { stats } = useTopicStats(studentId);
   const progress = useProgress(compact ? null : studentId);
-  const [sort, setSort] = useState<"weakest" | "curriculum" | "slowest">("weakest");
+  const [sort, setSort] = useState<"best" | "weakest" | "curriculum" | "slowest">("best");
   const rows = useMemo(() => (stats ? buildRows(stats, skills) : []), [stats, skills]);
   const shares = useShares(compact ? "" : studentId);
   if (!stats) return <Loading />;
 
   const tried = rows.filter((r) => r.answered >= 3);
-  const strongest = [...tried].filter((r) => (r.pct ?? 0) >= 70).sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0) || (a.secs ?? 99) - (b.secs ?? 99)).slice(0, 3);
-  const focus = [...tried].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0) || (b.secs ?? 0) - (a.secs ?? 0)).filter((r) => (r.pct ?? 100) < 80).slice(0, 3);
+  const strongest = [...tried].filter((r) => (r.score ?? 0) >= 70).sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || (a.secs ?? 99) - (b.secs ?? 99)).slice(0, 3);
+  const focus = [...tried].filter((r) => r.answered >= 2 && (r.score ?? 100) < 75).sort((a, b) => (a.score ?? 0) - (b.score ?? 0) || (b.secs ?? 0) - (a.secs ?? 0)).slice(0, 3);
 
   if (compact) {
     return (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={card}>
           <p className="mb-2 text-sm font-medium">💪 Strongest</p>
-          {strongest.length ? strongest.map((r) => <p key={r.key} className="text-sm">{r.title} <span className="text-muted-foreground">· {r.pct}%</span></p>) : <p className="text-sm text-muted-foreground">Play a few games to find out!</p>}
+          {strongest.length ? strongest.map((r) => <p key={r.key} className="text-sm">{r.title} <span className="text-muted-foreground">· score {r.score} ({r.correct}/{r.answered})</span></p>) : <p className="text-sm text-muted-foreground">Play a few games to find out!</p>}
         </div>
         <div className={card}>
           <p className="mb-2 text-sm font-medium">🎯 Next to work on</p>
-          {focus.length ? focus.map((r) => <p key={r.key} className="text-sm">{r.title} <span className="text-muted-foreground">· {r.pct}%</span></p>) : <p className="text-sm text-muted-foreground">Nothing yet. Keep going!</p>}
+          {focus.length ? focus.map((r) => <p key={r.key} className="text-sm">{r.title} <span className="text-muted-foreground">· score {r.score} ({r.correct}/{r.answered})</span></p>) : <p className="text-sm text-muted-foreground">Nothing yet. Keep going!</p>}
         </div>
       </div>
     );
@@ -75,7 +75,8 @@ export function Insights({ studentId, skills, compact = false, name = "him" }: {
   const sorted = (list: Row[]) => {
     if (sort === "curriculum") return [...list].sort((a, b) => TOPICS.findIndex((t) => t.key === a.key) - TOPICS.findIndex((t) => t.key === b.key));
     if (sort === "slowest") return [...list].sort((a, b) => (b.secs ?? -1) - (a.secs ?? -1));
-    return [...list].sort((a, b) => (a.answered ? (a.pct ?? 0) : 101) - (b.answered ? (b.pct ?? 0) : 101));
+    if (sort === "weakest") return [...list].sort((a, b) => (a.answered ? (a.score ?? 0) : 101) - (b.answered ? (b.score ?? 0) : 101));
+    return [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.answered - a.answered);
   };
 
   return (
@@ -83,14 +84,14 @@ export function Insights({ studentId, skills, compact = false, name = "him" }: {
       {/* Raw data first: how many questions in each area. */}
       <ChartTile tile="counts" rows={rows} progress={progress} audience="tutor" name={name} shared={(shares.shared ?? []).includes("counts")} onToggle={() => void shares.toggle("counts")} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing at 70%+ yet" : "Not enough answers yet"}</p>}</div>
-        <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing under 80%. Great!" : "Not enough answers yet. A few games or a live lesson will fill this in."}</p>}</div>
+        <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · score {r.score} ({r.correct}/{r.answered})</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing scoring 70+ yet" : "Not enough answers yet"}</p>}</div>
+        <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · score {r.score} ({r.correct}/{r.answered})</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing scoring under 75. Great!" : "Not enough answers yet. A few games or a live lesson will fill this in."}</p>}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">Sort:</span>
-        {(["weakest", "slowest", "curriculum"] as const).map((s) => (
+        {(["best", "weakest", "slowest", "curriculum"] as const).map((s) => (
           <button key={s} type="button" onClick={() => setSort(s)} className={`min-h-[36px] rounded-full border px-3 ${sort === s ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>
-            {s === "weakest" ? "Weakest first" : s === "slowest" ? "Slowest first" : "Syllabus order"}
+            {s === "best" ? "Best first" : s === "weakest" ? "Weakest first" : s === "slowest" ? "Slowest first" : "Syllabus order"}
           </button>
         ))}
       </div>
@@ -105,23 +106,23 @@ export function Insights({ studentId, skills, compact = false, name = "him" }: {
           <section key={subject} className={card}>
             <div className="mb-2 flex items-baseline justify-between">
               <h3 className="font-medium">{subject}</h3>
-              <span className="text-sm text-muted-foreground">{answered ? `${Math.round((correct / answered) * 100)}% of ${answered}` : "no answers yet"}</span>
+              <span className="text-sm text-muted-foreground">{answered ? `score ${scoreOf(correct, answered)} · ${correct}/${answered} right` : "no answers yet"}</span>
             </div>
             {/* One tile per topic: colour is accuracy, the corner chip is speed, icons say where the answers came from. */}
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {list.map((r) => {
                 const trend = r.recentPct != null && r.pct != null && r.recentN >= 5 && r.answered > r.recentN ? r.recentPct - r.pct : 0;
-                const acc = r.answered < 3 || r.pct == null ? "border-slate-200 bg-slate-50" : r.pct >= 80 ? "border-emerald-300 bg-emerald-50" : r.pct >= 50 ? "border-amber-300 bg-amber-50" : "border-red-300 bg-red-50";
+                const acc = scoreClass(r.score);
                 const sp = r.secs == null ? "" : r.secs <= 20 ? "bg-emerald-200 text-emerald-950" : r.secs <= 45 ? "bg-sky-200 text-sky-950" : "bg-orange-200 text-orange-950";
                 return (
-                  <li key={r.key} className={`flex flex-col rounded-lg border p-2.5 ${acc}`} title={`${r.title}: ${r.pct}% of ${r.answered}${r.secs != null ? `, ${r.secs}s each` : ""}`}>
+                  <li key={r.key} className={`flex flex-col rounded-lg border p-2.5 ${acc}`} title={`${r.title}: score ${r.score}, ${r.correct} right out of ${r.answered}${r.secs != null ? `, ${r.secs}s each` : ""}`}>
                     <div className="flex items-start justify-between gap-1">
-                      <span className="text-2xl font-semibold tabular-nums">{r.answered < 3 ? <span className="text-muted-foreground" title="Fewer than 3 answers, so no colour yet">{r.correct}/{r.answered}</span> : `${r.pct}%`}{trend >= 10 ? <span className="ml-1 text-sm text-emerald-700" aria-label="improving">↑</span> : trend <= -10 ? <span className="ml-1 text-sm text-red-700" aria-label="slipping">↓</span> : null}</span>
+                      <span className="text-2xl font-semibold tabular-nums">{r.score}{trend >= 10 ? <span className="ml-1 text-sm text-emerald-700" aria-label="improving">↑</span> : trend <= -10 ? <span className="ml-1 text-sm text-red-700" aria-label="slipping">↓</span> : null}</span>
                       {r.secs != null && <span className={`rounded-full px-1.5 text-xs tabular-nums ${sp}`} aria-label={`${fmtSecs(r.secs)} a question`}>⏱ {fmtSecs(r.secs)}</span>}
                     </div>
                     <span className="mt-0.5 text-sm leading-tight">{r.title}</span>
                     <span className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
-                      <span>{r.answered < 3 ? `${r.answered} answered` : `${r.correct}/${r.answered}`}</span>
+                      <span>{r.correct}/{r.answered} right</span>
                       <Sources lessons={r.lessons} games={r.games} work={r.work} />
                     </span>
                   </li>
@@ -137,7 +138,7 @@ export function Insights({ studentId, skills, compact = false, name = "him" }: {
           </section>
         );
       })}
-      <p className="text-xs text-muted-foreground">Each tile is one topic. Colour is accuracy: green 80%+, amber 50–79%, red under 50%, grey until there are 3 answers. The ⏱ chip is the average time a question: green under 20 s, blue up to 45 s, orange over. 📚 lessons, 🎮 games, 📝 homework show where the answers came from. ↑ or ↓ means his last 10 are 10+ points better or worse than his average.</p>
+      <p className="text-xs text-muted-foreground">Each tile is one topic. The big number is a score out of 100 that counts how many he got right and how many he's answered, so 17 out of 17 beats 2 out of 2: (right + 1) ÷ (answered + 2). Best are top left. Green 80+, amber 55–79, red under 55. The ⏱ chip is the average time a question: green under 20 s, blue up to 45 s, orange over. 📚 lessons, 🎮 games, 📝 homework show where the answers came from. ↑ or ↓ means his last 10 are 10+ points better or worse than his average.</p>
       <ChartsForTutor rows={rows} progress={progress} name={name} shares={shares} />
     </div>
   );

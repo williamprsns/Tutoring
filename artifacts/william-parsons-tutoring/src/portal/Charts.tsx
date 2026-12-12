@@ -43,6 +43,13 @@ export const levelOf = (points: number) => {
 };
 export const RULES = "Points: a right answer in a lesson earns its school year's points (Year 4 = 4, Year 5 = 5, Year 6 = 6, Year 7 = 8); a right answer in a game earns 3; marked homework adds its points. Colours need 3 answers in an area.";
 
+/** One number per topic that weighs accuracy by how much evidence there is: (right + 1) / (answered + 2).
+ *  17/17 scores 95, 7/7 scores 89, 2/2 scores 75, 1/1 scores 67; so a long run of right answers ranks above a lucky couple. */
+export const scoreOf = (ok: number, n: number) => (n ? Math.round(((ok + 1) / (n + 2)) * 100) : null);
+export const scoreClass = (score: number | null) =>
+  score == null ? "bg-slate-100 text-slate-800 border-slate-200"
+    : score >= 80 ? "bg-emerald-100 text-emerald-950 border-emerald-300"
+      : score >= 55 ? "bg-amber-100 text-amber-950 border-amber-300" : "bg-red-100 text-red-950 border-red-300";
 const accClass = (pct: number | null, n: number) =>
   n < 3 || pct == null ? "bg-slate-100 text-slate-800 border-slate-200"
     : pct >= 80 ? "bg-emerald-100 text-emerald-950 border-emerald-300"
@@ -161,6 +168,7 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
     const l = levelOf(points);
     const pct = Math.round((l.into / l.size) * 100);
     const { lessons, games, homework } = progress.points;
+    const lessonOk = progress.days.reduce((t, d) => t + d.lesson_ok, 0), gameOk = progress.days.reduce((t, d) => t + d.game_ok, 0);
     return (
       <div>
         <p className="text-3xl font-semibold">Level {l.n} <span className="text-lg font-medium text-primary">{l.name}</span></p>
@@ -170,8 +178,8 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
         </div>
         <p className="mt-1 text-sm">{l.size - l.into} {you(audience, "more points to", "points to")} level {l.n + 1}</p>
         <ul className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-          {([["📚", "Lessons", lessons], ["🎮", "Games", games], ["📝", "Homework", homework]] as const).map(([e, label, n]) => (
-            <li key={label} className="rounded-md border border-border bg-background p-2"><span className="block text-lg" aria-hidden>{e}</span><span className="block text-sm font-semibold tabular-nums">{n}</span>{label}</li>
+          {([["📚", "from lessons", lessons, `${lessonOk} right answer${lessonOk === 1 ? "" : "s"}`], ["🎮", "from games", games, `${gameOk} right answer${gameOk === 1 ? "" : "s"}, 3 each`], ["📝", "from homework", homework, ""]] as const).map(([e, label, n, sub]) => (
+            <li key={label} className="rounded-md border border-border bg-background p-2"><span className="block text-lg" aria-hidden>{e}</span><span className="block text-sm font-semibold tabular-nums">{n} pts</span>{label}{sub && <span className="block text-[11px] text-muted-foreground">{sub}</span>}</li>
           ))}
         </ul>
       </div>
@@ -179,15 +187,15 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
   },
 
   strands: ({ rows, audience }) => {
-    const list = areas(rows).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+    const list = areas(rows).map((x) => ({ ...x, score: scoreOf(x.ok, x.n) })).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.n - a.n);
     if (!list.length) return <Empty>{you(audience, "Answer 3 questions in an area to colour it in.", "No answers yet.")}</Empty>;
     return (
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {list.map((x) => (
-          <li key={x.k} className={`rounded-lg border p-2 ${accClass(x.pct, x.n)}`} title={`${x.k}: ${x.pct}% of ${x.n}`}>
-            <span className="block text-2xl font-semibold tabular-nums">{x.n >= 3 ? `${x.pct}%` : <span className="opacity-70">{x.ok}/{x.n}</span>}</span>
+          <li key={x.k} className={`rounded-lg border p-2 ${scoreClass(x.score)}`} title={`${x.k}: score ${x.score}, ${x.ok} right out of ${x.n}`}>
+            <span className="block text-2xl font-semibold tabular-nums">{x.score}</span>
             <span className="block text-sm leading-tight">{x.k}</span>
-            <span className="block text-xs opacity-75">{x.n} answered</span>
+            <span className="block text-xs opacity-75">{x.ok}/{x.n} right</span>
           </li>
         ))}
       </ul>

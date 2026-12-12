@@ -25,6 +25,14 @@ function build(s: LiveSession, w: Assignment, log: LiveAnswer[], notes: LiveNote
   // Repeats of the same answer (pressing Submit again) count once; "tries" is how many different answers he gave.
   const last = new Map<string, LiveAnswer>();
   const seen = new Map<string, Set<string>>();
+  // Time is when he first got it right (or his first answer), not a later repeat.
+  const timeOf = new Map<string, number | null>();
+  const gotRight = new Set<string>();
+  for (const a of log) {
+    if (gotRight.has(a.question_key)) continue;
+    if (a.correct) { timeOf.set(a.question_key, a.ms); gotRight.add(a.question_key); }
+    else if (!timeOf.has(a.question_key)) timeOf.set(a.question_key, a.ms);
+  }
   for (const a of log) {
     last.set(a.question_key, a);
     const set = seen.get(a.question_key) ?? new Set<string>();
@@ -39,7 +47,7 @@ function build(s: LiveSession, w: Assignment, log: LiveAnswer[], notes: LiveNote
       if (!a) continue;
       const v = versionOf(q, variant) as { prompt: string; year?: number };
       const note = notes.find((x) => x.question_key === key && x.shared && x.body.trim())?.body.trim() ?? "";
-      items.push({ n: i + 1, key, variant, prompt: v.prompt, topic: q.topic ?? "", year: v.year ?? q.year ?? null, answer: a.answer, correct: a.correct, ms: a.ms, note, tries: seen.get(key)?.size ?? 1 });
+      items.push({ n: i + 1, key, variant, prompt: v.prompt, topic: q.topic ?? "", year: v.year ?? q.year ?? null, answer: a.answer, correct: a.correct, ms: timeOf.get(key) ?? a.ms, note, tries: seen.get(key)?.size ?? 1 });
     }
   });
   const marked = items.filter((x) => x.correct != null);
