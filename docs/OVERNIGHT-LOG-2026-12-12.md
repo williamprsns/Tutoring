@@ -23,6 +23,13 @@ Checks before each publish: typecheck, production build, Playwright with stubbed
 2. Linked the new triangle visual to the 5 "two angles of a triangle" questions.
 3. Backup first (backup.bank_question_visuals_202612120105); additive only; rollback in supabase/rollbacks. 50 new links (112 in total).
 
+## 4. Practice live lesson tests (live site, browser pane, View as ZiChen)
+1. Every visual: a script opened all 82 in Work › Visuals on the live site; all render with no broken values (no NaN/undefined/empty). 29 offer "Change the numbers"; I then also made the "steps with arrows" cards editable (e.g. "4 kg × 10 N/kg = ? N"), since those are number questions too.
+2. Practice run at 00:56 on Big check-up: showed "Tens first" on his screen, changed 48 to 56 from his side and the console showed "He changed the numbers: First number 56 · Second number 37"; showed PhET Equality Explorer on his screen (loads and plays); put Swim Splits on his screen; sent an answer (85) and it reached the console; ended; the summary showed "00:59:31 sent 85 ✅ after 2:38"; a note typed in the summary saved. Then removed its data (Work › Lessons done › Remove its data). The real 00:19 lesson was left alone.
+3. Every PhET sim: all 19 addresses return the right simulation (checked from the tutoring site).
+4. Every game: all 10 load in preview, start, run their timer and throw no errors.
+5. Found while testing (fixed or queued for the polish step): practice runs numbered as lessons in Lessons done (fixed in step 9); the Start button says "Start live lesson" even with Practice run ticked; the console's library list is one long list of 82 with PhET mixed in.
+
 ## 5. Work tab: no more "Work set" list
 1. Removed the "Work set" list at the bottom of the Work tab. Why: the lesson tiles (Plan) and Lessons done summaries already show the same work, so it was a second copy to scroll past. It also removes the list's hard "Delete" button, which deleted work and its results outright.
 2. Each lesson summary already shows every answer with its time (21:57:55 sent 85 ✅ after 12s) under its question; it now also lists the questions that weren't reached, so the summary covers the whole set.

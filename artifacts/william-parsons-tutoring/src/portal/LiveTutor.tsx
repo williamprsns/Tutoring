@@ -439,7 +439,7 @@ function TuneShown({ shown, onShow }: { shown: ShownVisual; onShow: (v: ShownVis
   const [vals, setVals] = useState<Record<string, string>>(() => fieldsFromParams(shown.kind, shown.params));
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => { setVals(fieldsFromParams(shown.kind, shown.params)); }, [shown.id, shown.kind]);
-  if (!spec || ["flow", "note", "factortree"].includes(shown.kind)) return null;
+  if (!spec || ["note", "factortree"].includes(shown.kind)) return null;
   const change = (next: Record<string, string>) => {
     setVals(next);
     clearTimeout(timer.current);

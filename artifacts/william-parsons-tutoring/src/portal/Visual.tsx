@@ -43,7 +43,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
 ];
 
 /** Kinds whose numbers he can change himself during a lesson (everything drawn from numbers). */
-const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["flow", "note", "factortree"].includes(k)));
+const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["note", "factortree"].includes(k)));
 const TEXT_LISTS = new Set(["items", "lines", "numbers", "steps"]);
 
 /** The editable fields of a visual, as text, from its params. */
