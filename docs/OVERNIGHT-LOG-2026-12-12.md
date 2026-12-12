@@ -62,3 +62,14 @@ Reviewed every tutor page at 390px and 1440px (pupils list, Plan, Insights, Topi
 4. Live console: "From the library" is grouped into "Your visuals" and "PhET simulations" instead of one list of 82.
 5. "Remove its data" on Lessons done has a proper tap height (it was a tiny link).
 Left alone on purpose: anything bigger (layout of the console, Plan intro text), per your "no major redesigns".
+
+## Finish
+Finished 01:09 UTC. Everything is live on tutor.williamparsons.me (published twice: tasks 1-6 at about 00:56, tasks 7-10 at about 01:09) and checked on the live site after each publish. Security advisors unchanged from the baseline after all three database changes. Nothing got stuck.
+
+Needs you (nothing blocking today's lesson):
+1. Charts: nothing is on ZiChen's dashboard until you press "Send to ZiChen" on a chart in Insights.
+2. Two older practice runs are still counting on his record: Fri 11 Dec 20:33 (9 of 9 right). If you don't want it in his scores, use Remove its data in Work › Lessons done. I left it, since it wasn't mine to remove.
+3. Topic tiles now move by themselves; tap one and choose a status if you disagree, and it stays as you set it.
+
+Commits: cd3d19f, 8bdbb81, 21d6168, d0513df, 3e805ef, 09ee166, 9207c17, d3e71d0 (plus this log).
+Database (all additive, backups first): insight_shares table; 50 visual links on bank questions plus a triangle visual (backup.bank_question_visuals_202612120105); skills.status_manual column (backup.skills_202612120115). Rollbacks in supabase/rollbacks.
