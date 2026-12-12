@@ -8,7 +8,7 @@ import { topicTitle } from "./data";
 import { versionOf } from "./live";
 import { btn, btnGhost } from "./ui";
 
-type Item = { n: number; key: string; variant: Variant; prompt: string; topic: string; year: number | null; answer: string; correct: boolean | null; ms: number | null; note: string };
+type Item = { n: number; key: string; variant: Variant; prompt: string; topic: string; year: number | null; answer: string; correct: boolean | null; ms: number | null; note: string; tries: number };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const secs = (ms: number | null) => (ms == null ? "" : ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
@@ -22,8 +22,15 @@ const listJoin = (xs: string[]) => {
 
 /** Everything the report says, worked out from the lesson's answers. */
 function build(s: LiveSession, w: Assignment, log: LiveAnswer[], notes: LiveNote[]) {
+  // Repeats of the same answer (pressing Submit again) count once; "tries" is how many different answers he gave.
   const last = new Map<string, LiveAnswer>();
-  for (const a of log) last.set(a.question_key, a);
+  const seen = new Map<string, Set<string>>();
+  for (const a of log) {
+    last.set(a.question_key, a);
+    const set = seen.get(a.question_key) ?? new Set<string>();
+    set.add(a.answer.trim().toLowerCase().replace(/\s+/g, " "));
+    seen.set(a.question_key, set);
+  }
   const items: Item[] = [];
   w.questions.forEach((q, i) => {
     for (const variant of ["steps", "core", "challenge"] as Variant[]) {
@@ -32,11 +39,12 @@ function build(s: LiveSession, w: Assignment, log: LiveAnswer[], notes: LiveNote
       if (!a) continue;
       const v = versionOf(q, variant) as { prompt: string; year?: number };
       const note = notes.find((x) => x.question_key === key && x.shared && x.body.trim())?.body.trim() ?? "";
-      items.push({ n: i + 1, key, variant, prompt: v.prompt, topic: q.topic ?? "", year: v.year ?? q.year ?? null, answer: a.answer, correct: a.correct, ms: a.ms, note });
+      items.push({ n: i + 1, key, variant, prompt: v.prompt, topic: q.topic ?? "", year: v.year ?? q.year ?? null, answer: a.answer, correct: a.correct, ms: a.ms, note, tries: seen.get(key)?.size ?? 1 });
     }
   });
   const marked = items.filter((x) => x.correct != null);
   const right = marked.filter((x) => x.correct).length;
+  const firstTime = marked.filter((x) => x.correct && x.tries === 1).length;
   const points = marked.filter((x) => x.correct).reduce((t, x) => t + ptsFor(x.year), 0);
   const challenges = marked.filter((x) => x.variant === "challenge");
   // Topics: strong = all right and under a minute on average; practise = anything wrong, or slow (over 90 s average).
@@ -49,14 +57,14 @@ function build(s: LiveSession, w: Assignment, log: LiveAnswer[], notes: LiveNote
   const mins = s.ended_at ? Math.round((new Date(s.ended_at).getTime() - new Date(s.created_at).getTime()) / 60000) : null;
   const reached = new Set(items.map((x) => x.n));
   const notReached = w.questions.length - reached.size;
-  return { items, marked, right, points, challenges, strong, practise, quickest, mins, notReached };
+  return { items, marked, right, firstTime, points, challenges, strong, practise, quickest, mins, notReached };
 }
 
 /** The overview paragraph, written to the pupil. */
 function overviewFor(name: string, r: ReturnType<typeof build>) {
   const first = name.split(" ")[0];
   const bits: string[] = [];
-  bits.push(`Well done, ${first}! In this lesson you answered ${r.marked.length} question${r.marked.length === 1 ? "" : "s"} and got ${r.right} right.`);
+  bits.push(`Well done, ${first}! In this lesson you answered ${r.marked.length} question${r.marked.length === 1 ? "" : "s"} and got ${r.right} right${r.firstTime < r.right ? `, ${r.firstTime} of them first time` : ""}.`);
   if (r.challenges.length) bits.push(`You took on ${r.challenges.length} Challenge question${r.challenges.length === 1 ? "" : "s"} and got ${r.challenges.filter((x) => x.correct).length} right.`);
   if (r.quickest.length) bits.push(`You were quickest on ${listJoin(r.quickest.map((t) => t.title.toLowerCase()))}.`);
   if (r.practise.length) bits.push(`Next time we'll practise ${listJoin(r.practise.map((t) => t.title.toLowerCase()))}.`);
@@ -78,7 +86,7 @@ function html(name: string, s: LiveSession, w: Assignment, r: ReturnType<typeof 
       <td><div>${esc(x.prompt.split("\n")[0])}</div><div class="sub">${chip(x)} ${esc(topicTitle(x.topic))}</div>${x.note ? `<div class="note">William: ${esc(x.note)}</div>` : ""}</td>
       <td class="ans">${esc(x.answer)}</td>
       <td class="mark ${x.correct === true ? "ok" : x.correct === false ? "no" : ""}">${x.correct === true ? "✓" : x.correct === false ? "✗" : "–"}</td>
-      <td class="t">${secs(x.ms)}</td></tr>`).join("");
+      <td class="t">${secs(x.ms)}${x.tries > 1 ? `<div class="sub">${x.correct ? `right on try ${x.tries}` : `${x.tries} tries`}</div>` : ""}</td></tr>`).join("");
   const tiles = (list: { title: string; ok: number; n: number }[], cls: string, empty: string) => list.length
     ? `<ul class="tiles">${list.map((t) => `<li class="${cls}"><b>${esc(t.title)}</b><span>${t.ok}/${t.n} right</span></li>`).join("")}</ul>` : `<p class="muted">${empty}</p>`;
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><title>${esc(name)}: ${esc(w.title)}, ${esc(date)}</title>
@@ -105,14 +113,14 @@ function html(name: string, s: LiveSession, w: Assignment, r: ReturnType<typeof 
   th { text-align: left; font-size: 11px; color: #64748b; font-weight: normal; border-bottom: 1px solid #cbd5e1; padding: 4px 6px; }
   td { border-bottom: 1px solid #e2e8f0; padding: 6px; vertical-align: top; }
   tr { break-inside: avoid; }
-  td.n { color: #64748b; width: 26px; } td.ans { width: 22%; font-weight: bold; } td.t { width: 70px; color: #64748b; white-space: nowrap; }
+  td.n { color: #64748b; width: 26px; } td.ans { width: 22%; font-weight: bold; } td.t { width: 84px; color: #64748b; white-space: nowrap; }
   td.mark { width: 26px; text-align: center; font-weight: bold; } td.ok { color: #15803d; } td.no { color: #b91c1c; }
   .sub { margin-top: 2px; color: #64748b; font-size: 11px; } .chip { border-radius: 999px; padding: 0 6px; font-size: 10.5px; }
   .note { margin-top: 3px; font-size: 11.5px; color: #1e3a5f; background: #eff6ff; padding: 3px 6px; border-radius: 4px; white-space: pre-wrap; }
   .muted { color: #64748b; } footer { margin-top: 18px; color: #94a3b8; font-size: 10.5px; text-align: center; }
 </style></head><body><div class="page">
 <header><p>${esc(name)} · Lesson summary</p><h1>${esc(w.title)}</h1><p>${esc(date)}${r.mins != null ? ` · ${r.mins} minutes` : ""}</p></header>
-<div class="stats"><div><b>${r.marked.length}</b>questions answered</div><div><b>${r.right}</b>right</div>${r.challenges.length ? `<div><b>${r.challenges.filter((x) => x.correct).length}/${r.challenges.length}</b>Challenge questions right</div>` : `<div><b>${r.mins ?? "–"}</b>minutes</div>`}<div><b>+${r.points}</b>points earned</div></div>
+<div class="stats"><div><b>${r.marked.length}</b>questions answered</div><div><b>${r.right}</b>right${r.firstTime < r.right ? ` (${r.firstTime} first time)` : ""}</div>${r.challenges.length ? `<div><b>${r.challenges.filter((x) => x.correct).length}/${r.challenges.length}</b>Challenge questions right</div>` : `<div><b>${r.mins ?? "–"}</b>minutes</div>`}<div><b>+${r.points}</b>points earned</div></div>
 ${o.overview.trim() ? `<div class="overview">${esc(o.overview.trim())}</div>` : ""}
 <div class="cols"><div><h2>What went well</h2>${tiles(r.strong, "good", "Keep going: we'll find these next time.")}</div>
 <div><h2>What to practise next</h2>${tiles(r.practise, "work", "Nothing tricky this time. Brilliant!")}</div></div>
