@@ -393,7 +393,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
         const y = (v: number) => 20 + H - (v / max) * H;
         return (
           <div>
-            <svg viewBox={`0 0 ${ns.length * (W + 14) + 60} ${H + 50}`} width={ns.length * (W + 14) + 60} className="h-auto max-w-full" role="img" aria-label={`Bars for ${ns.join(", ")}`}>
+            <svg viewBox={`0 0 ${ns.length * (W + 14) + 100} ${H + 50}`} width={ns.length * (W + 14) + 100} className="h-auto max-w-full" role="img" aria-label={`Bars for ${ns.join(", ")}`}>
               {ns.map((v, i) => <g key={i}><rect x={40 + i * (W + 14)} y={y(v)} width={W} height={20 + H - y(v)} fill="#7dd3fc" stroke="currentColor" />
                 <text x={40 + i * (W + 14) + W / 2} y={y(v) - 6} textAnchor="middle" fontSize={15} fontWeight={600} fill="currentColor">{fmt(v)}</text></g>)}
               <line x1={30} y1={20 + H} x2={ns.length * (W + 14) + 46} y2={20 + H} stroke="currentColor" />
