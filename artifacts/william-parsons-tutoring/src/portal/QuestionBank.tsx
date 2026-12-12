@@ -4,11 +4,11 @@ import { supabase } from "./supabase";
 import type { VisualRow } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
 import { ALL_SUBJECTS, ARCADE, GAME_TOPICS, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
-import { YEAR_CLASS, YearChips } from "./Insights";
+import { VersionYears, YEAR_CLASS } from "./Insights";
 import { Maths } from "./Maths";
 import { Pic } from "./Pic";
 import { Visual } from "./Visual";
-import { loadBank, matches, NO_FILTERS, pointsFor, TYPE_LABEL, type BankFilters, type BankQuestion, type BankVersion, type Source } from "./bank";
+import { coreYear, loadBank, matches, NO_FILTERS, pointsFor, TYPE_LABEL, type BankFilters, type BankQuestion, type BankVersion, type Source } from "./bank";
 
 const select = "block min-h-[44px] w-full min-w-0 rounded-md border border-input bg-card px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/20";
 const chip = (on: boolean) => `min-h-[36px] whitespace-nowrap rounded-full border px-3 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-ring"}`;
@@ -71,7 +71,7 @@ export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing,
           </div>
         )}
         <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-          {[4, 5, 6, 7, 8].map((y) => (
+          {YEARS.map((y) => (
             <button key={y} type="button" aria-pressed={f.year === y} onClick={() => set({ year: f.year === y ? null : y })}
               className={`min-h-[36px] shrink-0 rounded-full border px-3 text-sm font-medium ${f.year === y ? `${YEAR_CLASS[y]} ring-2 ring-primary/40` : "border-border bg-card text-muted-foreground"}`}>Y{y}</button>
           ))}
@@ -124,7 +124,7 @@ function QuestionCard({ q, sources, visualCount, action }: { q: BankQuestion; so
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span className="font-mono font-semibold text-foreground">{q.id}</span>
           <span>{q.subject}{topic ? ` · ${topic.title}` : ""}</span>
-          <YearChips years={q.years} />
+          <VersionYears steps={q.steps?.year} core={coreYear(q)} challenge={q.challenge?.year} />
           <span>{TYPE_LABEL[q.type]}</span>
           {q.pen && <span className="rounded bg-emerald-100 px-1 text-emerald-900">✏️ pen</span>}
         </p>
@@ -138,8 +138,22 @@ function QuestionCard({ q, sources, visualCount, action }: { q: BankQuestion; so
   );
 }
 
+const YEARS = [3, 4, 5, 6, 7, 8, 9];
+
+/** Pick one school year (tap again to clear). */
+function YearPick({ value, onChange, name }: { value: number | null | undefined; onChange: (y: number | null) => void; name: string }) {
+  return (
+    <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label={name}>
+      {YEARS.map((y) => { const on = value === y; return (
+        <button key={y} type="button" aria-pressed={on} onClick={() => onChange(on ? null : y)}
+          className={`min-h-[40px] min-w-[48px] rounded-md border px-2 text-sm font-medium ${on ? YEAR_CLASS[y] : "border-border bg-card text-muted-foreground"}`}>Y{y}</button>
+      ); })}
+    </div>
+  );
+}
+
 type FormState = {
-  subject: string; topic_key: string; years: number[]; type: BankQuestion["type"]; prompt: string; options: string[]; correct: number;
+  subject: string; topic_key: string; years: number[]; year_core: number | null; type: BankQuestion["type"]; prompt: string; options: string[]; correct: number;
   answer: string; hints: string[]; pen: boolean; source: string; newSource: string; games: string[]; visuals: string[];
   steps: BankVersion | null; challenge: BankVersion | null;
 };
@@ -151,7 +165,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
 }) {
   const q = question;
   const [f, setF] = useState<FormState>(() => ({
-    subject: q?.subject ?? "Maths", topic_key: q?.topic_key ?? "", years: q?.years ?? [], type: q?.type ?? "number", prompt: q?.prompt ?? "",
+    subject: q?.subject ?? "Maths", topic_key: q?.topic_key ?? "", years: q?.years ?? [], year_core: q ? coreYear(q) : null, type: q?.type ?? "number", prompt: q?.prompt ?? "",
     options: q?.type === "choice" ? [...q.options, "", "", "", ""].slice(0, Math.max(4, q.options.length)) : ["", "", "", ""],
     correct: q?.type === "choice" ? Math.max(0, q.options.indexOf(q.answer)) : 0,
     answer: q?.type === "choice" ? "" : q?.answer ?? "", hints: [...(q?.hints ?? []), "", ""].slice(0, Math.max(2, q?.hints.length ?? 0)),
@@ -166,6 +180,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
   const setTopic = (key: string) => setF({
     ...f, topic_key: key,
     years: f.years.length && q ? f.years : TOPIC_YEARS[key] ?? f.years,
+    year_core: f.year_core ?? (TOPIC_YEARS[key]?.length ? Math.min(...TOPIC_YEARS[key]) : null),
     games: f.games.length && q ? f.games : Object.entries(GAME_TOPICS).filter(([g, ts]) => g !== "boss-level" && ts.includes(key)).map(([g]) => g),
   });
   const filled = f.options.filter((o) => o.trim());
@@ -180,11 +195,14 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
       if (e) { setBusy(false); setError(e.message); return; }
       source_id = data.id;
     } else if (f.source !== "organic") source_id = f.source;
+    const steps = f.steps?.prompt?.trim() ? f.steps : null, challenge = f.challenge?.prompt?.trim() ? f.challenge : null;
+    const vYears = [f.year_core, steps?.year, challenge?.year].filter((y): y is number => y != null);
     const row = {
-      subject: f.subject, topic_key: f.topic_key || null, years: [...f.years].sort((a, b) => a - b), type: f.type, prompt: f.prompt.trim(),
+      subject: f.subject, topic_key: f.topic_key || null, year_core: f.year_core,
+      years: [...new Set(vYears.length ? vYears : f.years)].sort((a, b) => a - b), type: f.type, prompt: f.prompt.trim(),
       options: f.type === "choice" ? filled.map((o) => o.trim()) : [], answer: f.type === "choice" ? f.options[f.correct].trim() : f.answer.trim(),
       hints: f.hints.map((h) => h.trim()).filter(Boolean), pen: f.pen, source_id, organic: f.source === "organic", games: f.games,
-      steps: f.steps?.prompt?.trim() ? f.steps : null, challenge: f.challenge?.prompt?.trim() ? f.challenge : null,
+      steps, challenge,
     };
     const res = q ? await supabase.from("bank_questions").update(row).eq("id", q.id).select("id").single() : await supabase.from("bank_questions").insert(row).select("id").single();
     if (res.error) { setBusy(false); setError(res.error.message); return; }
@@ -255,13 +273,8 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
       </div>
 
       <fieldset>
-        <legend className="text-sm">Year (how hard it is)</legend>
-        <div className="mt-1 flex flex-wrap gap-1">
-          {[4, 5, 6, 7, 8].map((y) => { const on = f.years.includes(y); return (
-            <button key={y} type="button" aria-pressed={on} onClick={() => setF({ ...f, years: on ? f.years.filter((x) => x !== y) : [...f.years, y] })}
-              className={`min-h-[40px] min-w-[64px] rounded-md border px-2 text-sm font-medium ${on ? YEAR_CLASS[y] : "border-border bg-card text-muted-foreground"}`}>Year {y}</button>
-          ); })}
-        </div>
+        <legend className="text-sm">Year it's pitched at (the question as set)</legend>
+        <YearPick name="Core year" value={f.year_core} onChange={(y) => setF({ ...f, year_core: y })} />
       </fieldset>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -329,6 +342,10 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
               <label className={label}>Its answer
                 <input className={input} value={f[k]?.answer ?? ""} onChange={(e) => setF({ ...f, [k]: { type: f.type, prompt: "", ...(f[k] ?? {}), answer: e.target.value } })} />
               </label>
+              <div className="text-sm">Its year
+                <YearPick name={`${k === "steps" ? "Steps" : "Challenge"} year`} value={f[k]?.year}
+                  onChange={(y) => setF({ ...f, [k]: { type: f.type, prompt: "", ...(f[k] ?? {}), year: y ?? undefined } })} />
+              </div>
             </div>
           ))}
         </div>

@@ -177,14 +177,27 @@ export function Insights({ studentId, skills, compact = false, points = 0, name 
 /** A topic tile, coloured by how he's doing on it. */
 /** Year 4 blue, 5 green, 6 yellow, 7 orange, 8 red: easier to harder, matching his school years. */
 export const YEAR_CLASS: Record<number, string> = {
+  3: "bg-slate-100 text-slate-900 border-slate-300",
   4: "bg-sky-100 text-sky-900 border-sky-300", 5: "bg-emerald-100 text-emerald-900 border-emerald-300", 6: "bg-yellow-100 text-yellow-900 border-yellow-300",
   7: "bg-orange-100 text-orange-900 border-orange-300", 8: "bg-red-100 text-red-900 border-red-300",
+  9: "bg-purple-100 text-purple-900 border-purple-300",
 };
 export function YearChips({ years, className = "" }: { years?: number[] | null; className?: string }) {
   if (!years?.length) return null;
   return (
     <span className={`flex flex-wrap gap-1 ${className}`} aria-label={`Year ${years.join(" and ")}`}>
       {[...years].sort((a, b) => a - b).map((y) => <span key={y} className={`rounded border px-1 text-[10px] font-semibold leading-4 ${YEAR_CLASS[y] ?? "bg-card"}`}>Y{y}</span>)}
+    </span>
+  );
+}
+
+/** The year each version of a question is pitched at: "Steps Y4 · Core Y5 · Challenge Y6". */
+export function VersionYears({ core, steps, challenge, className = "" }: { core?: number | null; steps?: number | null; challenge?: number | null; className?: string }) {
+  const parts = ([["Steps", steps], ["Core", core], ["Challenge", challenge]] as const).filter(([, y]) => y != null) as [string, number][];
+  if (!parts.length) return null;
+  return (
+    <span className={`flex flex-wrap gap-1 ${className}`}>
+      {parts.map(([name, y]) => <span key={name} className={`rounded border px-1 text-[10px] font-semibold leading-4 ${YEAR_CLASS[y] ?? "bg-card"}`}>{name} Y{y}</span>)}
     </span>
   );
 }

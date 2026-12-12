@@ -12,6 +12,7 @@ import { PupilScreen } from "./LivePupil";
 import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
 type Rag = "red" | "amber" | "green";
+type VYears = Partial<Record<Variant, number | null>>;
 const RAG_BTN: Record<Rag, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
 const RAG_DOT: Record<Rag, string> = { red: "bg-red-600", amber: "bg-amber-400", green: "bg-emerald-600" };
 const VARIANTS: Variant[] = ["steps", "core", "challenge"];
@@ -40,6 +41,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const [visuals, setVisuals] = useState<VisualRow[]>([]);
   const [links, setLinks] = useState<{ question_id: string; visual_id: string; sort_order: number }[]>([]);
   const [split, setSplit] = useState(true);
+  /** Year each version is pitched at, from the question bank (by bank ID, or by matching the wording for older work). */
+  const [bankYears, setBankYears] = useState<{ byId: Map<string, VYears>; byPrompt: Map<string, VYears> }>({ byId: new Map(), byPrompt: new Map() });
   const { session, setSession, responses, notes, setNotes, log, marks, setMarks, presence } = useLive(sessionId, { tutor: true });
   const now = useNow();
   const noteTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -67,6 +70,14 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   useEffect(() => {
     void loadAssignment();
     void loadVisuals();
+    supabase.from("bank_questions").select("id, prompt, year_core, steps, challenge").then(({ data }) => {
+      const byId = new Map<string, VYears>(), byPrompt = new Map<string, VYears>();
+      for (const b of (data as { id: string; prompt: string; year_core: number | null; steps: { year?: number } | null; challenge: { year?: number } | null }[] | null) ?? []) {
+        const y = { core: b.year_core, steps: b.steps?.year ?? null, challenge: b.challenge?.year ?? null };
+        byId.set(b.id, y); byPrompt.set(b.prompt.trim(), y);
+      }
+      setBankYears({ byId, byPrompt });
+    });
     supabase.from("profiles").select("display_name").eq("id", studentId).maybeSingle().then(({ data }) => setName(data?.display_name?.split(" ")[0] ?? "him"));
     supabase.from("live_sessions").select("*").eq("assignment_id", assignmentId).order("created_at", { ascending: false }).limit(20)
       .then(({ data }) => {
@@ -181,6 +192,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const idx = Math.max(0, w.questions.findIndex((q) => q.id === session.question_id));
   const q = w.questions[idx];
   const v = versionOf(q, session.variant);
+  const fromBank = (q.bank_id && bankYears.byId.get(q.bank_id)) || bankYears.byPrompt.get(q.prompt.trim()) || {};
+  const yearOf = (x: Variant) => (x === "core" ? q.year : q[x]?.year) ?? fromBank[x] ?? null;
   const qkey = keyOf(q.id, session.variant);
   const r = responses[qkey];
   const note = notes[qkey];
@@ -216,7 +229,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
             return (
               <button key={x} type="button" disabled={!has} aria-pressed={session.variant === x} onClick={() => void goTo(w.questions, q.id, x)}
                 className={`min-h-[44px] flex-1 rounded-md border px-2 text-sm ${session.variant === x ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>
-                {VARIANT_LABEL[x]}<span className="block text-xs opacity-80">{VARIANT_HELP[x]}</span>
+                {VARIANT_LABEL[x]}{has && yearOf(x) ? <span className="ml-1 rounded bg-background/80 px-1 text-xs font-semibold text-foreground">Y{yearOf(x)}</span> : null}<span className="block text-xs opacity-80">{VARIANT_HELP[x]}</span>
               </button>
             );
           })}
