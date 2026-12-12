@@ -4,7 +4,7 @@ import { supabase } from "./supabase";
 import type { VisualRow } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
 import { ALL_SUBJECTS, ARCADE, GAME_TOPICS, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
-import { VersionYears, YEAR_CLASS } from "./Insights";
+import { ISEB_CLASS, VersionYears, YEAR_CLASS } from "./Insights";
 import { Maths } from "./Maths";
 import { Pic } from "./Pic";
 import { Visual } from "./Visual";
@@ -56,7 +56,7 @@ export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing,
   const topics = useMemo(() => TOPICS.filter((t) => (!f.subject || t.subject === f.subject) && data.questions.some((q) => q.topic_key === t.key)), [data, f.subject]);
   const list = data.questions.filter((q) => (!subjects || subjects.includes(q.subject)) && matches(q, f, data.sources));
   const set = (patch: Partial<BankFilters>) => { setF({ ...f, ...patch }); setLimit(30); };
-  const anyFilter = f.text || (f.subject && subjectsHere.length > 1) || f.year || f.type || f.source || f.topic;
+  const anyFilter = f.text || (f.subject && subjectsHere.length > 1) || f.year || f.iseb || f.type || f.source || f.topic;
   return (
     <section aria-label="Find questions">
       <label className="block">
@@ -75,6 +75,8 @@ export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing,
             <button key={y} type="button" aria-pressed={f.year === y} onClick={() => set({ year: f.year === y ? null : y })}
               className={`min-h-[36px] shrink-0 rounded-full border px-3 text-sm font-medium ${f.year === y ? `${YEAR_CLASS[y]} ring-2 ring-primary/40` : "border-border bg-card text-muted-foreground"}`}>Y{y}</button>
           ))}
+          <button type="button" aria-pressed={f.iseb} onClick={() => set({ iseb: !f.iseb })} title="Likely in the ISEB Pre-Test"
+            className={`min-h-[36px] shrink-0 rounded-full border px-3 text-sm font-medium ${f.iseb ? `${ISEB_CLASS} ring-2 ring-primary/40` : "border-border bg-card text-muted-foreground"}`}>ISEB</button>
           <span className="mx-1 w-px shrink-0 self-stretch bg-border" aria-hidden />
           {(["choice", "number", "text"] as const).map((t) => <button key={t} type="button" className={`${chip(f.type === t)} shrink-0`} aria-pressed={f.type === t} onClick={() => set({ type: f.type === t ? "" : t })}>{TYPE_LABEL[t]}</button>)}
         </div>
@@ -124,7 +126,7 @@ function QuestionCard({ q, sources, visualCount, action }: { q: BankQuestion; so
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span className="font-mono font-semibold text-foreground">{q.id}</span>
           <span>{q.subject}{topic ? ` · ${topic.title}` : ""}</span>
-          <VersionYears steps={q.steps?.year} core={coreYear(q)} challenge={q.challenge?.year} />
+          <VersionYears steps={q.steps?.year} core={coreYear(q)} challenge={q.challenge?.year} iseb={{ core: q.iseb_core, steps: q.steps?.iseb, challenge: q.challenge?.iseb }} />
           <span>{TYPE_LABEL[q.type]}</span>
           {q.pen && <span className="rounded bg-emerald-100 px-1 text-emerald-900">✏️ pen</span>}
         </p>
@@ -152,8 +154,18 @@ function YearPick({ value, onChange, name }: { value: number | null | undefined;
   );
 }
 
+/** Tick when this version matches the ISEB Common Pre-Test (content up to Year 5, its question styles). */
+function IsebToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="mt-2 flex min-h-[40px] items-center gap-2 text-sm">
+      <input type="checkbox" className="h-5 w-5" checked={on} onChange={(e) => onChange(e.target.checked)} />
+      <span>Likely in the <span className={`rounded border px-1 text-xs font-semibold ${ISEB_CLASS}`}>ISEB</span> Pre-Test</span>
+    </label>
+  );
+}
+
 type FormState = {
-  subject: string; topic_key: string; years: number[]; year_core: number | null; type: BankQuestion["type"]; prompt: string; options: string[]; correct: number;
+  subject: string; topic_key: string; years: number[]; year_core: number | null; iseb_core: boolean; type: BankQuestion["type"]; prompt: string; options: string[]; correct: number;
   answer: string; hints: string[]; pen: boolean; source: string; newSource: string; games: string[]; visuals: string[];
   steps: BankVersion | null; challenge: BankVersion | null;
 };
@@ -165,7 +177,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
 }) {
   const q = question;
   const [f, setF] = useState<FormState>(() => ({
-    subject: q?.subject ?? "Maths", topic_key: q?.topic_key ?? "", years: q?.years ?? [], year_core: q ? coreYear(q) : null, type: q?.type ?? "number", prompt: q?.prompt ?? "",
+    subject: q?.subject ?? "Maths", topic_key: q?.topic_key ?? "", years: q?.years ?? [], year_core: q ? coreYear(q) : null, iseb_core: q?.iseb_core ?? false, type: q?.type ?? "number", prompt: q?.prompt ?? "",
     options: q?.type === "choice" ? [...q.options, "", "", "", ""].slice(0, Math.max(4, q.options.length)) : ["", "", "", ""],
     correct: q?.type === "choice" ? Math.max(0, q.options.indexOf(q.answer)) : 0,
     answer: q?.type === "choice" ? "" : q?.answer ?? "", hints: [...(q?.hints ?? []), "", ""].slice(0, Math.max(2, q?.hints.length ?? 0)),
@@ -198,7 +210,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
     const steps = f.steps?.prompt?.trim() ? f.steps : null, challenge = f.challenge?.prompt?.trim() ? f.challenge : null;
     const vYears = [f.year_core, steps?.year, challenge?.year].filter((y): y is number => y != null);
     const row = {
-      subject: f.subject, topic_key: f.topic_key || null, year_core: f.year_core,
+      subject: f.subject, topic_key: f.topic_key || null, year_core: f.year_core, iseb_core: f.iseb_core,
       years: [...new Set(vYears.length ? vYears : f.years)].sort((a, b) => a - b), type: f.type, prompt: f.prompt.trim(),
       options: f.type === "choice" ? filled.map((o) => o.trim()) : [], answer: f.type === "choice" ? f.options[f.correct].trim() : f.answer.trim(),
       hints: f.hints.map((h) => h.trim()).filter(Boolean), pen: f.pen, source_id, organic: f.source === "organic", games: f.games,
@@ -275,6 +287,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
       <fieldset>
         <legend className="text-sm">Year it's pitched at (the question as set)</legend>
         <YearPick name="Core year" value={f.year_core} onChange={(y) => setF({ ...f, year_core: y })} />
+        <IsebToggle on={f.iseb_core} onChange={(on) => setF({ ...f, iseb_core: on })} />
       </fieldset>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -345,6 +358,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
               <div className="text-sm">Its year
                 <YearPick name={`${k === "steps" ? "Steps" : "Challenge"} year`} value={f[k]?.year}
                   onChange={(y) => setF({ ...f, [k]: { type: f.type, prompt: "", ...(f[k] ?? {}), year: y ?? undefined } })} />
+                <IsebToggle on={!!f[k]?.iseb} onChange={(on) => setF({ ...f, [k]: { type: f.type, prompt: "", ...(f[k] ?? {}), iseb: on } })} />
               </div>
             </div>
           ))}

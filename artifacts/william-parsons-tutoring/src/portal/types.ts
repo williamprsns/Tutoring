@@ -43,12 +43,14 @@ export type TopicStat = {
 export type QuestionNote = { assignment_id: string; question_id: string; rag: "red" | "amber" | "green" | null; note: string; updated_at: string };
 
 /** One version of a question: the core one, or its easier "steps" or harder "challenge" version. */
-export type QVersion = { prompt: string; type: "choice" | "number" | "text"; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number };
+export type QVersion = { prompt: string; type: "choice" | "number" | "text"; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string;
   hints?: string[]; pic?: string; pen?: boolean; steps?: QVersion; challenge?: QVersion; added_live?: boolean;
   /** School year the core version is pitched at (3-9). */
   year?: number;
+  /** Core version is ISEB Pre-Test style and level. */
+  iseb?: boolean;
   /** The question bank entry it came from (Q0001…), if any. */
   bank_id?: string;
 };

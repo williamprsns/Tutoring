@@ -191,13 +191,26 @@ export function YearChips({ years, className = "" }: { years?: number[] | null; 
   );
 }
 
-/** The year each version of a question is pitched at: "Steps Y4 · Core Y5 · Challenge Y6". */
-export function VersionYears({ core, steps, challenge, className = "" }: { core?: number | null; steps?: number | null; challenge?: number | null; className?: string }) {
-  const parts = ([["Steps", steps], ["Core", core], ["Challenge", challenge]] as const).filter(([, y]) => y != null) as [string, number][];
+/** Label for a version that matches the ISEB Common Pre-Test (content up to Year 5, its question styles). */
+export const ISEB_CLASS = "bg-indigo-100 text-indigo-900 border-indigo-300";
+export function IsebChip({ className = "" }: { className?: string }) {
+  return <span title="ISEB Pre-Test style and level" className={`rounded border px-1 text-[10px] font-semibold leading-4 ${ISEB_CLASS} ${className}`}>ISEB</span>;
+}
+
+/** The year each version of a question is pitched at, and whether it's ISEB Pre-Test style: "Steps Y4 · Core Y5 ISEB · Challenge Y6". */
+export function VersionYears({ core, steps, challenge, iseb = {}, className = "" }: {
+  core?: number | null; steps?: number | null; challenge?: number | null; iseb?: { core?: boolean; steps?: boolean; challenge?: boolean }; className?: string;
+}) {
+  const parts = ([["Steps", steps, iseb.steps], ["Core", core, iseb.core], ["Challenge", challenge, iseb.challenge]] as const).filter(([, y]) => y != null) as [string, number, boolean | undefined][];
   if (!parts.length) return null;
   return (
     <span className={`flex flex-wrap gap-1 ${className}`}>
-      {parts.map(([name, y]) => <span key={name} className={`rounded border px-1 text-[10px] font-semibold leading-4 ${YEAR_CLASS[y] ?? "bg-card"}`}>{name} Y{y}</span>)}
+      {parts.map(([name, y, i]) => (
+        <span key={name} className="inline-flex gap-0.5">
+          <span className={`rounded border px-1 text-[10px] font-semibold leading-4 ${YEAR_CLASS[y] ?? "bg-card"}`}>{name} Y{y}</span>
+          {i && <IsebChip />}
+        </span>
+      ))}
     </span>
   );
 }

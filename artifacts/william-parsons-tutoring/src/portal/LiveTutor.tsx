@@ -5,6 +5,7 @@ import type { Assignment, LiveMark, LiveNote, LiveSession, Question, ShownVisual
 import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
 import { ARCADE, gameTopics, topicByKey, topicTitle } from "./data";
 import { GameTopics } from "./GameTopics";
+import { ISEB_CLASS } from "./Insights";
 import { Pic } from "./Pic";
 import { Maths } from "./Maths";
 import { fieldsFromParams, paramsFromFields, Visual, VISUAL_KINDS } from "./Visual";
@@ -12,7 +13,7 @@ import { PupilScreen } from "./LivePupil";
 import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
 type Rag = "red" | "amber" | "green";
-type VYears = Partial<Record<Variant, number | null>>;
+type VYears = Partial<Record<Variant, number | null>> & { iseb?: Partial<Record<Variant, boolean>> };
 const RAG_BTN: Record<Rag, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
 const RAG_DOT: Record<Rag, string> = { red: "bg-red-600", amber: "bg-amber-400", green: "bg-emerald-600" };
 const VARIANTS: Variant[] = ["steps", "core", "challenge"];
@@ -70,10 +71,10 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   useEffect(() => {
     void loadAssignment();
     void loadVisuals();
-    supabase.from("bank_questions").select("id, prompt, year_core, steps, challenge").then(({ data }) => {
+    supabase.from("bank_questions").select("id, prompt, year_core, iseb_core, steps, challenge").then(({ data }) => {
       const byId = new Map<string, VYears>(), byPrompt = new Map<string, VYears>();
-      for (const b of (data as { id: string; prompt: string; year_core: number | null; steps: { year?: number } | null; challenge: { year?: number } | null }[] | null) ?? []) {
-        const y = { core: b.year_core, steps: b.steps?.year ?? null, challenge: b.challenge?.year ?? null };
+      for (const b of (data as { id: string; prompt: string; year_core: number | null; iseb_core: boolean; steps: { year?: number; iseb?: boolean } | null; challenge: { year?: number; iseb?: boolean } | null }[] | null) ?? []) {
+        const y: VYears = { core: b.year_core, steps: b.steps?.year ?? null, challenge: b.challenge?.year ?? null, iseb: { core: b.iseb_core, steps: !!b.steps?.iseb, challenge: !!b.challenge?.iseb } };
         byId.set(b.id, y); byPrompt.set(b.prompt.trim(), y);
       }
       setBankYears({ byId, byPrompt });
@@ -194,6 +195,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const v = versionOf(q, session.variant);
   const fromBank = (q.bank_id && bankYears.byId.get(q.bank_id)) || bankYears.byPrompt.get(q.prompt.trim()) || {};
   const yearOf = (x: Variant) => (x === "core" ? q.year : q[x]?.year) ?? fromBank[x] ?? null;
+  const isebOf = (x: Variant) => (x === "core" ? q.iseb : q[x]?.iseb) ?? fromBank.iseb?.[x] ?? false;
   const qkey = keyOf(q.id, session.variant);
   const r = responses[qkey];
   const note = notes[qkey];
@@ -229,7 +231,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
             return (
               <button key={x} type="button" disabled={!has} aria-pressed={session.variant === x} onClick={() => void goTo(w.questions, q.id, x)}
                 className={`min-h-[44px] flex-1 rounded-md border px-2 text-sm ${session.variant === x ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>
-                {VARIANT_LABEL[x]}{has && yearOf(x) ? <span className="ml-1 rounded bg-background/80 px-1 text-xs font-semibold text-foreground">Y{yearOf(x)}</span> : null}<span className="block text-xs opacity-80">{VARIANT_HELP[x]}</span>
+                {VARIANT_LABEL[x]}{has && yearOf(x) ? <span className="ml-1 rounded bg-background/80 px-1 text-xs font-semibold text-foreground">Y{yearOf(x)}</span> : null}{has && isebOf(x) ? <span className={`ml-1 rounded border px-1 text-xs font-semibold ${ISEB_CLASS}`}>ISEB</span> : null}<span className="block text-xs opacity-80">{VARIANT_HELP[x]}</span>
               </button>
             );
           })}

@@ -5,7 +5,7 @@ import type { Question, QVersion } from "./types";
 
 export type BankVersion = QVersion & { answer?: string };
 export type BankQuestion = {
-  id: string; subject: string; topic_key: string | null; years: number[]; year_core: number | null; type: "choice" | "number" | "text";
+  id: string; subject: string; topic_key: string | null; years: number[]; year_core: number | null; iseb_core: boolean; type: "choice" | "number" | "text";
   prompt: string; options: string[]; answer: string; hints: string[]; pic: string | null; pen: boolean;
   steps: BankVersion | null; challenge: BankVersion | null; source_id: string | null; organic: boolean;
   games: string[]; origin: string | null; archived: boolean; created_at: string; updated_at: string;
@@ -20,14 +20,15 @@ export const coreYear = (q: Pick<BankQuestion, "years" | "year_core">) => q.year
 export const pointsFor = (q: Pick<BankQuestion, "years" | "year_core">) => YEAR_POINTS[coreYear(q) ?? 5] ?? 5;
 export const pointsForSet = (qs: Pick<BankQuestion, "years" | "year_core">[]) => qs.reduce((n, q) => n + pointsFor(q), 0);
 
-export type BankFilters = { text: string; subject: string; year: number | null; type: string; source: string; topic: string };
-export const NO_FILTERS: BankFilters = { text: "", subject: "", year: null, type: "", source: "", topic: "" };
+export type BankFilters = { text: string; subject: string; year: number | null; iseb: boolean; type: string; source: string; topic: string };
+export const NO_FILTERS: BankFilters = { text: "", subject: "", year: null, iseb: false, type: "", source: "", topic: "" };
 
 /** Smart search: an ID (Q12, q0012, 12) finds that question; otherwise every word must appear in the prompt, topic, answer or origin. */
 export function matches(q: BankQuestion, f: BankFilters, sources: Source[]): boolean {
   if (q.archived) return false;
   if (f.subject && q.subject !== f.subject) return false;
   if (f.year && !q.years.includes(f.year)) return false;
+  if (f.iseb && !isebAny(q)) return false;
   if (f.type && q.type !== f.type) return false;
   if (f.topic && q.topic_key !== f.topic) return false;
   if (f.source === "organic" && !q.organic) return false;
@@ -39,6 +40,9 @@ export function matches(q: BankQuestion, f: BankFilters, sources: Source[]): boo
   const hay = [q.id, q.prompt, q.answer, q.origin ?? "", topicByKey.get(q.topic_key ?? "")?.title ?? "", sources.find((s) => s.id === q.source_id)?.name ?? "", q.options.join(" ")].join(" ").toLowerCase();
   return t.split(/\s+/).every((w) => hay.includes(w));
 }
+
+/** Does any version (Core, Steps or Challenge) carry the ISEB Pre-Test label? */
+export const isebAny = (q: Pick<BankQuestion, "iseb_core" | "steps" | "challenge">) => q.iseb_core || !!q.steps?.iseb || !!q.challenge?.iseb;
 
 export async function loadBank() {
   const [q, s, v] = await Promise.all([
@@ -65,7 +69,7 @@ export function toAssignment(picked: BankQuestion[], links: Record<string, strin
     const id = `q${i + 1}`;
     questions.push({
       id, prompt: b.prompt, type: b.type, ...(b.type === "choice" ? { options: b.options } : {}), topic: b.topic_key ?? undefined,
-      hints: b.hints.length ? b.hints : undefined, pic: b.pic ?? undefined, pen: b.pen, marks: 1, bank_id: b.id, year: b.year_core ?? undefined,
+      hints: b.hints.length ? b.hints : undefined, pic: b.pic ?? undefined, pen: b.pen, marks: 1, bank_id: b.id, year: b.year_core ?? undefined, iseb: b.iseb_core || undefined,
       steps: strip(b.steps), challenge: strip(b.challenge),
     } as Question);
     if (b.answer) answers[id] = b.answer;
