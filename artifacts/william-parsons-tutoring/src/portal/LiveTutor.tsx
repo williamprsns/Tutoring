@@ -8,7 +8,7 @@ import { GameTopics } from "./GameTopics";
 import { ISEB_CLASS } from "./Insights";
 import { Pic } from "./Pic";
 import { Maths } from "./Maths";
-import { fieldsFromParams, paramsFromFields, Visual, VISUAL_KINDS } from "./Visual";
+import { fieldsFromParams, paramsFromFields, paramsFromQuestion, Visual, VISUAL_KINDS } from "./Visual";
 import { PupilScreen } from "./LivePupil";
 import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
@@ -414,7 +414,7 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
             <button type="button" className={btnGhost} aria-pressed={!!shown.reveal} onClick={() => onShow({ ...shown, reveal: !shown.reveal })}>{shown.reveal ? "Hide working" : "Show working"}</button>
             <button type="button" className={btnGhost} onClick={() => onShow(null)}>Take it off his screen</button>
           </div>
-          <TuneShown shown={shown} onShow={onShow} />
+          <TuneShown shown={shown} onShow={onShow} questionText={versionOf(q, session.variant).prompt} n={n} />
           {tool && tool.kind === "tune" && <p className="mt-2 text-xs">He's changed the numbers on his screen (see his screen on the left).</p>}
         </div>
       )}
@@ -449,7 +449,7 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
 }
 
 /** Change the numbers of the visual on his screen; each change reaches him within a few seconds. */
-function TuneShown({ shown, onShow }: { shown: ShownVisual; onShow: (v: ShownVisual | null) => void }) {
+function TuneShown({ shown, onShow, questionText, n }: { shown: ShownVisual; onShow: (v: ShownVisual | null) => void; questionText: string; n: number }) {
   const spec = VISUAL_KINDS.find((k) => k.kind === shown.kind);
   const [open, setOpen] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>(() => fieldsFromParams(shown.kind, shown.params));
@@ -461,8 +461,14 @@ function TuneShown({ shown, onShow }: { shown: ShownVisual; onShow: (v: ShownVis
     clearTimeout(timer.current);
     timer.current = setTimeout(() => onShow({ ...shown, params: paramsFromFields(shown.kind, next, shown.params) }), 500);
   };
+  const fitted = paramsFromQuestion(shown.kind, questionText, shown.params);
+  const same = fitted && JSON.stringify(fitted) === JSON.stringify(shown.params);
   return (
-    <div className="mt-2">
+    <div className="mt-2 flex flex-wrap items-center gap-x-4">
+      {fitted && (
+        <button type="button" className="min-h-[40px] text-sm font-medium text-primary underline" disabled={!!same}
+          onClick={() => { setVals(fieldsFromParams(shown.kind, fitted)); onShow({ ...shown, params: fitted }); }}>{same ? `Using Q${n}'s numbers ✓` : `🔢 Use Q${n}'s numbers`}</button>
+      )}
       <button type="button" className="min-h-[40px] text-sm underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done changing numbers" : "Change its numbers for this question"}</button>
       {open && (
         <div className="mt-1 grid gap-2 sm:grid-cols-2">

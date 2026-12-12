@@ -223,7 +223,7 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
         visual: <>
       {session.visual && (
         <Visual kind={session.visual.kind} params={session.visual.params} reveal={!!session.visual.reveal} title={session.visual.title}
-          readOnly={mirror} tool={mirror ? presence?.tool : undefined} tunable={!mirror}
+          readOnly={mirror} tool={mirror ? presence?.tool : undefined} tunable={!mirror} questionText={v?.prompt}
           onTool={mirror ? undefined : (t) => { beacon.tool = t; beacon.bump(); }} />
       )}
       </>,
