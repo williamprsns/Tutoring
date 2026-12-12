@@ -69,13 +69,22 @@ export function TutorStudent({ id }: { id: string }) {
     setAttempts((t.data as Attempt[] | null) ?? []);
   }
   useEffect(() => { void load(); }, [id]);
+  // The header line (year, school, aims, points) follows his profile and his points as they change.
+  const reloadStudent = async () => {
+    const { data } = await supabase.from("students").select("*, profiles(*)").eq("id", id).maybeSingle();
+    if (data) setStudent(data as Full);
+  };
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) void reloadStudent(); }, 15000);
+    return () => clearInterval(t);
+  }, [id]);
 
   if (!student) return <Shell back={{ href: "/tutor", label: "Pupils" }}><Loading /></Shell>;
   const tabs: [Tab, string][] = [["plan", "Plan"], ["insights", "Insights"], ["topics", "Topics"], ["work", "Work"], ["profile", "Profile"]];
   return (
     <Shell title={student.profiles.display_name} back={{ href: "/tutor", label: "Pupils" }}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">{[student.year_group, student.school, student.goal && `aiming for ${student.goal}`, `${student.points} points`].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-muted-foreground" aria-live="polite">{[student.year_group, student.school, (student.goals?.length ? student.goals.join(", ") : student.goal) && `aiming for ${student.goals?.length ? student.goals.join(", ") : student.goal}`, `${student.points} point${student.points === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</p>
         <Link href={`/tutor/${id}/as`} className={btnGhost}>View as {student.profiles.display_name.split(" ")[0]}</Link>
       </div>
       <div role="tablist" className="mb-4 grid grid-cols-5 border-b border-border sm:flex sm:gap-1">
@@ -88,7 +97,7 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "insights" && <Insights studentId={id} skills={skills} points={student.points} name={student.profiles.display_name.split(" ")[0]} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
       {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><VisualsLibrary /></>}
-      {tab === "profile" && <ProfileTab student={student} reload={load} />}
+      {tab === "profile" && <ProfileTab student={student} reload={reloadStudent} />}
     </Shell>
   );
 }
@@ -748,19 +757,32 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
   }
   const toggleIn = (k: "goals" | "interests" | "subjects", v: string) => setF({ ...f, [k]: f[k].includes(v) ? f[k].filter((x) => x !== v) : [...f[k], v] });
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    setError(null); setMsg(null);
+  // Autosave, like the lesson form: a moment after each change.
+  const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
+  const firstRun = useRef(true);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    clearTimeout(saveTimer.current);
+    setSaveState("saving");
+    saveTimer.current = setTimeout(() => { void save(); }, 700);
+    return () => clearTimeout(saveTimer.current);
+  }, [JSON.stringify(f)]);
+
+  async function save() {
+    setError(null);
+    if (!f.display_name.trim()) { setSaveState("error"); setError("Give him a name, then it saves."); return; }
+    if (!/^\S+@\S+\.\S+$/.test(f.notify_email.trim())) { setSaveState("error"); setError("\"Lesson emails go to\" needs an email address, then it saves."); return; }
     const [a, b] = await Promise.all([
-      supabase.from("profiles").update({ display_name: f.display_name }).eq("id", student.id),
+      supabase.from("profiles").update({ display_name: f.display_name.trim() }).eq("id", student.id),
       supabase.from("students").update({
         year_group: f.year_group || null, school: f.school || null, goals: f.goals, goal: f.goals.join(", ") || null, subjects: f.subjects,
         profile_notes: f.profile_notes || null, interests: f.interests, parent_name: f.parent_name || null,
         parent_email: f.parent_email || null, notify_email: f.notify_email.trim(),
       }).eq("id", student.id),
     ]);
-    if (a.error || b.error) { setError((a.error ?? b.error)!.message); return; }
-    setMsg("Saved.");
+    if (a.error || b.error) { setSaveState("error"); setError((a.error ?? b.error)!.message); return; }
+    setSaveState("saved");
     await reload();
   }
   const chipCls = (on: boolean) => `min-h-[40px] rounded-full border px-3 text-sm ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`;
@@ -775,7 +797,16 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
 
   return (
     <div className="space-y-4">
-      <form onSubmit={save} className={`${card} grid gap-4 sm:grid-cols-2`}>
+      <form onSubmit={(e) => { e.preventDefault(); clearTimeout(saveTimer.current); void save(); }} className={`${card} grid gap-4 sm:grid-cols-2`}>
+        <div className="flex items-center justify-between sm:col-span-2">
+          <p className="font-medium">Profile</p>
+          <span className="inline-flex min-h-[32px] items-center gap-1.5 text-sm" role="status" aria-live="polite">
+            {saveState === "saving" ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden />Saving…</>
+              : saveState === "saved" ? <><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white" aria-hidden>✓</span>Saved</>
+              : saveState === "error" ? <span className="text-red-700">Not saved</span>
+              : <span className="text-muted-foreground">Changes save as you go</span>}
+          </span>
+        </div>
         <label className={label}>Name<input className={input} value={f.display_name} onChange={set("display_name")} /></label>
         <label className={label}>Year group<select className={input} value={f.year_group} onChange={set("year_group")}>
           <option value="">Choose</option>{Array.from({ length: 10 }, (_, i) => `Year ${i + 4}`).map((y) => <option key={y}>{y}</option>)}
@@ -819,7 +850,6 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
         {f.parent_email && f.notify_email !== f.parent_email && (
           <button type="button" className={`${btnGhost} sm:col-span-2`} onClick={() => setF({ ...f, notify_email: f.parent_email })}>Send lesson emails to {f.parent_email} instead</button>
         )}
-        <button className={`${btn} sm:col-span-2`}>Save profile</button>
       </form>
       <div className={card}>
         <p className="font-medium">Login</p>

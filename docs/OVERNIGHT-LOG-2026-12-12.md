@@ -35,3 +35,7 @@ Checks before each publish: typecheck, production build, Playwright with stubbed
 1. Rule (shown on the Topics tab): Learning after his first answer; Secure at 80%+ over 10+ answers; Mastered at 90%+ over 20+ answers with 9 of his last 10 right. Answers from games, marked work and live lessons all count; removed practice runs don't. Why: you asked for tiles to move by themselves so the map stays true without ticking.
 2. Tapping a status sets it by hand; the tile then says "(set by you)" and stays put until you press "Back to automatic". New column skills.status_manual (backup backup.skills_202612120115 first; all 43 tiles were "Not started", so none needed marking as manual).
 3. Each open tile links to the question bank filtered to that topic ("7 questions on this topic in the question bank →"); /portal/tutor/questions?topic=maths.angles works as a link anywhere.
+
+## 8. Profile autosave and a live header line
+1. Profile now saves a moment after each change, with the same Saving… / Saved ✓ as the lesson form; the Save profile button is gone. Why: one less thing to remember, and it matches the lesson form. If the name or the lesson-email address is empty or not an email, it says "Not saved" and what to fix instead of saving something broken.
+2. The line under his name (Year 5 · school · aiming for … · points) now updates straight after a profile change and refreshes every 15 seconds, so points he earns show up without reloading. It lists all his aims, not just the first.
