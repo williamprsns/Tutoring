@@ -131,7 +131,7 @@ export const games: Game[] = [
     title: "Boss Level",
     level: "11-plus",
     subject: "maths",
-    description: "Everything from the first nine games, mixed up. How far can you get?",
+    description: "Everything from the other nine games, mixed up: 30 right answers in 30 minutes to reach the castle.",
     url: "/games/boss-level/index.html",
     emoji: "👑",
     added: "2026-12-10",

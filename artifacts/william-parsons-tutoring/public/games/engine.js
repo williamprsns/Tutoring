@@ -103,6 +103,9 @@
     const topicKeys = [...new Set(makers.map((m) => { try { return m().topic; } catch { return null; } }).filter(Boolean))];
     const chips = topicKeys.length ? `<p style="margin:8px 0 0;font-weight:bold">What you're practising</p><ul class="chips" aria-label="What you're practising">${topicKeys.map((k) => `<li>${escH(nice(k))}</li>`).join("")}</ul>` : "";
     const ROUND = cfg.seconds || 60, GOAL = cfg.goal || 12;
+    // Clock text: "45s" for short rounds, "29:59" once a round is two minutes or more.
+    const clock = (n) => (ROUND >= 120 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}` : `${n}s`);
+    const span = ROUND >= 120 ? `${Math.round(ROUND / 60)} minutes` : `${ROUND} seconds`;
     const bestKey = `tutor-game-best-${cfg.set}`;
     let bestScore = Number(localStorage.getItem(bestKey) || 0), bestFromAccount = false;
     const best = () => bestScore;
@@ -111,7 +114,7 @@
 
     function intro() {
       root.innerHTML = `${backLink}<h1>${cfg.emoji} ${cfg.title}</h1><p class="sub">${cfg.intro}</p>${chips}${previewNote}
-        <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${ROUND} seconds. Three in a row = bonus points. Get one wrong and the clock stops while you see how to do it.</p>
+        <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${span}. Three in a row = bonus points. Get one wrong and the clock stops while you see how to do it.</p>
         <p class="tip" id="best">Your best: <b>${best()}</b></p><button class="main" id="go">Start</button></div>`;
       root.querySelector("#go").onclick = play;
       accountBest(cfg.set).then((b) => {
@@ -131,14 +134,14 @@
         saves.push(post("game_answers", rows).then((ok) => { if (ok) saved += rows.length; else saveFailed = true; }));
       };
       root.innerHTML = `${previewNote}<h1>${cfg.emoji} ${cfg.title}</h1>
-        <div class="bar"><span id="t">⏱ ${ROUND}s</span><span id="s">⭐ 0</span><span id="k">🔥 0</span></div>
+        <div class="bar"><span id="t">⏱ ${clock(ROUND)}</span><span id="s">⭐ 0</span><span id="k">🔥 0</span></div>
         <div class="track" style="background:${cfg.track || "#38bdf8"}"><div class="lane"></div><div class="runner" id="r">${cfg.emoji}</div><div class="finish">${cfg.finishEmoji || "🏁"}</div></div>
         <div class="card" id="c"></div>`;
       const $ = (id) => root.querySelector(id);
       const move = () => { $("#r").style.left = `calc(${Math.min(right / GOAL, 1) * 85}% + 4px)`; };
       move();
       // The clock stops while he reads how to do one he got wrong.
-      const timer = setInterval(() => { if (paused) return; left--; $("#t").textContent = `⏱ ${left}s`; if (left <= 0) end(); }, 1000);
+      const timer = setInterval(() => { if (paused) return; left--; $("#t").textContent = `⏱ ${clock(left)}`; if (left <= 0) end(); }, 1000);
 
       function next() {
         cur = makers[Math.floor(Math.random() * makers.length)]();
@@ -194,7 +197,7 @@
         const signedIn = !!session();
         const was = best(); if (score > was) { bestScore = score; localStorage.setItem(bestKey, String(score)); }
         root.innerHTML = `<h1>${cfg.emoji} ${cfg.title}</h1><div class="card">
-          <p class="big">${score}</p><p style="text-align:center">${won ? `You reached the ${cfg.finish} with ${left}s to spare! Time bonus added.` : `${right} right in ${ROUND} seconds.`}
+          <p class="big">${score}</p><p style="text-align:center">${won ? `You reached the ${cfg.finish} with ${clock(left)} to spare! Time bonus added.` : `${right} right in ${span}.`}
           ${score > was ? "<br><b>New best!</b>" : `<br>Best: ${was}`}</p>
           ${topics.length ? `<p><b>How each topic went:</b></p><table style="width:100%;border-collapse:collapse;font-size:15px">${topics.map((t) => `<tr style="border-top:1px solid #eee"><td style="padding:6px 0">${TOPIC_NAMES[t.k] || t.k}</td><td style="text-align:right" class="${t.pct >= 80 ? "good" : t.pct < 50 ? "bad" : ""}">${t.pct}%</td><td style="text-align:right;color:#6b7280">${t.secs}s each</td></tr>`).join("")}</table>` : ""}
           <p class="tip" id="saved">${PREVIEW ? "Preview: nothing was saved." : signedIn ? "Saving…" : `Not saved. <a href="/portal/login">Sign in</a> first so William can see your progress.`}</p>
