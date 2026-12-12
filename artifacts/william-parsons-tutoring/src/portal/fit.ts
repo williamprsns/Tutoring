@@ -190,7 +190,8 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
         const of = t.slice(f.at).match(/of\s+£?(\d+(?:\.\d+)?)\s*(kg|g|m|cm)?/i);
         if (after) return { params: { parts: f.d, shaded: f.n, shadedValue: Number(after[1]), unit: "" } };
         if (!of) return none("No amount to find the fraction of.");
-        return { params: { parts: f.d, shaded: f.n, total: Number(of[1]), unit: /£/.test(t.slice(f.at)) ? "£" : of[2] ? ` ${of[2]}` : "" } };
+        const toG = of[2] === "kg" && /in grams/i.test(t);
+        return { params: { parts: f.d, shaded: f.n, total: Number(of[1]) * (toG ? 1000 : 1), unit: /£/.test(t.slice(f.at)) ? "£" : toG ? " g" : of[2] ? ` ${of[2]}` : "" } };
       }
       const quarter = t.match(/\b(half|a third|a quarter|a fifth|a tenth)\b/i);
       if ((pc || quarter) && money) {
@@ -241,11 +242,11 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
       const t = clean(text);
       const sq = t.match(/(\d+)\s*²/);
       const dims = [...t.matchAll(/(\d+)\s*(?:cm|m)?\s*(?:×|x|by)\s*(\d+)/gi)].map((m) => [Number(m[1]), Number(m[2])]);
-      const split = (n: number) => (n > 10 && n < 100 ? [n - (n % 10), n % 10].filter(Boolean) : [n]);
+      const split = (n: number) => (n > 10 && n < 100 ? [n - (n % 10), n % 10].filter(Boolean) : n >= 6 && n <= 9 ? [5, n - 5] : [n]);
       if (sq) { const n = Number(sq[1]); return { params: { w: n, h: n, splitW: split(n), splitH: split(n) } }; }
       if (!dims.length) return none("No lengths to draw.");
       const [w, h] = dims[0];
-      if (/area model|times|×/.test(t) && !/cm|rectangle|L-shape/i.test(t)) return { params: { w, h, splitW: split(w), splitH: split(h) } };
+      if (/area model|times|×/.test(t) && !/cm|rectangle|L-shape/i.test(t)) return { params: { w, h, splitW: split(w), splitH: [h] } };
       const cut = /cut out/i.test(t) && dims[1] ? { w: dims[1][0], h: dims[1][1] } : undefined;
       const hole = /hole/i.test(t) && dims[2] ? { w: dims[2][0], h: dims[2][1] } : undefined;
       return { params: { w, h, ...(cut ? { cut } : {}), ...(hole ? { hole } : {}), ...(/perimeter/i.test(t) ? { perimeter: true } : {}) } };

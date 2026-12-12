@@ -266,8 +266,12 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     }
     case "lists": {
       const a = num(p.a), b = num(p.b), c = num(p.count, 6), third = p.c != null ? num(p.c) : null;
-      const la = Array.from({ length: c }, (_, i) => a * (i + 1)), lb = Array.from({ length: c }, (_, i) => b * (i + 1));
-      const lc = third ? Array.from({ length: c }, (_, i) => third * (i + 1)) : null;
+      // Each list runs one step past the first shared number, so every row ends in the same place.
+      const g = (x: number, y: number): number => (y ? g(y, x % y) : x), lcm = (x: number, y: number) => (x && y ? (x * y) / g(x, y) : 0);
+      const L = third ? lcm(lcm(a, b), third) : lcm(a, b);
+      const len = (n: number) => (L && n ? Math.min(Math.round(L / n) + 1, 25) : c);
+      const la = Array.from({ length: len(a) }, (_, i) => a * (i + 1)), lb = Array.from({ length: len(b) }, (_, i) => b * (i + 1));
+      const lc = third ? Array.from({ length: len(third) }, (_, i) => third * (i + 1)) : null;
       const common = la.filter((x) => lb.includes(x) && (!lc || lc.includes(x)));
       const Row = ({ n, l }: { n: number; l: number[] }) => <p className="flex flex-wrap items-center gap-1 font-mono"><span className="w-20 text-sm">Every {n}:</span>{l.map((x) => <span key={x} className={`rounded px-2 py-1 ${r && common.includes(x) ? "bg-emerald-200 font-bold" : "bg-card"}`}>{x}</span>)}</p>;
       return <div className="space-y-1"><Row n={a} l={la} /><Row n={b} l={lb} />{lc && third && <Row n={third} l={lc} />}<p className="text-sm">First number in {lc ? "all three" : "both"} lists: <Blank show={r}>{common[0] ?? "keep going"}</Blank></p></div>;
@@ -382,18 +386,33 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       );
     }
     case "mean": {
-      const ns = arr<number | string>(p.numbers).map(Number).filter((x) => !Number.isNaN(x)), unit = str(p.unit) ? ` ${str(p.unit)}` : "";
+      // Bars for each value with a dashed "level them out" line at the mean; or one bar shared into equal parts.
+      const ns = arr<number | string>(p.numbers).map(Number).filter((x) => !Number.isNaN(x)), unit = str(p.unit);
       if (ns.length >= 2) {
-        const tot = ns.reduce((a, b) => a + b, 0);
+        const tot = ns.reduce((a2, b2) => a2 + b2, 0), mean = tot / ns.length, max = Math.max(...ns), H = 160, W = Math.min(70, 300 / ns.length);
+        const y = (v: number) => 20 + H - (v / max) * H;
         return (
-          <div className="space-y-1 font-mono text-lg">
-            <p>Total: {ns.map(fmt).join(" + ")} = <Blank show={r}>{fmt(tot)}{unit}</Blank></p>
-            {p.mode !== "total" && <p>Share between {ns.length}: <Blank show={r}>{fmt(tot)}</Blank> ÷ {ns.length} = <Blank show={r}>{fmt(tot / ns.length)}{unit}</Blank></p>}
+          <div>
+            <svg viewBox={`0 0 ${ns.length * (W + 14) + 60} ${H + 50}`} width={ns.length * (W + 14) + 60} className="h-auto max-w-full" role="img" aria-label={`Bars for ${ns.join(", ")}`}>
+              {ns.map((v, i) => <g key={i}><rect x={40 + i * (W + 14)} y={y(v)} width={W} height={20 + H - y(v)} fill="#7dd3fc" stroke="currentColor" />
+                <text x={40 + i * (W + 14) + W / 2} y={y(v) - 6} textAnchor="middle" fontSize={15} fontWeight={600} fill="currentColor">{fmt(v)}</text></g>)}
+              <line x1={30} y1={20 + H} x2={ns.length * (W + 14) + 46} y2={20 + H} stroke="currentColor" />
+              {r && p.mode !== "total" && <g><line x1={30} y1={y(mean)} x2={ns.length * (W + 14) + 46} y2={y(mean)} stroke="#b45309" strokeWidth={3} strokeDasharray="8 5" />
+                <text x={ns.length * (W + 14) + 50} y={y(mean) + 5} fontSize={15} fontWeight={700} fill="#b45309">{fmt(mean)}</text></g>}
+            </svg>
+            <p className="font-mono text-lg">Total: {ns.map(fmt).join(" + ")} = <Blank show={r}>{fmt(tot)}{unit ? ` ${unit}` : ""}</Blank></p>
+            {p.mode !== "total" && <p className="font-mono text-lg">Level them out: <Blank show={r}>{fmt(tot)}</Blank> ÷ {ns.length} = <Blank show={r}>{fmt(mean)}{unit ? ` ${unit}` : ""}</Blank></p>}
           </div>
         );
       }
-      const t = num(p.total), c = num(p.count, 2);
-      return <p className="font-mono text-lg">Share {fmt(t)}{unit} between {c}: {fmt(t)} ÷ {c} = <Blank show={r}>{fmt(t / c)}{unit}</Blank></p>;
+      const t = num(p.total), c = Math.max(1, Math.min(num(p.count, 2), 12));
+      return (
+        <div className="max-w-xl">
+          <p className="mb-1 text-center text-sm">Total: {fmt(t)}{unit ? ` ${unit}` : ""}</p>
+          <div className="flex">{Array.from({ length: c }, (_, i) => <div key={i} className="flex h-12 flex-1 items-center justify-center border border-foreground/60 bg-sky-200 text-sm"><Blank show={r}>{fmt(t / c)}</Blank></div>)}</div>
+          <p className="mt-1 font-mono text-lg">{fmt(t)} ÷ {c} = <Blank show={r}>{fmt(t / c)}{unit ? ` ${unit}` : ""}</Blank></p>
+        </div>
+      );
     }
     case "sequence": {
       const ts = arr<number | string>(p.terms).map(Number).filter((x) => !Number.isNaN(x));
