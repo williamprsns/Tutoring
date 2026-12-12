@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
+import { VisualAudit } from "./VisualAudit";
 import { supabase } from "./supabase";
 import { beacon, pageName } from "./live";
 import { AuthProvider, Loading, Shell, useAuth } from "./ui";
@@ -43,6 +44,7 @@ function Routes() {
             <Route path="/tutor/:id/as/task/:wid">{(p) => <Task key={p.wid} id={p.wid} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/live/:wid">{(p) => <LiveTutor key={p.wid} studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id/lesson/:sid">{(p) => <LiveSummary key={p.sid} studentId={p.id} sessionId={p.sid} />}</Route>
+            <Route path="/tutor/visuals-check/:wid">{(p) => <VisualAudit assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id/teach/:wid">{(p) => <Teach studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id">{(p) => <TutorStudent id={p.id} />}</Route>
             <Route path="/tutor" component={TutorHome} />

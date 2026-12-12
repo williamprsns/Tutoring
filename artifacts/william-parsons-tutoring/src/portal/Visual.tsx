@@ -39,76 +39,11 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "alphabet", label: "Alphabet strip (codes)", fields: [{ key: "shift", label: "Shift each letter by", kind: "number" }, { key: "word", label: "Word", kind: "text" }] },
   { kind: "forces", label: "Force arrows", fields: [{ key: "left", label: "Pushes left (comma separated)", kind: "list" }, { key: "right", label: "Pushes right (comma separated)", kind: "list" }] },
   { kind: "flow", label: "Steps with arrows", fields: [{ key: "items", label: "Boxes (comma separated)", kind: "list" }, { key: "caption", label: "Caption", kind: "text" }] },
+  { kind: "scale", label: "Ratio table (recipes, speed, weight, scaling)", fields: [{ key: "known", label: "What you know (left, right)", kind: "list" }, { key: "ask", label: "Asked about (left)", kind: "number" }, { key: "left", label: "Left unit", kind: "text" }, { key: "right", label: "Right unit", kind: "text" }] },
+  { kind: "mean", label: "Total, then share (mean)", fields: [{ key: "numbers", label: "Numbers (comma separated)", kind: "list" }, { key: "total", label: "Or a total to share", kind: "number" }, { key: "count", label: "Shared between", kind: "number" }] },
+  { kind: "sequence", label: "Sequence with its gaps", fields: [{ key: "terms", label: "Terms (comma separated)", kind: "list" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
-
-/** Read the numbers out of a question and put them in a visual's fields, so one visual fits any question of its kind.
- *  Returns null when the question has nothing the visual can use. */
-export function paramsFromQuestion(kind: string, text: string, base: P = {}): P | null {
-  const spec = VISUAL_KINDS.find((k) => k.kind === kind);
-  if (!spec || !TUNABLE.has(kind)) return null;
-  const t = text.replace(/(\d),(?=\d{3})/g, "$1").replace(/−/g, "-");
-  const fracs = [...t.matchAll(/(\d+)\s*\/\s*(\d+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-  const noFracs = t.replace(/\d+\s*\/\s*\d+/g, " ");
-  const nums = [...noFracs.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
-  const all = [...t.matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Number(m[0]));
-  const out: P = { ...base };
-  switch (kind) {
-    case "wall": if (!fracs.length) return null; out.num = fracs[0][0]; out.den = fracs[0][1]; return out;
-    case "bar":
-      if (fracs.length) { out.parts = fracs[0][1]; out.shaded = fracs[0][0]; if (nums.length) out.total = nums[0]; else delete out.total; delete out.shadedValue; return out; }
-      return null;
-    case "nines": {
-      const round = all.find((n) => n >= 10 && /^10+$/.test(String(n)));
-      const other = all.find((n) => n !== round);
-      if (round == null || other == null) return null;
-      out.start = round; out.sub = other; return out;
-    }
-    case "triangle": {
-      const deg = [...t.matchAll(/(\d+(?:\.\d+)?)\s*°/g)].map((m) => Number(m[1]));
-      const angs = deg.length >= 2 ? deg : nums;
-      if (angs.length < 2) return null;
-      out.a = angs[0]; out.b = angs[1]; return out;
-    }
-    case "counters": {
-      const red = t.match(/(\d+)\s*red/i), blue = t.match(/(\d+)\s*blue/i);
-      if (!red && !blue) return null;
-      out.red = red ? Number(red[1]) : 0; out.blue = blue ? Number(blue[1]) : 0; return out;
-    }
-    case "forces": {
-      // Each "30 N" belongs to the next "left" or "right" before the following force.
-      const ms = [...t.matchAll(/(\d+(?:\.\d+)?)\s*N\b/g)];
-      const left: number[] = [], right: number[] = [];
-      ms.forEach((m, i) => {
-        const tail = t.slice(m.index! + m[0].length, ms[i + 1]?.index ?? t.length).toLowerCase();
-        const l = tail.indexOf("left"), r = tail.indexOf("right");
-        if (l >= 0 && (r < 0 || l < r)) left.push(Number(m[1])); else if (r >= 0) right.push(Number(m[1]));
-      });
-      if (!left.length && !right.length) return null;
-      out.left = left; out.right = right; return out;
-    }
-    case "placevalue": if (nums.length < 2) return null; out.numbers = nums.map(String); return out;
-    case "numberline": {
-      if (!nums.length) return null;
-      const lo = Math.min(0, ...nums), hi = Math.max(...nums);
-      out.start = lo; out.end = hi; out.step = hi - lo > 50 ? 10 : 1; out.marks = nums; return out;
-    }
-    case "hundred": { const pc = t.match(/(\d+(?:\.\d+)?)\s*%/); if (!pc) return null; out.percent = Number(pc[1]); return out; }
-    case "alphabet": {
-      // "If CAT is written DBU, how is DOG written?": the shift comes from the example, the word is the last one asked about.
-      const ws = [...t.matchAll(/\b[A-Z]{2,}\b/g)].map((m) => m[0]);
-      if (!ws.length) return null;
-      if (ws.length >= 3) out.shift = (ws[1].charCodeAt(0) - ws[0].charCodeAt(0) + 26) % 26;
-      out.word = ws[ws.length - 1]; return out;
-    }
-    default: {
-      const numFields = spec.fields.filter((f) => f.kind === "number");
-      if (!numFields.length || !nums.length) return null;
-      numFields.forEach((f, i) => { if (nums[i] != null) out[f.key] = nums[i]; });
-      return out;
-    }
-  }
-}
 
 /** Kinds whose numbers he can change himself during a lesson (everything drawn from numbers). */
 const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["note", "factortree"].includes(k)));
@@ -138,12 +73,11 @@ export function paramsFromFields(kind: string, vals: Record<string, string>, bas
   return out;
 }
 
-export function Visual({ kind, params: p, reveal = false, title, onTool, tool, readOnly = false, tunable = false, questionText }: {
+export function Visual({ kind, params: p, reveal = false, title, onTool, tool, readOnly = false, tunable = false }: {
   kind: string; params: P; reveal?: boolean; title?: string;
   /** Factor tree and changed numbers: called with its state as he uses it. */ onTool?: (t: Record<string, unknown>) => void;
   /** State to show (the tutor's mirror of his screen). */ tool?: Record<string, unknown> | null; readOnly?: boolean;
   /** Show "Change the numbers", so one visual works for any question with the same idea. */ tunable?: boolean;
-  /** The question on screen, for "Use the question's numbers". */ questionText?: string;
 }) {
   const [own, setOwn] = useState<P | null>(null);
   const [open, setOpen] = useState(false);
@@ -155,7 +89,6 @@ export function Visual({ kind, params: p, reveal = false, title, onTool, tool, r
   const params = mirrored ?? own ?? p;
   const canTune = tunable && !readOnly && TUNABLE.has(kind);
   const spec = VISUAL_KINDS.find((k) => k.kind === kind);
-  const fromQuestion = canTune && questionText ? paramsFromQuestion(kind, questionText, p) : null;
   function change(next: Record<string, string>) {
     setVals(next);
     const np = paramsFromFields(kind, next, p);
@@ -167,10 +100,6 @@ export function Visual({ kind, params: p, reveal = false, title, onTool, tool, r
       {(title || canTune) && (
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           {title ? <figcaption className="text-sm font-medium text-sky-900">🔍 {title}</figcaption> : <span />}
-          {fromQuestion && (
-            <button type="button" className="min-h-[36px] rounded-md border border-sky-400 bg-card px-3 text-sm text-sky-900"
-              onClick={() => { setOwn(fromQuestion); setVals(fieldsFromParams(kind, fromQuestion)); onTool?.({ kind: "tune", base: kind, params: fromQuestion }); }}>🔢 Use the question's numbers</button>
-          )}
           {canTune && spec && (
             <button type="button" className="min-h-[36px] rounded-md border border-sky-400 bg-card px-3 text-sm text-sky-900" aria-expanded={open}
               onClick={() => { if (!open) setVals(fieldsFromParams(kind, params)); setOpen(!open); }}>{open ? "Done" : "✏️ Change the numbers"}</button>
@@ -329,21 +258,22 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       return (
         <div className="flex flex-wrap items-center gap-4">
           <div className="grid grid-cols-10 gap-px border border-foreground/40 bg-foreground/30" aria-label={`${pc} squares shaded out of 100`}>
-            {Array.from({ length: 100 }, (_, i) => <span key={i} className={`h-4 w-4 ${i < pc ? "bg-sky-400" : "bg-card"}`} />)}
+            {Array.from({ length: 100 }, (_, i) => <span key={i} className={`h-4 w-4 ${i < Math.floor(pc) ? "bg-sky-400" : i < pc ? "bg-gradient-to-r from-sky-400 from-50% to-card to-50%" : "bg-card"}`} />)}
           </div>
-          <p className="text-lg">{pc} out of 100 = {pc}% = <Blank show={r}><Maths text={`${pc}/100`} /> = {fmt(pc / 100)}</Blank></p>
+          <p className="text-lg">{fmt(pc)} out of 100 = {fmt(pc)}% = <Blank show={r}><Maths text={`${fmt(pc)}/100`} /> = {fmt(pc / 100)}</Blank></p>
         </div>
       );
     }
     case "lists": {
-      const a = num(p.a), b = num(p.b), c = num(p.count, 6);
+      const a = num(p.a), b = num(p.b), c = num(p.count, 6), third = p.c != null ? num(p.c) : null;
       const la = Array.from({ length: c }, (_, i) => a * (i + 1)), lb = Array.from({ length: c }, (_, i) => b * (i + 1));
-      const common = la.filter((x) => lb.includes(x));
+      const lc = third ? Array.from({ length: c }, (_, i) => third * (i + 1)) : null;
+      const common = la.filter((x) => lb.includes(x) && (!lc || lc.includes(x)));
       const Row = ({ n, l }: { n: number; l: number[] }) => <p className="flex flex-wrap items-center gap-1 font-mono"><span className="w-20 text-sm">Every {n}:</span>{l.map((x) => <span key={x} className={`rounded px-2 py-1 ${r && common.includes(x) ? "bg-emerald-200 font-bold" : "bg-card"}`}>{x}</span>)}</p>;
-      return <div className="space-y-1"><Row n={a} l={la} /><Row n={b} l={lb} /><p className="text-sm">First number in both lists: <Blank show={r}>{common[0] ?? "keep going"}</Blank></p></div>;
+      return <div className="space-y-1"><Row n={a} l={la} /><Row n={b} l={lb} />{lc && third && <Row n={third} l={lc} />}<p className="text-sm">First number in {lc ? "all three" : "both"} lists: <Blank show={r}>{common[0] ?? "keep going"}</Blank></p></div>;
     }
     case "area": {
-      const w = num(p.w), h = num(p.h), sw = arr<number>(p.splitW), sh = arr<number>(p.splitH), cut = p.cut as { w: number; h: number } | undefined;
+      const w = num(p.w), h = num(p.h), sw = arr<number>(p.splitW), sh = arr<number>(p.splitH), cut = p.cut as { w: number; h: number } | undefined, hole = p.hole as { w: number; h: number } | undefined, per = !!p.perimeter;
       const S = 260 / Math.max(w, h);
       if (sw.length && sh.length) {
         return (
@@ -360,25 +290,35 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
         );
       }
       return (
-        <svg viewBox={`0 0 ${w * S + 60} ${h * S + 50}`} width={w * S + 60} className="max-w-full" role="img" aria-label={`Rectangle ${w} by ${h}${cut ? ` with a ${cut.w} by ${cut.h} corner cut out` : ""}`}>
-          <rect x={30} y={20} width={w * S} height={h * S} fill="#bae6fd" stroke="currentColor" />
+        <div>
+        <svg viewBox={`0 0 ${w * S + 60} ${h * S + 50}`} width={w * S + 60} className="max-w-full" role="img" aria-label={`Rectangle ${w} by ${h}${cut ? ` with a ${cut.w} by ${cut.h} corner cut out` : ""}${hole ? ` and a ${hole.w} by ${hole.h} hole` : ""}`}>
+          <rect x={30} y={20} width={w * S} height={h * S} fill={per ? "none" : "#bae6fd"} stroke={per ? "#0369a1" : "currentColor"} strokeWidth={per ? 4 : 1} />
           {cut && <rect x={30 + (w - cut.w) * S} y={20} width={cut.w * S} height={cut.h * S} fill="white" stroke="currentColor" strokeDasharray="5 4" />}
+          {hole && <rect x={30 + ((w - hole.w) / 2) * S} y={20 + ((h - hole.h) / 2) * S} width={hole.w * S} height={hole.h * S} fill="white" stroke="currentColor" strokeDasharray="5 4" />}
           <text x={30 + (w * S) / 2} y={14} textAnchor="middle" fontSize={13} fill="currentColor">{w} cm</text>
           <text x={14} y={20 + (h * S) / 2} textAnchor="middle" fontSize={13} fill="currentColor">{h}</text>
-          {cut && <text x={30 + (w - cut.w / 2) * S} y={20 + (cut.h * S) / 2 + 5} textAnchor="middle" fontSize={12} fill="currentColor">{cut.w} × {cut.h} cut out</text>}
-          <text x={30} y={h * S + 42} fontSize={14} fill="currentColor">{r ? `${w} × ${h} = ${w * h}${cut ? `, minus ${cut.w * cut.h} = ${w * h - cut.w * cut.h}` : ""}` : "Whole rectangle, then take away the cut-out."}</text>
+          {per && <text x={30 + (w * S) / 2} y={h * S + 34} textAnchor="middle" fontSize={13} fill="currentColor">{w} cm</text>}
+          {per && <text x={w * S + 46} y={20 + (h * S) / 2} textAnchor="middle" fontSize={13} fill="currentColor">{h}</text>}
+          {cut && <text x={30 + (w - cut.w / 2) * S} y={20 + (cut.h * S) / 2 + 5} textAnchor="middle" fontSize={12} fill="currentColor">{cut.w} × {cut.h} cut</text>}
+          {hole && <text x={30 + (w / 2) * S} y={20 + (h / 2) * S + 5} textAnchor="middle" fontSize={11} fill="currentColor">{hole.w} × {hole.h}</text>}
         </svg>
+        <p className="text-lg">{per
+          ? <>Perimeter: {w} + {h} + {w} + {h} = <Blank show={r}>{2 * (w + h)}</Blank> cm</>
+          : r ? `${w} × ${h} = ${w * h}${cut ? `, take away ${cut.w * cut.h}` : ""}${hole ? `, take away ${hole.w * hole.h}` : ""}${cut || hole ? ` = ${w * h - (cut ? cut.w * cut.h : 0) - (hole ? hole.w * hole.h : 0)}` : ""} cm²`
+          : cut || hole ? "Whole rectangle, then take away the pieces cut out." : `Area: ${w} × ${h} = ?`}</p>
+        </div>
       );
     }
     case "counters": {
-      const red = num(p.red), blue = num(p.blue);
+      const red = num(p.red), blue = num(p.blue), green = num(p.green), all = red + blue + green;
       return (
         <div>
-          <div className="flex flex-wrap gap-2" aria-label={`${red} red and ${blue} blue counters`}>
+          <div className="flex flex-wrap gap-2" aria-label={`${red} red, ${blue} blue${green ? ` and ${green} green` : ""} counters`}>
             {Array.from({ length: red }, (_, i) => <span key={`r${i}`} className="h-8 w-8 rounded-full border-2 border-red-900 bg-red-500" />)}
             {Array.from({ length: blue }, (_, i) => <span key={`b${i}`} className="h-8 w-8 rounded-full border-2 border-blue-900 bg-blue-500" />)}
+            {Array.from({ length: green }, (_, i) => <span key={`g${i}`} className="h-8 w-8 rounded-full border-2 border-green-900 bg-green-500" />)}
           </div>
-          <p className="mt-2 text-lg">Red out of all: <Blank show={r}><Frac n={red} d={red + blue} /></Blank></p>
+          <p className="mt-2 text-lg">Altogether: <Blank show={r}>{all}</Blank> counters. {red > 0 && <>Red: <Frac n={red} d={all} />. </>}{blue > 0 && <>Blue: <Frac n={blue} d={all} />. </>}{green > 0 && <>Green: <Frac n={green} d={all} />.</>}</p>
         </div>
       );
     }
@@ -391,7 +331,8 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
           <div className="flex flex-wrap gap-px font-mono text-sm">
             {A.map((c, i) => <span key={c} className={`flex w-7 flex-col items-center border border-border py-1 ${hi.has(i) ? "bg-sky-300 font-bold" : "bg-card"}`}><span>{c}</span><span className="text-[10px] text-muted-foreground">{i + 1}</span></span>)}
           </div>
-          {word && <p className="mt-2 font-mono text-lg">{[...word].map((c, i) => <span key={i} className="mr-3">{c} → <Blank show={r}>{A[(A.indexOf(c) + shift + 26) % 26]}</Blank></span>)}</p>}
+          {word && !p.sum && <p className="mt-2 font-mono text-lg">{[...word].map((c, i) => <span key={i} className="mr-3">{c} → <Blank show={r}>{A[(A.indexOf(c) + shift + 26) % 26]}</Blank></span>)}</p>}
+          {word && !!p.sum && <p className="mt-2 font-mono text-lg">{[...word].map((c, i) => <span key={i}>{i ? " + " : ""}{c} <Blank show={r}>{A.indexOf(c) + 1}</Blank></span>)} = <Blank show={r}>{[...word].reduce((s2, c) => s2 + A.indexOf(c) + 1, 0)}</Blank></p>}
           {nums.length > 0 && <p className="mt-2 font-mono text-lg">{nums.map((n, i) => <span key={i} className="mr-3">{n} → <Blank show={r}>{A[n - 1]}</Blank></span>)}</p>}
         </div>
       );
@@ -417,6 +358,51 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
           </div>
           <a href={phetUrl(slug)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[36px] items-center text-sm text-sky-900 underline">Open it full screen in a new tab</a>
           <p className="mt-1 text-xs text-sky-900/80">PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)</p>
+        </div>
+      );
+    }
+    case "scale": {
+      // Two rows: what you know, then what you're asked. "÷ then ×" through 1 when it isn't a simple multiple.
+      const known = arr<number | string>(p.known).map(Number), ask = num(p.ask), L = str(p.left), R = str(p.right);
+      if (known.length < 2 || !known[0]) return <p className="text-lg">Add what you know (two amounts) and what you're asked.</p>;
+      const per = known[1] / known[0], ans = per * ask, k = ask / known[0];
+      const via1 = !Number.isInteger(k) && ask !== 1;
+      const Row = ({ l, rr, q }: { l: ReactNode; rr: ReactNode; q?: boolean }) => <tr><td className="border border-border px-4 py-2 text-right">{l} {L}</td><td className={`border border-border px-4 py-2 ${q ? "bg-amber-50" : ""}`}>{rr} {R}</td></tr>;
+      return (
+        <div className="flex flex-wrap items-center gap-4 font-mono text-lg">
+          <table aria-label="Ratio table"><tbody>
+            <Row l={fmt(known[0])} rr={fmt(known[1])} />
+            {via1 && <Row l="1" rr={<Blank show={r}>{fmt(per)}</Blank>} q />}
+            <Row l={fmt(ask)} rr={<Blank show={r}>{fmt(ans)}</Blank>} q />
+          </tbody></table>
+          <p className="text-base">{ask === 1 ? `÷ ${fmt(known[0])}` : via1 ? `÷ ${fmt(known[0])}, then × ${fmt(ask)}` : `× ${fmt(k)}`} on both sides</p>
+        </div>
+      );
+    }
+    case "mean": {
+      const ns = arr<number | string>(p.numbers).map(Number).filter((x) => !Number.isNaN(x)), unit = str(p.unit) ? ` ${str(p.unit)}` : "";
+      if (ns.length >= 2) {
+        const tot = ns.reduce((a, b) => a + b, 0);
+        return (
+          <div className="space-y-1 font-mono text-lg">
+            <p>Total: {ns.map(fmt).join(" + ")} = <Blank show={r}>{fmt(tot)}{unit}</Blank></p>
+            {p.mode !== "total" && <p>Share between {ns.length}: <Blank show={r}>{fmt(tot)}</Blank> ÷ {ns.length} = <Blank show={r}>{fmt(tot / ns.length)}{unit}</Blank></p>}
+          </div>
+        );
+      }
+      const t = num(p.total), c = num(p.count, 2);
+      return <p className="font-mono text-lg">Share {fmt(t)}{unit} between {c}: {fmt(t)} ÷ {c} = <Blank show={r}>{fmt(t / c)}{unit}</Blank></p>;
+    }
+    case "sequence": {
+      const ts = arr<number | string>(p.terms).map(Number).filter((x) => !Number.isNaN(x));
+      const gaps = ts.slice(1).map((x, i) => x - ts[i]);
+      return (
+        <div className="font-mono text-lg">
+          <div className="flex flex-wrap items-end gap-1">
+            {ts.map((t, i) => <span key={i} className="flex items-end gap-1"><Box>{fmt(t)}</Box>{i < ts.length - 1 && <span className="flex flex-col items-center px-1 text-sm text-sky-800"><span>{gaps[i] >= 0 ? "+" : "−"}{fmt(Math.abs(gaps[i]))}</span><span aria-hidden>→</span></span>}</span>)}
+            <span className="flex flex-col items-center px-1 text-sm text-sky-800"><span>?</span><span aria-hidden>→</span></span><Box className="border-dashed border-sky-500">?</Box>
+          </div>
+          <p className="mt-2 text-sm font-sans">Look at the gaps. Do they stay the same, grow, or follow a pattern?{p.nth ? ` Keep going to term ${num(p.nth)}.` : ""}</p>
         </div>
       );
     }
@@ -461,7 +447,9 @@ function NumberLine({ p, r }: { p: P; r: boolean }) {
   const marks = arr<{ at: number; label: string } | number>(p.marks).map((m) => (typeof m === "object" ? m : { at: Number(m), label: fmt(Number(m)) }));
   const gap = arr<number>(p.gap), find = arr<number>(p.find);
   const ticks: number[] = []; for (let v = start; v <= end + 1e-9; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
-  const every = ticks.length > 7 ? Math.ceil(ticks.length / 6) : 1; // label at most about six ticks
+  // Label every tick when there's room; otherwise round ones (every 5th step) and the two ends.
+  const roomy = vertical ? ticks.length <= 18 : ticks.length <= 8;
+  const showLab = (t: number, i: number) => roomy || i === 0 || i === ticks.length - 1 || Math.abs(Math.round((t - start) / step) % 5) === 0;
   const lab = (t: number) => (t < 0 ? `−${fmt(-t)}` : fmt(t));
   const zero = start < 0 && end > 0;
   const note = gap.length === 2
@@ -475,7 +463,7 @@ function NumberLine({ p, r }: { p: P; r: boolean }) {
         <svg viewBox={`0 0 300 ${H + 2 * top}`} width={300} className="h-auto max-w-full" role="img" aria-label={`Vertical number line from ${lab(start)} to ${lab(end)}`}>
           <line x1={70} y1={pos(start)} x2={70} y2={pos(end)} stroke="currentColor" strokeWidth={3} />
           {ticks.map((t, i) => <g key={t}><line x1={62} y1={pos(t)} x2={78} y2={pos(t)} stroke="currentColor" strokeWidth={t === 0 ? 4 : 1.5} />
-            {i % every === 0 || t === 0 ? <text x={54} y={pos(t) + 6} textAnchor="end" fontSize={17} fill="currentColor" fontWeight={t === 0 ? 700 : 400}>{lab(t)}</text> : null}</g>)}
+            {showLab(t, i) || t === 0 ? <text x={54} y={pos(t) + 6} textAnchor="end" fontSize={17} fill="currentColor" fontWeight={t === 0 ? 700 : 400}>{lab(t)}</text> : null}</g>)}
           {gap.length === 2 && <path d={`M100,${pos(gap[0])} H112 V${pos(gap[1])} H100`} fill="none" stroke="#b45309" strokeWidth={3} />}
           {marks.map((m, i) => <g key={i}><circle cx={70} cy={pos(m.at)} r={8} fill="#0284c7" /><text x={124} y={pos(m.at) + 6} fontSize={17} fontWeight={600} fill="currentColor">{m.label}</text></g>)}
         </svg>
@@ -489,7 +477,7 @@ function NumberLine({ p, r }: { p: P; r: boolean }) {
       <svg viewBox={`0 0 ${L + 2 * pad} 150`} width={L + 2 * pad} className="h-auto max-w-full" role="img" aria-label={`Number line from ${lab(start)} to ${lab(end)}`}>
         <line x1={pad} y1={86} x2={pad + L} y2={86} stroke="currentColor" strokeWidth={3} />
         {ticks.map((t, i) => <g key={t}><line x1={pos(t)} y1={78} x2={pos(t)} y2={94} stroke="currentColor" strokeWidth={t === 0 ? 4 : 1.5} />
-          {i % every === 0 || t === 0 ? <text x={pos(t)} y={120} textAnchor="middle" fontSize={15} fill="currentColor">{lab(t)}</text> : null}</g>)}
+          {showLab(t, i) || t === 0 ? <text x={pos(t)} y={120} textAnchor="middle" fontSize={15} fill="currentColor">{lab(t)}</text> : null}</g>)}
         {gap.length === 2 && <path d={`M${pos(gap[0])},134 V142 H${pos(gap[1])} V134`} fill="none" stroke="#b45309" strokeWidth={3} />}
         {marks.map((m, i) => <g key={i}><circle cx={pos(m.at)} cy={86} r={8} fill="#0284c7" />
           {marks.length > 1 && <line x1={pos(m.at)} y1={86} x2={pos(m.at)} y2={22 + (i % 3) * 20} stroke="#0284c7" strokeWidth={1} strokeDasharray="2 2" />}

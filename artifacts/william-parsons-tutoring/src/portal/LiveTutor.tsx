@@ -8,11 +8,15 @@ import { GameTopics } from "./GameTopics";
 import { ISEB_CLASS } from "./Insights";
 import { Pic } from "./Pic";
 import { Maths } from "./Maths";
-import { fieldsFromParams, paramsFromFields, paramsFromQuestion, Visual, VISUAL_KINDS } from "./Visual";
+import { fieldsFromParams, paramsFromFields, Visual, VISUAL_KINDS } from "./Visual";
+import { fitVisual, type QText } from "./fit";
 import { PupilScreen } from "./LivePupil";
 import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
 type Rag = "red" | "amber" | "green";
+/** The words, options and picture of the version on screen, for fitting a visual's numbers to it. */
+const qText = (q: Question, variant: Variant): QText => { const v = versionOf(q, variant); return { prompt: v.prompt, options: v.options, pic: v.pic }; };
+
 type VYears = Partial<Record<Variant, number | null>> & { iseb?: Partial<Record<Variant, boolean>> };
 const RAG_BTN: Record<Rag, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
 const RAG_DOT: Record<Rag, string> = { red: "bg-red-600", amber: "bg-amber-400", green: "bg-emerald-600" };
@@ -109,7 +113,16 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   }
   const goTo = (qs: Question[], question_id: string, variant: Variant) => {
     const q = qs.find((x) => x.id === question_id);
-    return update({ question_id, variant, hints_shown: 0, question_started_at: new Date().toISOString(), visual: null, pen: !!(q && versionOf(q, variant).pen) });
+    // A visual on his screen follows the question: same visual, the new version's numbers. It stays when you change
+    // version, or move to a question it's recommended for; it comes off if it can't fit the new numbers.
+    const cur = session?.visual ?? null;
+    let visual: ShownVisual | null = null;
+    if (cur && q && (question_id === session?.question_id || links.some((l) => l.question_id === question_id && l.visual_id === cur.id))) {
+      const base = visuals.find((v) => v.id === cur.id)?.params ?? cur.params;
+      const f = fitVisual(cur.kind, base, qText(q, variant));
+      visual = f.params ? { ...cur, params: f.params, reveal: false } : null;
+    }
+    return update({ question_id, variant, hints_shown: 0, question_started_at: new Date().toISOString(), visual, pen: !!(q && versionOf(q, variant).pen) });
   };
 
   async function saveRag(qid: string, rag: Rag | null) {
@@ -402,7 +415,9 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
   const [pick, setPick] = useState("");
   const [adding, setAdding] = useState(false);
   const shown = session.visual;
-  const show = (v: VisualRow) => onShow({ id: v.id, title: v.title, kind: v.kind, params: v.params, reveal: false });
+  // Every visual opens with the numbers of the version on his screen.
+  const fitFor = (v: VisualRow) => fitVisual(v.kind, v.params, qText(q, session.variant));
+  const show = (v: VisualRow) => onShow({ id: v.id, title: v.title, kind: v.kind, params: fitFor(v).params ?? v.params, reveal: false });
   const tree = tool && tool.kind === "factortree" ? (tool.done ? "finished ✓" : "filling it in…") : null;
   return (
     <section className={card} aria-label="Visuals">
@@ -414,18 +429,18 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
             <button type="button" className={btnGhost} aria-pressed={!!shown.reveal} onClick={() => onShow({ ...shown, reveal: !shown.reveal })}>{shown.reveal ? "Hide working" : "Show working"}</button>
             <button type="button" className={btnGhost} onClick={() => onShow(null)}>Take it off his screen</button>
           </div>
-          <TuneShown shown={shown} onShow={onShow} questionText={versionOf(q, session.variant).prompt} n={n} />
+          <TuneShown shown={shown} onShow={onShow} />
           {tool && tool.kind === "tune" && <p className="mt-2 text-xs">He's changed the numbers on his screen (see his screen on the left).</p>}
         </div>
       )}
       {recommended.length > 0 ? (
         <ul className="space-y-1">
-          {recommended.map((v) => (
+          {recommended.map((v) => { const f = fitFor(v); return (
             <li key={v.id} className="flex items-center justify-between gap-2 text-sm">
-              <span>⭐ {v.title}</span>
+              <span>⭐ {v.title}{!f.params && <span className="block text-xs text-muted-foreground">Doesn't fit this version: {"reason" in f ? f.reason : ""}</span>}</span>
               <button type="button" className={shown?.id === v.id ? btnGhost : btn} onClick={() => show(v)} disabled={shown?.id === v.id}>{shown?.id === v.id ? "Showing" : "Show him"}</button>
             </li>
-          ))}
+          ); })}
         </ul>
       ) : <p className="text-sm text-muted-foreground">No recommended visuals yet.</p>}
       <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -449,7 +464,7 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
 }
 
 /** Change the numbers of the visual on his screen; each change reaches him within a few seconds. */
-function TuneShown({ shown, onShow, questionText, n }: { shown: ShownVisual; onShow: (v: ShownVisual | null) => void; questionText: string; n: number }) {
+function TuneShown({ shown, onShow }: { shown: ShownVisual; onShow: (v: ShownVisual | null) => void }) {
   const spec = VISUAL_KINDS.find((k) => k.kind === shown.kind);
   const [open, setOpen] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>(() => fieldsFromParams(shown.kind, shown.params));
@@ -461,14 +476,9 @@ function TuneShown({ shown, onShow, questionText, n }: { shown: ShownVisual; onS
     clearTimeout(timer.current);
     timer.current = setTimeout(() => onShow({ ...shown, params: paramsFromFields(shown.kind, next, shown.params) }), 500);
   };
-  const fitted = paramsFromQuestion(shown.kind, questionText, shown.params);
-  const same = fitted && JSON.stringify(fitted) === JSON.stringify(shown.params);
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-x-4">
-      {fitted && (
-        <button type="button" className="min-h-[40px] text-sm font-medium text-primary underline" disabled={!!same}
-          onClick={() => { setVals(fieldsFromParams(shown.kind, fitted)); onShow({ ...shown, params: fitted }); }}>{same ? `Using Q${n}'s numbers ✓` : `🔢 Use Q${n}'s numbers`}</button>
-      )}
+    <div className="mt-2">
+      <p className="text-xs text-muted-foreground">It uses this version's numbers, and follows when you change version.</p>
       <button type="button" className="min-h-[40px] text-sm underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done changing numbers" : "Change its numbers for this question"}</button>
       {open && (
         <div className="mt-1 grid gap-2 sm:grid-cols-2">
