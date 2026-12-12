@@ -98,16 +98,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
     setPracticeRun(false); // the tick never carries over to the next lesson
     setError(null);
     const q = w.questions[0];
-    // The private notes you wrote on the lesson beforehand start off the lesson's general notes.
-    const lessonId = w.lesson_id ?? null;
-    let general_notes = "";
-    if (lessonId) {
-      const { data: ln } = await supabase.from("lesson_notes").select("notes").eq("lesson_id", lessonId).maybeSingle();
-      const pre = (ln?.notes as string | undefined)?.trim();
-      if (pre) general_notes = `Before the lesson:\n${pre}\n\n`;
-    }
     const { data, error: e } = await supabase.from("live_sessions")
-      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, practice, pen: !!q.pen, lesson_id: lessonId, general_notes }).select("*").single();
+      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, practice, pen: !!q.pen, lesson_id: w.lesson_id ?? null }).select("*").single();
     if (e || !data) { setError("Couldn't start the lesson. Try again."); return; }
     setSession(data as LiveSession);
     setSessionId((data as LiveSession).id);
@@ -188,6 +180,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   if (!session || session.status === "ended") {
     return (
       <Shell title={`Live: ${w.title}`} back={back}>
+        <PlanNotes lessonId={w.lesson_id ?? null} />
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button type="button" className={btn} onClick={() => void start(practiceRun)}>{practiceRun ? "Start practice run" : `Start live lesson with ${name}`}</button>
           <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={practiceRun} onChange={(e) => setPracticeRun(e.target.checked)} />Practice run</label>
@@ -405,6 +398,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
           </div>
         ))}
       </nav>
+
+      <PlanNotes lessonId={w.lesson_id ?? null} />
 
       {split ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -690,6 +685,28 @@ function GameMirror({ g, name }: { g: GameState; name: string }) {
         </p>
       )}
       {g.phase === "done" && <p className="mt-2 text-sm font-medium">Round over: {g.score} points, {g.right} right. His answers are saved to his topics.</p>}
+    </section>
+  );
+}
+
+
+/** Your private notes from the lesson form, big and at the top, before and during the lesson. Never on his screen. */
+function PlanNotes({ lessonId }: { lessonId: string | null }) {
+  const [notes, setNotes] = useState<string | null>(null);
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (!lessonId) { setNotes(null); return; }
+    supabase.from("lesson_notes").select("notes").eq("lesson_id", lessonId).maybeSingle()
+      .then(({ data }) => setNotes(((data?.notes as string | undefined) ?? "").trim() || null));
+  }, [lessonId]);
+  if (!notes) return null;
+  return (
+    <section className="mb-4 rounded-lg border-2 border-amber-300 bg-amber-50 p-4 text-amber-950" aria-label="Your notes for this lesson">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-semibold">Your notes for this lesson <span className="font-normal text-amber-800">(only you see these)</span></h2>
+        <button type="button" className="min-h-[40px] rounded-md border border-amber-300 bg-white/60 px-3 text-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"}</button>
+      </div>
+      {open && <p className="mt-2 whitespace-pre-wrap text-base leading-relaxed">{notes}</p>}
     </section>
   );
 }
