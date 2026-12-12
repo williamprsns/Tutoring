@@ -1,0 +1,2 @@
+-- Lesson 1 general notes, drafted from his answers, times and William's question notes (applied live; text kept in the database).
+-- Only written because the notes box was empty. Backup: backup.live_sessions_202612121750.
