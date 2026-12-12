@@ -30,3 +30,8 @@ Checks before each publish: typecheck, production build, Playwright with stubbed
 ## 6. Teach retired; notes editable in the lesson summary
 1. Took the Teach button off the lesson tiles; Live is the one way in. The /teach/ address still works for old links and now says it's been replaced.
 2. The lesson summary is now editable: general notes, a note on every question (with a "Shared with him" tick) and the red/amber/green mark, each saving as you type (Saving… / Saved ✓). Why: after a lesson you can tidy notes in one place instead of reopening the live console. A real lesson's marks still count on the question notes, as in the console.
+
+## 7. Topics move by themselves, with a manual override
+1. Rule (shown on the Topics tab): Learning after his first answer; Secure at 80%+ over 10+ answers; Mastered at 90%+ over 20+ answers with 9 of his last 10 right. Answers from games, marked work and live lessons all count; removed practice runs don't. Why: you asked for tiles to move by themselves so the map stays true without ticking.
+2. Tapping a status sets it by hand; the tile then says "(set by you)" and stays put until you press "Back to automatic". New column skills.status_manual (backup backup.skills_202612120115 first; all 43 tiles were "Not started", so none needed marking as manual).
+3. Each open tile links to the question bank filtered to that topic ("7 questions on this topic in the question bank →"); /portal/tutor/questions?topic=maths.angles works as a link anywhere.

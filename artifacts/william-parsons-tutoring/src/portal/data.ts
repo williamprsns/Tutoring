@@ -62,6 +62,18 @@ export const STATUS_LABEL: Record<SkillStatus, string> = {
   secure: "Secure",
   mastered: "Mastered",
 };
+/**
+ * Where he is on a topic, from his answers (games, marked work, live lessons):
+ * Learning after his first answer; Secure at 80%+ over 10+ answers; Mastered at 90%+ over 20+ answers with 9 of his last 10 right.
+ */
+export function autoStatus(st: { answered: number; correct: number; recent_answered: number; recent_correct: number } | undefined): SkillStatus {
+  if (!st || st.answered === 0) return "not_started";
+  const pct = st.correct / st.answered;
+  if (st.answered >= 20 && pct >= 0.9 && st.recent_answered >= 10 && st.recent_correct >= 9) return "mastered";
+  if (st.answered >= 10 && pct >= 0.8) return "secure";
+  return "learning";
+}
+export const AUTO_RULE = "Learning after his first answer; Secure at 80%+ over 10+ answers; Mastered at 90%+ over 20+ answers with 9 of his last 10 right.";
 export const STATUS_ORDER: SkillStatus[] = ["not_started", "learning", "secure", "mastered"];
 export const STATUS_VALUE: Record<SkillStatus, number> = { not_started: 0, learning: 1, secure: 2, mastered: 3 };
 

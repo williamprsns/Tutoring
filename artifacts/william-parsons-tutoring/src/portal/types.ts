@@ -29,6 +29,8 @@ export type Skill = {
   topic_key: string | null;
   /** School years this topic is taught in (4-8), for pitching it at his level. */
   years: number[];
+  /** true = William set the status by hand; false = it follows his answers (autoStatus). */
+  status_manual: boolean;
 };
 
 export type LessonTopic = { lesson_id: string; skill_id: string; position: number };

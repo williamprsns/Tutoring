@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearch } from "wouter";
 import { supabase } from "./supabase";
 import type { VisualRow } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
@@ -14,6 +15,8 @@ const chip = (on: boolean) => `min-h-[36px] whitespace-nowrap rounded-full borde
 
 /** The question bank page: create questions at the top, then find any question with one-tap filters or a search. */
 export function QuestionBankPage() {
+  // ?topic=maths.angles (from a topic tile) opens the bank filtered to that topic.
+  const topicFromUrl = new URLSearchParams(useSearch()).get("topic") ?? "";
   const [data, setData] = useState<Awaited<ReturnType<typeof loadBank>> | null>(null);
   const [visuals, setVisuals] = useState<VisualRow[]>([]);
   const [creating, setCreating] = useState(false);
@@ -35,19 +38,19 @@ export function QuestionBankPage() {
           onCancel={() => setCreating(false)} onSaved={async (id) => { setCreating(false); setSaved(id); await reload(); }} />
       )}
       <div className="mt-6">
-        <BankBrowser key={saved ?? "all"} focusId={saved ?? undefined} data={data} visuals={visuals} mode="manage" editing={editing} setEditing={setEditing} reload={reload} />
+        <BankBrowser key={saved ?? "all"} focusId={saved ?? undefined} initialTopic={saved ? "" : topicFromUrl} data={data} visuals={visuals} mode="manage" editing={editing} setEditing={setEditing} reload={reload} />
       </div>
     </Shell>
   );
 }
 
 /** Filters, search and the list. In "pick" mode each question gets a tick for setting work. */
-export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing, setEditing, reload, subjects, focusId }: {
+export function BankBrowser({ data, visuals, mode, picked = [], onPick, editing, setEditing, reload, subjects, focusId, initialTopic }: {
   data: Awaited<ReturnType<typeof loadBank>>; visuals: VisualRow[]; mode: "manage" | "pick";
   picked?: string[]; onPick?: (q: BankQuestion) => void; editing?: string | null; setEditing?: (id: string | null) => void;
-  reload?: () => Promise<void>; subjects?: string[]; focusId?: string;
+  reload?: () => Promise<void>; subjects?: string[]; focusId?: string; initialTopic?: string;
 }) {
-  const [f, setF] = useState<BankFilters>({ ...NO_FILTERS, text: focusId ?? "", subject: subjects?.length === 1 ? subjects[0] : "" });
+  const [f, setF] = useState<BankFilters>({ ...NO_FILTERS, text: focusId ?? "", subject: subjects?.length === 1 ? subjects[0] : "", topic: initialTopic ?? "" });
   const [limit, setLimit] = useState(30);
   const subjectsHere = useMemo(() => [...new Set(data.questions.map((q) => q.subject))].filter((s) => !subjects || subjects.includes(s)), [data, subjects]);
   const topics = useMemo(() => TOPICS.filter((t) => (!f.subject || t.subject === f.subject) && data.questions.some((q) => q.topic_key === t.key)), [data, f.subject]);

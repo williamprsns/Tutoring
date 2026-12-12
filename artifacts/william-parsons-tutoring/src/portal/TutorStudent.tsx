@@ -7,7 +7,7 @@ import { BankBrowser } from "./QuestionBank";
 import { Maths } from "./Maths";
 import { Visual } from "./Visual";
 import { Bar, btn, btnGhost, card, ErrorNote, input, label, Loading, Shell } from "./ui";
-import { bySubject, fmtDay, fmtWhen, fromLocalInput, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, SUBJECTS_BY_STAGE, toLocalInput, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
+import { AUTO_RULE, autoStatus, bySubject, fmtDay, fmtWhen, fromLocalInput, PHET, phetUrl, ragOf, STATUS_LABEL, STATUS_ORDER, STATUS_VALUE, SUBJECTS_BY_STAGE, toLocalInput, TOPIC_YEARS, TOPICS, topicByKey } from "./data";
 import { Insights, TopicTile, useTopicStats, YEAR_CLASS } from "./Insights";
 import { games } from "@/data/games";
 import { ARCADE, gameUrl } from "./data";
@@ -39,6 +39,17 @@ export function TutorStudent({ id }: { id: string }) {
   const [topics, setTopics] = useState<LessonTopic[]>([]);
   const { stats: statList, reload: reloadStats } = useTopicStats(id);
   const stats: StatMap = useMemo(() => new Map((statList ?? []).map((x) => [x.topic_key, x])), [statList]);
+
+  // Tiles that follow his answers move by themselves: bring any that are out of date into line (William's manual ones stay).
+  const syncing = useRef(false);
+  useEffect(() => {
+    if (!statList || !skills.length || syncing.current) return;
+    const stale = skills.filter((s) => !s.status_manual && s.topic_key && autoStatus(stats.get(s.topic_key)) !== s.status);
+    if (!stale.length) return;
+    syncing.current = true;
+    void Promise.all(stale.map((s) => supabase.from("skills").update({ status: autoStatus(stats.get(s.topic_key!)) }).eq("id", s.id).eq("status_manual", false)))
+      .then(() => { setSkills((list) => list.map((s) => (!s.status_manual && s.topic_key ? { ...s, status: autoStatus(stats.get(s.topic_key)) } : s))); syncing.current = false; });
+  }, [statList, skills, stats]);
 
   async function load() {
     const [s, l, k, a, t, lt] = await Promise.all([
@@ -448,9 +459,21 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
 
   async function setStatus(s: Skill, status: SkillStatus) {
     const lastLesson = [...lessons].reverse().find((l) => l.starts_at <= new Date().toISOString());
-    await supabase.from("skills").update({ status, lesson_id: status === "not_started" ? null : (s.lesson_id ?? lastLesson?.id ?? null) }).eq("id", s.id);
+    await supabase.from("skills").update({ status, status_manual: true, lesson_id: status === "not_started" ? null : (s.lesson_id ?? lastLesson?.id ?? null) }).eq("id", s.id);
     await reload();
   }
+  async function backToAuto(s: Skill) {
+    await supabase.from("skills").update({ status_manual: false, status: autoStatus(s.topic_key ? stats.get(s.topic_key) : undefined) }).eq("id", s.id);
+    await reload();
+  }
+  const [bankCounts, setBankCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    supabase.from("bank_questions").select("topic_key").eq("archived", false).then(({ data }) => {
+      const c: Record<string, number> = {};
+      for (const r of (data as { topic_key: string | null }[] | null) ?? []) if (r.topic_key) c[r.topic_key] = (c[r.topic_key] ?? 0) + 1;
+      setBankCounts(c);
+    });
+  }, []);
   async function setYears(s: Skill, years: number[]) {
     await supabase.from("skills").update({ years }).eq("id", s.id);
     await reload();
@@ -476,7 +499,7 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">Tap a tile to tick it off. Colours come from his answers in games and work; the first word on each tile is where you think he is.</p>
+      <p className="text-sm text-muted-foreground">Tiles move by themselves from his answers: {AUTO_RULE} Tap a tile to set it by hand (it then stays put until you press "Back to automatic"), or to find its questions in the bank. Colours show his accuracy.</p>
       {subjects.map((sub) => {
         const list = skills.filter((s) => s.subject === sub);
         const score = list.reduce((a, s) => a + STATUS_VALUE[s.status], 0);
@@ -489,14 +512,16 @@ function Topics({ studentId, skills, lessons, topics, stats, reload }: { student
                 const inLessons = topics.filter((x) => x.skill_id === s.id).map((x) => lessons.findIndex((l) => l.id === x.lesson_id) + 1).filter((n) => n > 0);
                 return (
                   <div key={s.id} className={open === s.id ? "col-span-full" : ""}>
-                    <TopicTile title={s.title} years={s.years} strand={`${STATUS_LABEL[s.status]}${inLessons.length ? ` · lesson ${[...inLessons].sort((a, b) => a - b).join(", ")}` : ""}`} {...t} quietUntried selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
+                    <TopicTile title={s.title} years={s.years} strand={`${STATUS_LABEL[s.status]}${s.status_manual ? " (set by you)" : ""}${inLessons.length ? ` · lesson ${[...inLessons].sort((a, b) => a - b).join(", ")}` : ""}`} {...t} quietUntried selected={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)} />
                     {open === s.id && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-background p-2">
-                        <span className="w-full text-xs text-muted-foreground">Where is he with this? {s.detail ? `(${s.detail})` : ""}</span>
+                        <span className="w-full text-xs text-muted-foreground">Where is he with this? {s.status_manual ? "You set this by hand." : `Automatic from his answers${t.answered ? ` (${t.pct}% of ${t.answered})` : ""}; tap one to set it yourself.`} {s.detail ? `(${s.detail})` : ""}</span>
                         {STATUS_ORDER.map((st) => (
                           <button key={st} type="button" aria-pressed={s.status === st} onClick={() => void setStatus(s, st)}
                             className={`min-h-[44px] rounded-md border px-3 text-sm ${s.status === st ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{STATUS_LABEL[st]}</button>
                         ))}
+                        {s.status_manual && s.topic_key && <button type="button" className="min-h-[44px] px-2 text-sm text-primary underline" onClick={() => void backToAuto(s)}>Back to automatic ({STATUS_LABEL[autoStatus(stats.get(s.topic_key))]})</button>}
+                        {s.topic_key && <Link href={`/tutor/questions?topic=${encodeURIComponent(s.topic_key)}`} className="w-full text-sm text-primary underline">{bankCounts[s.topic_key] ? `${bankCounts[s.topic_key]} question${bankCounts[s.topic_key] === 1 ? "" : "s"} on this topic in the question bank →` : "No questions on this topic in the bank yet. Write one →"}</Link>}
                         <span className="w-full text-xs text-muted-foreground">Which school years? (tap to change)</span>
                         <span className="flex w-full flex-wrap gap-1" role="group" aria-label="School years">
                           {[4, 5, 6, 7, 8].map((y) => { const on = s.years?.includes(y); return (
