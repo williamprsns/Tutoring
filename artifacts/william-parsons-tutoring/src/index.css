@@ -1668,3 +1668,9 @@ strong {
 .resources-topbar .breadcrumb {
   margin-right: auto;
 }
+
+/* Game icons on his dashboard: a gentle bob, off for anyone who prefers less motion. */
+@keyframes play-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 30% { transform: translateY(-3px) rotate(-6deg); } 60% { transform: translateY(1px) rotate(4deg); } }
+.play-icon { display: inline-block; animation: play-bob 3.2s ease-in-out infinite; }
+.group:hover .play-icon { animation-duration: 0.9s; }
+@media (prefers-reduced-motion: reduce) { .play-icon { animation: none; } }

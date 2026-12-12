@@ -2,29 +2,29 @@
 // and the paste format for questions copied from other platforms.
 import type { Question, SkillStatus } from "./types";
 
-export type Sim = { slug: string; title: string; subject: "maths" | "science" };
+export type Sim = { slug: string; title: string; subject: "maths" | "science"; blurb?: string; topics?: string[] };
 
 /** PhET Interactive Simulations (University of Colorado Boulder, CC BY 4.0). HTML5 versions embed freely. */
 export const PHET: Sim[] = [
-  { slug: "area-builder", title: "Area Builder", subject: "maths" },
-  { slug: "area-model-multiplication", title: "Area Model Multiplication", subject: "maths" },
-  { slug: "arithmetic", title: "Arithmetic", subject: "maths" },
-  { slug: "build-a-fraction", title: "Build a Fraction", subject: "maths" },
-  { slug: "fractions-intro", title: "Fractions: Intro", subject: "maths" },
-  { slug: "equality-explorer", title: "Equality Explorer", subject: "maths" },
-  { slug: "ratio-and-proportion", title: "Ratio and Proportion", subject: "maths" },
-  { slug: "graphing-lines", title: "Graphing Lines", subject: "maths" },
-  { slug: "forces-and-motion-basics", title: "Forces and Motion: Basics", subject: "science" },
-  { slug: "friction", title: "Friction", subject: "science" },
-  { slug: "balancing-act", title: "Balancing Act", subject: "science" },
-  { slug: "density", title: "Density", subject: "science" },
-  { slug: "under-pressure", title: "Under Pressure", subject: "science" },
-  { slug: "states-of-matter-basics", title: "States of Matter: Basics", subject: "science" },
-  { slug: "circuit-construction-kit-dc", title: "Circuit Construction Kit: DC", subject: "science" },
-  { slug: "waves-intro", title: "Waves Intro", subject: "science" },
-  { slug: "energy-skate-park-basics", title: "Energy Skate Park: Basics", subject: "science" },
-  { slug: "gravity-and-orbits", title: "Gravity and Orbits", subject: "science" },
-  { slug: "geometric-optics-basics", title: "Geometric Optics: Basics", subject: "science" },
+  { slug: "area-builder", title: "Area Builder", subject: "maths", blurb: "Build shapes from squares on a grid and find their area and perimeter. Has a challenge mode.", topics: ["Area", "Perimeter"] },
+  { slug: "area-model-multiplication", title: "Area Model Multiplication", subject: "maths", blurb: "Split a big multiplication, like 23 × 14, into smaller rectangles and add them up.", topics: ["Multiplication", "Area model"] },
+  { slug: "arithmetic", title: "Arithmetic", subject: "maths", blurb: "A quick times-table and division game on a grid.", topics: ["Times tables", "Division"] },
+  { slug: "build-a-fraction", title: "Build a Fraction", subject: "maths", blurb: "Drag pieces together to make the target fraction, level by level.", topics: ["Fractions", "Equivalent fractions"] },
+  { slug: "fractions-intro", title: "Fractions: Intro", subject: "maths", blurb: "Pick a top and bottom number and watch it appear as pie slices, bars or a point on a number line.", topics: ["Fractions", "Number line"] },
+  { slug: "equality-explorer", title: "Equality Explorer", subject: "maths", blurb: "A balance scale with objects and a mystery x. Keep it level to solve the equation.", topics: ["Equations", "Balancing"] },
+  { slug: "ratio-and-proportion", title: "Ratio and Proportion", subject: "maths", blurb: "Move two hands to keep them in a ratio. The screen turns green when you've got it.", topics: ["Ratio", "Proportion"] },
+  { slug: "graphing-lines", title: "Graphing Lines", subject: "maths", blurb: "Straight-line graphs and gradients.", topics: ["Graphs"] },
+  { slug: "forces-and-motion-basics", title: "Forces and Motion: Basics", subject: "science", blurb: "A tug of war: add pullers on each side and see which way the cart goes.", topics: ["Forces", "Resultant force"] },
+  { slug: "friction", title: "Friction", subject: "science", blurb: "Rub two books together and watch the particles heat up.", topics: ["Friction", "Particles"] },
+  { slug: "balancing-act", title: "Balancing Act", subject: "science", blurb: "A seesaw: place weights at different distances and make it balance.", topics: ["Forces", "Moments"] },
+  { slug: "density", title: "Density", subject: "science", blurb: "Drop blocks of different materials into water. Which float, and why?", topics: ["Density", "Mass and volume"] },
+  { slug: "under-pressure", title: "Under Pressure", subject: "science", blurb: "Water tanks that show pressure growing the deeper you go.", topics: ["Pressure", "Liquids"] },
+  { slug: "states-of-matter-basics", title: "States of Matter: Basics", subject: "science", blurb: "Heat and cool particles and watch a solid melt and boil.", topics: ["Solids, liquids, gases", "Particles"] },
+  { slug: "circuit-construction-kit-dc", title: "Circuit Construction Kit: DC", subject: "science", blurb: "Build real circuits with batteries, bulbs, wires and switches.", topics: ["Circuits", "Electricity"] },
+  { slug: "waves-intro", title: "Waves Intro", subject: "science", blurb: "Water, sound and light waves. Change how fast and how big they are.", topics: ["Sound", "Waves"] },
+  { slug: "energy-skate-park-basics", title: "Energy Skate Park: Basics", subject: "science", blurb: "A skater on a ramp, with bars showing his energy changing as he moves.", topics: ["Energy"] },
+  { slug: "gravity-and-orbits", title: "Gravity and Orbits", subject: "science", blurb: "The Sun, Earth and Moon. Switch gravity off and see what happens!", topics: ["Gravity", "Space"] },
+  { slug: "geometric-optics-basics", title: "Geometric Optics: Basics", subject: "science", blurb: "A lens making an image, with the light rays shown.", topics: ["Light", "Lenses"] },
 ];
 
 export const phetUrl = (slug: string) => `https://phet.colorado.edu/sims/html/${slug}/latest/${slug}_all.html?locale=en`;
@@ -239,18 +239,18 @@ export const TOPIC_YEARS: Record<string, number[]> = {"maths.mental": [5, 6, 7, 
 export const topicByKey = new Map(TOPICS.map((t) => [t.key, t]));
 export const topicTitle = (key?: string | null) => (key ? topicByKey.get(key)?.title ?? key : "Untagged");
 
-export type ArcadeGame = { slug: string; title: string; emoji: string; topics: string };
+export type ArcadeGame = { slug: string; title: string; emoji: string; topics: string; blurb?: string; tint?: string };
 export const ARCADE: ArcadeGame[] = [
-  { slug: "swim-splits", title: "Swim Splits", emoji: "🏊", topics: "Mental maths, rounding, decimals, time, averages, speed" },
-  { slug: "polygon-hunter", title: "Polygon Hunter", emoji: "🔺", topics: "Shapes, triangles, angles, area" },
-  { slug: "fraction-cricket", title: "Fraction Cricket", emoji: "🏏", topics: "Fractions, decimals, percentages" },
-  { slug: "prime-time", title: "Prime Time", emoji: "⏱️", topics: "Primes, HCF, LCM, squares" },
-  { slug: "balance-scales", title: "Balance Scales", emoji: "⚖️", topics: "Equations" },
-  { slug: "recipe-relay", title: "Recipe Relay", emoji: "🍪", topics: "Ratio and proportion" },
-  { slug: "pattern-breaker", title: "Pattern Breaker", emoji: "🧩", topics: "Sequences and codes" },
-  { slug: "hockey-forces", title: "Hockey Forces", emoji: "🏑", topics: "Forces and weight" },
-  { slug: "pitch-perfect", title: "Pitch Perfect", emoji: "🎵", topics: "Sound" },
-  { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up" },
+  { slug: "swim-splits", title: "Swim Splits", emoji: "🏊", topics: "Mental maths, rounding, decimals, time, averages, speed", blurb: "Add up split times, find averages and speeds, and do quick mental maths, all at swimming pace.", tint: "bg-sky-100" },
+  { slug: "polygon-hunter", title: "Polygon Hunter", emoji: "🔺", topics: "Shapes, triangles, angles, area", blurb: "Name shapes, sort triangles, find missing angles and work out areas, with a picture for most questions.", tint: "bg-rose-100" },
+  { slug: "fraction-cricket", title: "Fraction Cricket", emoji: "🏏", topics: "Fractions, decimals, percentages", blurb: "Score runs with fractions, decimals and percentages. Every right answer is a run.", tint: "bg-emerald-100" },
+  { slug: "prime-time", title: "Prime Time", emoji: "⏱️", topics: "Primes, HCF, LCM, squares", blurb: "Spot primes, find common factors and multiples, and race through square numbers.", tint: "bg-amber-100" },
+  { slug: "balance-scales", title: "Balance Scales", emoji: "⚖️", topics: "Equations", blurb: "Solve equations and \"I think of a number\" puzzles by keeping both sides equal.", tint: "bg-violet-100" },
+  { slug: "recipe-relay", title: "Recipe Relay", emoji: "🍪", topics: "Ratio and proportion", blurb: "Share in a ratio, scale recipes up and down, and find the best buy.", tint: "bg-orange-100" },
+  { slug: "pattern-breaker", title: "Pattern Breaker", emoji: "🧩", topics: "Sequences and codes", blurb: "Crack number sequences and letter codes, like the ISEB reasoning questions.", tint: "bg-fuchsia-100" },
+  { slug: "hockey-forces", title: "Hockey Forces", emoji: "🏑", topics: "Forces and weight", blurb: "Work out which way the puck goes: resultant forces, weight, and balanced forces.", tint: "bg-lime-100" },
+  { slug: "pitch-perfect", title: "Pitch Perfect", emoji: "🎵", topics: "Sound", blurb: "How far away is the thunder? Sound, speed and frequency questions.", tint: "bg-indigo-100" },
+  { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up", blurb: "Everything from the other nine games, mixed up. 30 right answers in 30 minutes to reach the castle.", tint: "bg-yellow-100" },
 ];
 /**
  * Exactly which topics each game practises. Taken from the question makers in public/games/generators.js

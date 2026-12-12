@@ -3,7 +3,8 @@ import { Link } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, Attempt, Lesson, Skill, Student } from "./types";
 import { card, Loading, Shell, useAuth } from "./ui";
-import { ARCADE, fmtDay, fmtWhen, gameUrl, PHET, phetUrl } from "./data";
+import { ARCADE, fmtDay, fmtWhen, gameUrl } from "./data";
+import { GameRow, SimGrid } from "./Play";
 import { GameTopics } from "./GameTopics";
 import { Quest } from "./Quest";
 import { buildRows, useTopicStats } from "./Insights";
@@ -130,11 +131,11 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
       {SHOW_EXTRAS && <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} preview={preview} back={home} /></div>}
 
       <section className="mt-6">
-        <h2 className="mb-2 font-medium">Next lesson</h2>
+        <h2 className="mb-2 font-medium">Your next lesson</h2>
         {next ? (
-          <div className={`${card} border-primary`}>
+          <div className={`${card} border-2 border-primary`}>
             <p className="font-medium">{next.title}</p>
-            <p className="text-sm text-muted-foreground">{fmtWhen(next.starts_at)}</p>
+            <p className="text-sm text-muted-foreground">{new Date(next.starts_at).toDateString() === new Date().toDateString() ? `Today at ${new Date(next.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : fmtWhen(next.starts_at)}</p>
             {next.focus && <p className="mt-2 text-sm">{next.focus}</p>}
             {nextTopics.length > 0 && (
               <ul className="mt-3 flex flex-wrap gap-2" aria-label="Topics">
@@ -150,9 +151,10 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
 
       {shares.length > 0 && <MyData rows={stats ? buildRows(stats, skills) : []} points={me?.points ?? 0} shared={shares} />}
 
-      <section className="mt-6">
-        <h2 className="mb-2 font-medium">To do{todo.length ? ` (${todo.length})` : ""}</h2>
-        {todo.length === 0 ? <p className={`${card} text-sm text-muted-foreground`}>{comingUp ? "Nothing to do yet. New work unlocks when each lesson starts." : "All done. Nice work!"}</p> : (
+      {/* To do only appears when there's something to do, so the lesson stays the first thing he sees. */}
+      {todo.length > 0 && <section className="mt-6">
+        <h2 className="mb-2 font-medium">To do ({todo.length})</h2>
+        {(
           <ul className="space-y-2">
             {todo.map((w) => (
               <li key={w.id}>
@@ -165,7 +167,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       {preview && later.length > 0 && (
         <section className="mt-3 rounded-md border border-dashed border-amber-300 p-3">
@@ -184,45 +186,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         </section>
       )}
 
-      {sent.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-1 font-medium">Games from William</h2>
-          <p className="mb-2 text-sm text-muted-foreground">The tags show what each game practises.</p>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {ARCADE.filter((g) => sent.includes(g.slug)).map((g) => {
-              const best = rounds.find((x) => x.game === g.slug)?.score ?? 0;
-              return (
-                <li key={g.slug}>
-                  <a href={gameUrl(g.slug, { back: home, preview })} className={`${card} block h-full !no-underline hover:border-ring`}>
-                    <span className="block text-2xl" aria-hidden>{g.emoji}</span>
-                    <span className="block font-medium text-foreground">{g.title}</span>
-                    <GameTopics slug={g.slug} label="What you'll practise" />
-                    {best > 0 && <span className="mt-1 block text-xs text-primary">Best {best}</span>}
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      {sims.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-1 font-medium">Simulations from William</h2>
-          <p className="mb-2 text-sm text-muted-foreground">Have a play: change things and see what happens. They open in a new tab.</p>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PHET.filter((x) => sims.includes(x.slug)).map((x) => (
-              <li key={x.slug}>
-                <a href={phetUrl(x.slug)} target="_blank" rel="noopener noreferrer" className={`${card} block h-full !no-underline hover:border-ring`}>
-                  <span className="block text-2xl" aria-hidden>{x.subject === "maths" ? "🧮" : "🧪"}</span>
-                  <span className="block font-medium text-foreground">{x.title}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground">{x.subject === "maths" ? "Maths" : "Science"} simulation</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <GameRow sent={sent} best={(slug) => rounds.find((x) => x.game === slug)?.score ?? 0} back={home} preview={preview} />
+      <SimGrid sent={sims} />
 
       {SHOW_EXTRAS && <>
       <section className="mt-6">
