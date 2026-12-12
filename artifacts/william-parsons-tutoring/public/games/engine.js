@@ -76,8 +76,10 @@
   // when a live lesson is running, so outside lessons this does nothing and the game just saves answers).
   let lastPing = 0, pingTimer = null, pingState = null;
   function livePing(state, now) {
+    // Inside his lesson page, hand the state to the page; it reports it along with the lesson.
+    if (EMBEDDED) { try { window.parent.postMessage({ type: "tutor-game", state }, location.origin); } catch { /* ignore */ } return; }
     const s = session();
-    if (PREVIEW || EMBEDDED || !s) return;
+    if (PREVIEW || !s) return;
     pingState = state;
     const go = () => {
       lastPing = Date.now(); pingTimer = null;

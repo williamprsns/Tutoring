@@ -162,9 +162,21 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
   }
   useEffect(() => () => clearTimeout(draftTimer.current), []);
 
+  const game = session.game ? ARCADE.find((g) => g.slug === session.game) : null;
+  // The game in the box reports each move; pass it on to William's console with the lesson's presence.
+  useEffect(() => {
+    if (!game || mirror) return;
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || (e.data as { type?: string })?.type !== "tutor-game") return;
+      beacon.tool = { kind: "game", ...((e.data as { state: Record<string, unknown> }).state) };
+      beacon.bump();
+    };
+    window.addEventListener("message", on);
+    return () => { window.removeEventListener("message", on); beacon.tool = null; beacon.bump(); };
+  }, [game?.slug, mirror]);
+
   if (!q || !v) return <p className={card}>William is choosing the next question…</p>;
   const tag = session.variant === "steps" ? "🪜 Steps" : session.variant === "challenge" ? "🔥 Challenge" : null;
-  const game = session.game ? ARCADE.find((g) => g.slug === session.game) : null;
 
   return (
     <>
