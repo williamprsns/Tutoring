@@ -160,7 +160,11 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
   async function end() {
     if (!session) return;
-    await update({ status: "ended", ended_at: new Date().toISOString(), visual: null, game: null });
+    const at = new Date().toISOString();
+    await update({ status: "ended", ended_at: at, visual: null, game: null });
+    // A real lesson covers its question set, so it leaves his To do. Points come from the questions he answered
+    // (see pupil_progress), so the set's own points aren't added on top.
+    if (!session.practice) await supabase.from("assignments").update({ status: "done", completed_at: at }).eq("id", assignmentId).neq("status", "done");
     navigate(`/tutor/${studentId}/lesson/${session.id}`);
   }
 
