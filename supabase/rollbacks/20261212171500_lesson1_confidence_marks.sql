@@ -1,0 +1,1 @@
+delete from public.live_marks m where m.session_id='632e5419-da67-484e-83b2-8b27c8d6dd92' and not exists (select 1 from backup.live_marks_202612121715 b where b.session_id=m.session_id and b.question_id=m.question_id);
