@@ -952,7 +952,7 @@ function LiveLessons({ studentId }: { studentId: string }) {
                 <div className="flex h-full flex-col rounded-md border border-border bg-background p-3">
                   <Link href={r.status === "live" ? `/tutor/${studentId}/live/${r.assignment_id}` : `/tutor/${studentId}/lesson/${r.id}`} className="block flex-1 !no-underline">
                     <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span>Lesson {shown.length - i}</span>
+                      <span>{r.practice ? when(r.created_at).split(",")[0] : `Lesson ${shown.slice(i).filter((x) => !x.practice).length}`}</span>
                       {r.practice ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">Practice run</span> : r.status === "live" ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">Live now</span> : null}
                     </span>
                     <span className="mt-1 block font-medium text-foreground">{r.assignments?.title ?? "Lesson"}</span>

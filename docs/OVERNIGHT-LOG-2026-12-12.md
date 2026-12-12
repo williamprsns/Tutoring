@@ -39,3 +39,10 @@ Checks before each publish: typecheck, production build, Playwright with stubbed
 ## 8. Profile autosave and a live header line
 1. Profile now saves a moment after each change, with the same Saving… / Saved ✓ as the lesson form; the Save profile button is gone. Why: one less thing to remember, and it matches the lesson form. If the name or the lesson-email address is empty or not an email, it says "Not saved" and what to fix instead of saving something broken.
 2. The line under his name (Year 5 · school · aiming for … · points) now updates straight after a profile change and refreshes every 15 seconds, so points he earns show up without reloading. It lists all his aims, not just the first.
+
+## 9. Hard-coded text
+Searched the portal for names, dates, counts and fixed wording. Most mentions of ZiChen, Jing and studio@ are code comments or are true defaults (lesson emails really do go to studio@ until switched). Fixed:
+1. "Lessons done" tiles numbered practice runs as lessons ("Lesson 3" for a practice run). Now only real lessons are numbered; practice runs show their day.
+2. Insights told him to "do the check-up first", which is one specific old assignment. Now: "A few games or a live lesson will fill this in."
+3. The add-a-pupil form took the year as free text while Profile uses a Year 4 to 13 dropdown; now both use the dropdown, so the header line and filters always see "Year 5" written the same way.
+4. The header line now lists every aim from Profile (it showed only the first) and says "1 point" rather than "1 points".

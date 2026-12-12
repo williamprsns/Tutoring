@@ -73,13 +73,15 @@ function NewStudent({ onDone }: { onDone: () => void }) {
       <label className={label}>Name<input className={input} value={f.display_name} onChange={set("display_name")} required /></label>
       <label className={label}>Username (for signing in)<input className={input} value={f.username} onChange={set("username")} autoCapitalize="none" required placeholder="e.g. zichen" /></label>
       <label className={label}>Password (8+ characters)<input className={input} value={f.password} onChange={set("password")} required minLength={8} /></label>
-      <label className={label}>Year group<input className={input} value={f.year_group} onChange={set("year_group")} placeholder="Year 5" /></label>
+      <label className={label}>Year group<select className={input} value={f.year_group} onChange={set("year_group")}>
+        <option value="">Choose</option>{Array.from({ length: 10 }, (_, i) => `Year ${i + 4}`).map((y) => <option key={y}>{y}</option>)}
+      </select></label>
       <label className={label}>School<input className={input} value={f.school} onChange={set("school")} /></label>
       <label className={label}>Aiming for<input className={input} value={f.goal} onChange={set("goal")} placeholder="e.g. Eton, 13+ via the ISEB pre-test" /></label>
       <label className={`${label} sm:col-span-2`}>Interests (comma separated)<input className={input} value={f.interests} onChange={set("interests")} placeholder="swimming, hockey, piano" /></label>
       <label className={label}>Parent's name<input className={input} value={f.parent_name} onChange={set("parent_name")} /></label>
       <label className={label}>Parent's email<input className={input} type="email" value={f.parent_email} onChange={set("parent_email")} /></label>
-      <p className="text-sm text-muted-foreground sm:col-span-2">Lesson emails go to studio@williamparsons.me until you switch them to the parent on the pupil's page.</p>
+      <p className="text-sm text-muted-foreground sm:col-span-2">Lesson emails go to studio@williamparsons.me until you switch them to the parent in the pupil's Profile. School, aims and interests can be picked from lists there too.</p>
       <button className={`${btn} sm:col-span-2`} disabled={busy}>{busy ? "Creating…" : "Create login"}</button>
       <ErrorNote text={error} />
     </form>

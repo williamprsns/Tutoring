@@ -83,7 +83,7 @@ export function Insights({ studentId, skills, compact = false, points = 0, name 
       <ChartTile tile="counts" rows={rows} points={points} audience="tutor" name={name} shared={(shares.shared ?? []).includes("counts")} onToggle={() => void shares.toggle("counts")} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing at 70%+ yet" : "Not enough answers yet"}</p>}</div>
-        <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing under 80%. Great!" : "Not enough answers yet. Play a few games or do the check-up first."}</p>}</div>
+        <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing under 80%. Great!" : "Not enough answers yet. A few games or a live lesson will fill this in."}</p>}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-muted-foreground">Sort:</span>
