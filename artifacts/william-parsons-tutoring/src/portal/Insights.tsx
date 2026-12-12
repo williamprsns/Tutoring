@@ -3,13 +3,13 @@ import { supabase } from "./supabase";
 import type { Skill, TopicStat } from "./types";
 import { card, Loading } from "./ui";
 import { RAG_CLASS, ragOf, TOPICS, topicByKey, topicTitle, type TopicDef } from "./data";
-import { ChartTile, ChartsForTutor, useShares } from "./Charts";
+import { ChartTile, ChartsForTutor, fmtSecs, Sources, useProgress, useShares } from "./Charts";
 
 export type InsightRow = Row;
 type Row = {
   key: string; def: TopicDef | undefined; title: string; subject: string; strand: string;
   answered: number; correct: number; pct: number | null; recentPct: number | null; recentN: number;
-  games: number; work: number; secs: number | null; rag: "green" | "amber" | "red" | "none"; lastAt: string | null;
+  games: number; work: number; lessons: number; secs: number | null; rag: "green" | "amber" | "red" | "none"; lastAt: string | null;
 };
 
 export function useTopicStats(studentId: string) {
@@ -36,7 +36,7 @@ export function buildRows(stats: TopicStat[], skills: Skill[]): Row[] {
         key: k, def, title: topicTitle(k), subject: def?.subject ?? s?.subject ?? "Other", strand: def?.strand ?? "",
         answered, correct, pct: answered ? Math.round((correct / answered) * 100) : null,
         recentPct: s?.recent_answered ? Math.round((s.recent_correct / s.recent_answered) * 100) : null, recentN: s?.recent_answered ?? 0,
-        games: s?.game_answered ?? 0, work: s?.work_answered ?? 0, secs: s?.avg_ms ? Math.round(s.avg_ms / 100) / 10 : null,
+        games: s?.game_answered ?? 0, work: s?.work_answered ?? 0, lessons: s?.lesson_answered ?? 0, secs: s?.avg_ms ? Math.round(s.avg_ms / 100) / 10 : null,
         rag: ragOf(correct, answered), lastAt: s?.last_at ?? null,
       };
     });
@@ -45,8 +45,9 @@ export function buildRows(stats: TopicStat[], skills: Skill[]): Row[] {
 const SUBJECT_ORDER = ["Maths", "Science", "Reasoning", "Interview", "English", "Other"];
 
 /** Topic-by-topic performance: accuracy, recent form, speed and where the answers came from. */
-export function Insights({ studentId, skills, compact = false, points = 0, name = "him" }: { studentId: string; skills: Skill[]; compact?: boolean; points?: number; name?: string }) {
+export function Insights({ studentId, skills, compact = false, name = "him" }: { studentId: string; skills: Skill[]; compact?: boolean; points?: number; name?: string }) {
   const { stats } = useTopicStats(studentId);
+  const progress = useProgress(compact ? null : studentId);
   const [sort, setSort] = useState<"weakest" | "curriculum" | "slowest">("weakest");
   const rows = useMemo(() => (stats ? buildRows(stats, skills) : []), [stats, skills]);
   const shares = useShares(compact ? "" : studentId);
@@ -80,7 +81,7 @@ export function Insights({ studentId, skills, compact = false, points = 0, name 
   return (
     <div className="space-y-4">
       {/* Raw data first: how many questions in each area. */}
-      <ChartTile tile="counts" rows={rows} points={points} audience="tutor" name={name} shared={(shares.shared ?? []).includes("counts")} onToggle={() => void shares.toggle("counts")} />
+      <ChartTile tile="counts" rows={rows} progress={progress} audience="tutor" name={name} shared={(shares.shared ?? []).includes("counts")} onToggle={() => void shares.toggle("counts")} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className={card}><p className="mb-1 text-sm font-medium">Strongest</p>{strongest.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!strongest.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing at 70%+ yet" : "Not enough answers yet"}</p>}</div>
         <div className={card}><p className="mb-1 text-sm font-medium">Work on next</p>{focus.map((r) => <p key={r.key} className="text-sm">{r.title} · {r.pct}%</p>)}{!focus.length && <p className="text-sm text-muted-foreground">{tried.length ? "Nothing under 80%. Great!" : "Not enough answers yet. A few games or a live lesson will fill this in."}</p>}</div>
@@ -106,59 +107,27 @@ export function Insights({ studentId, skills, compact = false, points = 0, name 
               <h3 className="font-medium">{subject}</h3>
               <span className="text-sm text-muted-foreground">{answered ? `${Math.round((correct / answered) * 100)}% of ${answered}` : "no answers yet"}</span>
             </div>
-            {/* Phones: one small card per topic, so nothing hides off the side */}
-            <ul className="divide-y divide-border sm:hidden">
+            {/* One tile per topic: colour is accuracy, the corner chip is speed, icons say where the answers came from. */}
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {list.map((r) => {
-                const trend = r.recentPct != null && r.pct != null && r.recentN >= 5 ? r.recentPct - r.pct : 0;
+                const trend = r.recentPct != null && r.pct != null && r.recentN >= 5 && r.answered > r.recentN ? r.recentPct - r.pct : 0;
+                const acc = r.answered < 3 || r.pct == null ? "border-slate-200 bg-slate-50" : r.pct >= 80 ? "border-emerald-300 bg-emerald-50" : r.pct >= 50 ? "border-amber-300 bg-amber-50" : "border-red-300 bg-red-50";
+                const sp = r.secs == null ? "" : r.secs <= 20 ? "bg-emerald-200 text-emerald-950" : r.secs <= 45 ? "bg-sky-200 text-sky-950" : "bg-orange-200 text-orange-950";
                 return (
-                  <li key={r.key} className="py-2">
-                    <div className="flex items-baseline justify-between gap-2 text-sm"><span>{r.title}</span><span className="tabular-nums">{r.pct == null ? "" : `${r.pct}%`}</span></div>
-                    {r.pct == null ? <p className="text-xs text-muted-foreground">{r.strand} · not tried yet</p> : (
-                      <>
-                        <div className="mt-1 h-2 overflow-hidden rounded-full bg-border" role="img" aria-label={`${r.pct}% correct`}>
-                          <div className={`h-full rounded-full ${r.rag === "green" ? "bg-emerald-500" : r.rag === "amber" ? "bg-amber-500" : r.rag === "red" ? "bg-red-500" : "bg-slate-400"}`} style={{ width: `${r.pct}%` }} />
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {[r.recentPct != null && `${r.recentPct}% last 10${trend >= 10 ? " ↑" : trend <= -10 ? " ↓" : ""}`, r.secs != null && `${r.secs}s each`, r.games && `${r.games} in games`, r.work && `${r.work} in work`].filter(Boolean).join(" · ")}
-                        </p>
-                      </>
-                    )}
+                  <li key={r.key} className={`flex flex-col rounded-lg border p-2.5 ${acc}`} title={`${r.title}: ${r.pct}% of ${r.answered}${r.secs != null ? `, ${r.secs}s each` : ""}`}>
+                    <div className="flex items-start justify-between gap-1">
+                      <span className="text-2xl font-semibold tabular-nums">{r.answered < 3 ? <span className="text-muted-foreground" title="Fewer than 3 answers, so no colour yet">{r.correct}/{r.answered}</span> : `${r.pct}%`}{trend >= 10 ? <span className="ml-1 text-sm text-emerald-700" aria-label="improving">↑</span> : trend <= -10 ? <span className="ml-1 text-sm text-red-700" aria-label="slipping">↓</span> : null}</span>
+                      {r.secs != null && <span className={`rounded-full px-1.5 text-xs tabular-nums ${sp}`} aria-label={`${fmtSecs(r.secs)} a question`}>⏱ {fmtSecs(r.secs)}</span>}
+                    </div>
+                    <span className="mt-0.5 text-sm leading-tight">{r.title}</span>
+                    <span className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                      <span>{r.answered < 3 ? `${r.answered} answered` : `${r.correct}/${r.answered}`}</span>
+                      <Sources lessons={r.lessons} games={r.games} work={r.work} />
+                    </span>
                   </li>
                 );
               })}
             </ul>
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full min-w-[560px] text-sm">
-                <thead><tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-1 pr-2 font-normal">Topic</th><th className="py-1 pr-2 font-normal">Accuracy</th><th className="py-1 pr-2 text-right font-normal">Last 10</th>
-                  <th className="py-1 pr-2 text-right font-normal">Avg time</th><th className="py-1 pr-2 text-right font-normal">Games</th><th className="py-1 text-right font-normal">Work</th>
-                </tr></thead>
-                <tbody>
-                  {list.map((r) => {
-                    const trend = r.recentPct != null && r.pct != null && r.recentN >= 5 ? r.recentPct - r.pct : 0;
-                    return (
-                      <tr key={r.key} className="border-t border-border">
-                        <td className="py-2 pr-2"><span className="block">{r.title}</span><span className="text-xs text-muted-foreground">{r.strand}</span></td>
-                        <td className="w-[38%] py-2 pr-2">
-                          {r.pct == null ? <span className="text-xs text-muted-foreground">not tried yet</span> : (
-                            <div className="flex items-center gap-2">
-                              <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-border" role="img" aria-label={`${r.pct}% correct`}>
-                                <div className={`h-full rounded-full ${r.rag === "green" ? "bg-emerald-500" : r.rag === "amber" ? "bg-amber-500" : r.rag === "red" ? "bg-red-500" : "bg-slate-400"}`} style={{ width: `${r.pct}%` }} />
-                              </div>
-                              <span className="w-10 text-right tabular-nums">{r.pct}%</span>
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-2 pr-2 text-right tabular-nums">{r.recentPct == null ? "–" : `${r.recentPct}%`}{trend >= 10 ? " ↑" : trend <= -10 ? " ↓" : ""}</td>
-                        <td className="py-2 pr-2 text-right tabular-nums">{r.secs == null ? "–" : `${r.secs}s`}</td>
-                        <td className="py-2 pr-2 text-right tabular-nums">{r.games || "–"}</td>
-                        <td className="py-2 text-right tabular-nums">{r.work || "–"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
             {untried.length > 0 && (
               <details className="mt-2 text-sm">
                 <summary className="min-h-[44px] cursor-pointer py-2 text-muted-foreground">{untried.length} {subject.toLowerCase()} topic{untried.length === 1 ? "" : "s"} not tried yet</summary>
@@ -168,8 +137,8 @@ export function Insights({ studentId, skills, compact = false, points = 0, name 
           </section>
         );
       })}
-      <p className="text-xs text-muted-foreground">Accuracy counts every question he's answered on the topic in games, marked work and live lessons. Green 80%+, amber 50–79%, red under 50%; grey until there are 3 answers. Avg time is per question.</p>
-      <ChartsForTutor rows={rows} points={points} name={name} shares={shares} />
+      <p className="text-xs text-muted-foreground">Each tile is one topic. Colour is accuracy: green 80%+, amber 50–79%, red under 50%, grey until there are 3 answers. The ⏱ chip is the average time a question: green under 20 s, blue up to 45 s, orange over. 📚 lessons, 🎮 games, 📝 homework show where the answers came from. ↑ or ↓ means his last 10 are 10+ points better or worse than his average.</p>
+      <ChartsForTutor rows={rows} progress={progress} name={name} shares={shares} />
     </div>
   );
 }

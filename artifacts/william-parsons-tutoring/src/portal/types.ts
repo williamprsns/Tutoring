@@ -37,7 +37,7 @@ export type LessonTopic = { lesson_id: string; skill_id: string; position: numbe
 
 export type TopicStat = {
   topic_key: string; subject: string; answered: number; correct: number; game_answered: number; work_answered: number;
-  avg_ms: number | null; recent_answered: number; recent_correct: number; last_at: string | null;
+  avg_ms: number | null; recent_answered: number; recent_correct: number; last_at: string | null; lesson_answered?: number;
 };
 
 export type QuestionNote = { assignment_id: string; question_id: string; rag: "red" | "amber" | "green" | null; note: string; updated_at: string };

@@ -1,41 +1,58 @@
-// Fun, competitive charts of a pupil's own data. William sees every tile in Insights with a "Send to him" toggle;
+// Charts of a pupil's own data. William sees every tile in Insights with a "Send to him" toggle;
 // the pupil sees only the tiles William has sent, in "My data" on his dashboard. Same component, two voices.
+// Colour does the talking: green right/quick, amber getting there, red needs work, grey not enough answers yet.
 import { useEffect, useState, type ReactNode } from "react";
 import { supabase } from "./supabase";
 import { btn, btnGhost, card } from "./ui";
 import type { InsightRow } from "./Insights";
 
 export type Audience = "tutor" | "pupil";
-export type TileKey = "counts" | "level" | "medals" | "strands" | "speed" | "rising";
+export type TileKey = "counts" | "level" | "strands" | "time" | "progress";
 
 /** Every chart tile, in the order they appear in Insights and on his dashboard. */
 export const TILES: { key: TileKey; tutor: string; pupil: string; emoji: string }[] = [
   { key: "counts", tutor: "Questions by area", pupil: "Questions you've answered", emoji: "🧮" },
   { key: "level", tutor: "Points and level", pupil: "Your level", emoji: "🚀" },
-  { key: "medals", tutor: "Medal cabinet", pupil: "Your medal cabinet", emoji: "🏅" },
   { key: "strands", tutor: "Accuracy by area", pupil: "How accurate you are", emoji: "🎯" },
-  { key: "speed", tutor: "Speed and accuracy", pupil: "Fast and right", emoji: "⚡" },
-  { key: "rising", tutor: "On the rise", pupil: "Getting better", emoji: "📈" },
+  { key: "time", tutor: "Time per question", pupil: "How quick you are", emoji: "⏱" },
+  { key: "progress", tutor: "Progress over time", pupil: "Your progress", emoji: "📈" },
 ];
 
-// ---------- the rules behind the tiles (stated once, shown in Insights) ----------
-export const LEVEL_SIZE = 50;
-const LEVEL_NAMES = ["Rookie", "Explorer", "Challenger", "Ace", "Champion", "Legend"];
-export const levelOf = (points: number) => {
-  const n = Math.floor(Math.max(0, points) / LEVEL_SIZE) + 1;
-  return { n, name: LEVEL_NAMES[Math.min(n - 1, LEVEL_NAMES.length - 1)], into: Math.max(0, points) % LEVEL_SIZE };
+/** Points and answers per day, from the pupil_progress function. */
+export type Progress = {
+  points: { lessons: number; games: number; homework: number };
+  days: { d: string; lesson_n: number; lesson_ok: number; game_n: number; game_ok: number }[];
 };
-type Medal = "gold" | "silver" | "bronze";
-/** Gold 90%+ over 10+ answers, silver 80%+ over 5+, bronze 60%+ over 3+. */
-export function medalOf(r: Pick<InsightRow, "pct" | "answered">): Medal | null {
-  if (r.pct == null) return null;
-  if (r.answered >= 10 && r.pct >= 90) return "gold";
-  if (r.answered >= 5 && r.pct >= 80) return "silver";
-  if (r.answered >= 3 && r.pct >= 60) return "bronze";
-  return null;
+export function useProgress(studentId: string | null | undefined) {
+  const [p, setP] = useState<Progress | null>(null);
+  useEffect(() => {
+    if (!studentId) return;
+    supabase.rpc("pupil_progress", { p_student: studentId }).then(({ data }) => setP((data as Progress | null) ?? null));
+  }, [studentId]);
+  return p;
 }
-const MEDAL: Record<Medal, { emoji: string; label: string }> = { gold: { emoji: "🥇", label: "Gold" }, silver: { emoji: "🥈", label: "Silver" }, bronze: { emoji: "🥉", label: "Bronze" } };
-export const RULES = "Medals: gold 90%+ over 10+ answers, silver 80%+ over 5+, bronze 60%+ over 3+. A level is every 50 points. Charts use topics with 3+ answers.";
+export const totalPoints = (p: Progress | null) => (p ? p.points.lessons + p.points.games + p.points.homework : 0);
+
+// ---------- the rules behind the tiles (stated once, shown in Insights) ----------
+const LEVEL_NAMES = ["Rookie", "Explorer", "Challenger", "Ace", "Champion", "Legend", "Master", "Grandmaster"];
+/** Each level needs 50 more points than the last: 100 to reach level 2, then 150 more, 200 more… */
+export const levelOf = (points: number) => {
+  let n = 1, start = 0, step = 100;
+  while (points >= start + step) { start += step; step += 50; n++; }
+  return { n, name: LEVEL_NAMES[Math.min(n - 1, LEVEL_NAMES.length - 1)], into: points - start, size: step };
+};
+export const RULES = "Points: a right answer in a lesson earns its school year's points (Year 4 = 4, Year 5 = 5, Year 6 = 6, Year 7 = 8); a right answer in a game earns 3; marked homework adds its points. Colours need 3 answers in an area.";
+
+const accClass = (pct: number | null, n: number) =>
+  n < 3 || pct == null ? "bg-slate-100 text-slate-800 border-slate-200"
+    : pct >= 80 ? "bg-emerald-100 text-emerald-950 border-emerald-300"
+      : pct >= 50 ? "bg-amber-100 text-amber-950 border-amber-300" : "bg-red-100 text-red-950 border-red-300";
+/** Quick under 20 s a question, steady up to 45 s, slow after that. */
+const timeClass = (s: number | null) => s == null ? "bg-slate-100 text-slate-800 border-slate-200"
+  : s <= 20 ? "bg-emerald-100 text-emerald-950 border-emerald-300" : s <= 45 ? "bg-sky-100 text-sky-950 border-sky-300" : "bg-orange-100 text-orange-950 border-orange-300";
+/** 21.6s, or 2m 50s once it's over a minute. */
+export const fmtSecs = (s: number) => (s < 60 ? `${Math.round(s * 10) / 10}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`);
+const timeWord = (s: number | null) => (s == null ? "" : s <= 20 ? "quick" : s <= 45 ? "steady" : "slow");
 
 /** Read which tiles a pupil can see, and toggle them (tutor only). */
 export function useShares(studentId: string) {
@@ -56,8 +73,8 @@ export function useShares(studentId: string) {
 }
 
 /** One tile: its chart, and for William the "Send to him" toggle. */
-export function ChartTile({ tile, rows, points, audience, shared, onToggle, name = "him" }: {
-  tile: TileKey; rows: InsightRow[]; points: number; audience: Audience; shared?: boolean; onToggle?: () => void; name?: string;
+export function ChartTile({ tile, rows, progress, audience, shared, onToggle, name = "him" }: {
+  tile: TileKey; rows: InsightRow[]; progress: Progress | null; audience: Audience; shared?: boolean; onToggle?: () => void; name?: string;
 }) {
   const def = TILES.find((t) => t.key === tile)!;
   return (
@@ -70,165 +87,174 @@ export function ChartTile({ tile, rows, points, audience, shared, onToggle, name
           </button>
         )}
       </div>
-      <div className="flex-1">{BODY[tile]({ rows, points, audience })}</div>
+      <div className="flex-1">{BODY[tile]({ rows, progress, audience })}</div>
     </section>
   );
 }
 
-type BodyProps = { rows: InsightRow[]; points: number; audience: Audience };
+type BodyProps = { rows: InsightRow[]; progress: Progress | null; audience: Audience };
 const you = (a: Audience, pupil: string, tutor: string) => (a === "pupil" ? pupil : tutor);
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
-const tried = (rows: InsightRow[]) => rows.filter((r) => r.answered >= 3);
+
+/** Areas (strands) with their totals, biggest first. */
+function areas(rows: InsightRow[]) {
+  const by = new Map<string, { subject: string; n: number; ok: number; lessons: number; games: number; work: number; ms: number; timed: number }>();
+  for (const r of rows) {
+    if (!r.answered) continue;
+    const k = r.strand || r.subject;
+    const t = by.get(k) ?? { subject: r.subject, n: 0, ok: 0, lessons: 0, games: 0, work: 0, ms: 0, timed: 0 };
+    t.n += r.answered; t.ok += r.correct; t.lessons += r.lessons; t.games += r.games; t.work += r.work;
+    if (r.secs != null) { t.ms += r.secs * r.answered; t.timed += r.answered; }
+    by.set(k, t);
+  }
+  return [...by].map(([k, t]) => ({ k, ...t, pct: t.n ? Math.round((t.ok / t.n) * 100) : null, secs: t.timed ? Math.round((t.ms / t.timed) * 10) / 10 : null }))
+    .sort((a, b) => b.n - a.n);
+}
+
+/** Where answers came from, as three small counts. */
+export function Sources({ lessons, games, work, className = "" }: { lessons: number; games: number; work: number; className?: string }) {
+  const bits = [lessons > 0 && ["📚", lessons, "in lessons"], games > 0 && ["🎮", games, "in games"], work > 0 && ["📝", work, "in homework"]].filter(Boolean) as [string, number, string][];
+  if (!bits.length) return null;
+  return (
+    <span className={`flex flex-wrap gap-x-2 text-xs ${className}`}>
+      {bits.map(([e, n, l]) => <span key={l} title={`${n} ${l}`}><span aria-hidden>{e}</span> {n}<span className="sr-only"> {l}</span></span>)}
+    </span>
+  );
+}
 
 const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
-  // Raw counts first: how many questions in each area.
   counts: ({ rows, audience }) => {
-    const subjects = [...new Set(rows.map((r) => r.subject))];
-    const by = subjects.map((s) => ({ s, n: rows.filter((r) => r.subject === s).reduce((a, r) => a + r.answered, 0), strands: [...new Set(rows.filter((r) => r.subject === s && r.answered).map((r) => r.strand))].map((st) => ({ st, n: rows.filter((r) => r.subject === s && r.strand === st).reduce((a, r) => a + r.answered, 0) })) }))
-      .filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
-    const total = by.reduce((a, x) => a + x.n, 0);
+    const list = areas(rows);
+    const total = list.reduce((a, x) => a + x.n, 0);
     if (!total) return <Empty>{you(audience, "Answer some questions in a lesson or a game and your counts start here.", "No answers yet.")}</Empty>;
+    const lessons = list.reduce((a, x) => a + x.lessons, 0), games = list.reduce((a, x) => a + x.games, 0), work = list.reduce((a, x) => a + x.work, 0);
+    const max = Math.max(...list.map((x) => x.n));
     return (
       <div>
-        <p><span className="text-3xl font-semibold tabular-nums">{total}</span> <span className="text-sm text-muted-foreground">questions answered</span></p>
-        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-          {by.map((x) => (
-            <li key={x.s} className="rounded-md border border-border bg-background p-2">
-              <p className="text-sm"><span className="font-semibold tabular-nums">{x.n}</span> {x.s}</p>
-              <p className="text-xs text-muted-foreground">{x.strands.map((y) => `${y.n} ${y.st.toLowerCase()}`).join(" · ")}</p>
+        <p className="flex flex-wrap items-baseline gap-x-3"><span className="text-3xl font-semibold tabular-nums">{total}</span><span className="text-sm text-muted-foreground">questions answered</span>
+          <Sources lessons={lessons} games={games} work={work} className="text-sm" /></p>
+        <ul className="mt-3 space-y-1.5">
+          {list.map((x) => (
+            <li key={x.k} className="grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-sm" title={`${x.k}: ${x.n} questions`}>
+              <span className="truncate">{x.k}</span>
+              <span className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label={`${x.n} questions: ${x.lessons} in lessons, ${x.games} in games, ${x.work} in homework`}>
+                <span className="bg-primary" style={{ width: `${(x.lessons / max) * 100}%` }} />
+                <span className="bg-violet-500" style={{ width: `${(x.games / max) * 100}%` }} />
+                <span className="bg-teal-500" style={{ width: `${(x.work / max) * 100}%` }} />
+              </span>
+              <span className="w-8 text-right tabular-nums">{x.n}</span>
             </li>
+          ))}
+        </ul>
+        <p className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-primary align-middle" aria-hidden />Lessons</span>
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-violet-500 align-middle" aria-hidden />Games</span>
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-teal-500 align-middle" aria-hidden />Homework</span>
+        </p>
+      </div>
+    );
+  },
+
+  level: ({ progress, audience }) => {
+    if (!progress) return <Empty>Loading…</Empty>;
+    const points = totalPoints(progress);
+    const l = levelOf(points);
+    const pct = Math.round((l.into / l.size) * 100);
+    const { lessons, games, homework } = progress.points;
+    return (
+      <div>
+        <p className="text-3xl font-semibold">Level {l.n} <span className="text-lg font-medium text-primary">{l.name}</span></p>
+        <p className="text-sm"><span className="font-semibold tabular-nums">{points}</span> <span className="text-muted-foreground">points</span></p>
+        <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`Progress to level ${l.n + 1}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(pct, 2)}%` }} />
+        </div>
+        <p className="mt-1 text-sm">{l.size - l.into} {you(audience, "more points to", "points to")} level {l.n + 1}</p>
+        <ul className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+          {([["📚", "Lessons", lessons], ["🎮", "Games", games], ["📝", "Homework", homework]] as const).map(([e, label, n]) => (
+            <li key={label} className="rounded-md border border-border bg-background p-2"><span className="block text-lg" aria-hidden>{e}</span><span className="block text-sm font-semibold tabular-nums">{n}</span>{label}</li>
           ))}
         </ul>
       </div>
     );
   },
 
-  level: ({ points, audience }) => {
-    const l = levelOf(points);
-    const pct = Math.round((l.into / LEVEL_SIZE) * 100);
-    return (
-      <div>
-        <p className="text-3xl font-semibold">Level {l.n} <span className="text-lg font-medium text-primary">{l.name}</span></p>
-        <p className="text-sm text-muted-foreground">{points} points</p>
-        <div className="mt-3 h-3 overflow-hidden rounded-full bg-border" role="progressbar" aria-label={`Progress to level ${l.n + 1}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-          <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(pct, 2)}%` }} />
-        </div>
-        <p className="mt-1 text-sm">{LEVEL_SIZE - l.into} {you(audience, "more points to", "points to")} level {l.n + 1}</p>
-      </div>
-    );
-  },
-
-  medals: ({ rows, audience }) => {
-    const won = rows.map((r) => ({ r, m: medalOf(r) })).filter((x) => x.m) as { r: InsightRow; m: Medal }[];
-    const count = (m: Medal) => won.filter((x) => x.m === m).length;
-    // The closest topic to its next medal: a nudge, not a lecture.
-    const next = tried(rows).filter((r) => medalOf(r) !== "gold").sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0))[0];
-    return (
-      <div>
-        <div className="flex gap-4">
-          {(["gold", "silver", "bronze"] as Medal[]).map((m) => (
-            <p key={m} className="text-center"><span className="block text-3xl" aria-hidden>{MEDAL[m].emoji}</span><span className="text-lg font-semibold tabular-nums">{count(m)}</span><span className="block text-xs text-muted-foreground">{MEDAL[m].label}</span></p>
-          ))}
-        </div>
-        {won.length > 0 ? (
-          <ul className="mt-3 flex flex-wrap gap-1">
-            {won.sort((a, b) => ["gold", "silver", "bronze"].indexOf(a.m) - ["gold", "silver", "bronze"].indexOf(b.m)).map(({ r, m }) => (
-              <li key={r.key} className="rounded-full border border-border bg-background px-2 py-0.5 text-xs"><span aria-label={MEDAL[m].label}>{MEDAL[m].emoji}</span> {r.title}</li>
-            ))}
-          </ul>
-        ) : <Empty>{you(audience, "No medals yet. Get 6 out of 10 right on a topic for your first bronze!", "No medals yet.")}</Empty>}
-        {next && <p className="mt-2 text-sm">{you(audience, "Closest to the next medal: ", "Closest to its next medal: ")}<span className="font-medium">{next.title}</span> ({next.pct}%)</p>}
-      </div>
-    );
-  },
-
   strands: ({ rows, audience }) => {
-    const by = new Map<string, { n: number; ok: number }>();
-    for (const r of rows) { if (!r.answered) continue; const k = r.strand || r.subject; const t = by.get(k) ?? { n: 0, ok: 0 }; t.n += r.answered; t.ok += r.correct; by.set(k, t); }
-    const list = [...by].filter(([, t]) => t.n >= 3).map(([k, t]) => ({ k, n: t.n, pct: Math.round((t.ok / t.n) * 100) })).sort((a, b) => b.pct - a.pct);
-    if (!list.length) return <Empty>{you(audience, "Answer 3 questions in an area to see your bar.", "Not enough answers yet (3 per area).")}</Empty>;
+    const list = areas(rows).sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1));
+    if (!list.length) return <Empty>{you(audience, "Answer 3 questions in an area to colour it in.", "No answers yet.")}</Empty>;
     return (
-      <ul className="space-y-2">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {list.map((x) => (
-          <li key={x.k} title={`${x.k}: ${x.pct}% of ${x.n}`}>
-            <div className="flex justify-between text-sm"><span>{x.k}</span><span className="tabular-nums"><span className="font-medium">{x.pct}%</span> <span className="text-xs text-muted-foreground">of {x.n}</span></span></div>
-            <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-border" role="img" aria-label={`${x.k}: ${x.pct}% right`}>
-              <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(x.pct, 2)}%` }} />
-            </div>
+          <li key={x.k} className={`rounded-lg border p-2 ${accClass(x.pct, x.n)}`} title={`${x.k}: ${x.pct}% of ${x.n}`}>
+            <span className="block text-2xl font-semibold tabular-nums">{x.n >= 3 ? `${x.pct}%` : <span className="opacity-70">{x.ok}/{x.n}</span>}</span>
+            <span className="block text-sm leading-tight">{x.k}</span>
+            <span className="block text-xs opacity-75">{x.n} answered</span>
           </li>
         ))}
       </ul>
     );
   },
 
-  speed: ({ rows, audience }) => <SpeedChart rows={tried(rows).filter((r) => r.secs != null)} audience={audience} />,
-
-  rising: ({ rows, audience }) => {
-    const list = rows.filter((r) => r.recentPct != null && r.pct != null && r.recentN >= 5 && r.answered > r.recentN)
-      .map((r) => ({ r, d: r.recentPct! - r.pct! })).sort((a, b) => b.d - a.d).slice(0, 5);
-    if (!list.length) return <Empty>{you(audience, "Keep going: once a topic has more than 10 answers, you'll see if your last 10 beat your average.", "Shows once a topic has more than 10 answers (last 10 against all time).")}</Empty>;
+  time: ({ rows, audience }) => {
+    const list = areas(rows).filter((x) => x.secs != null).sort((a, b) => (a.secs ?? 0) - (b.secs ?? 0));
+    if (!list.length) return <Empty>{you(audience, "Answer a few questions to see how quick you are.", "No timed answers yet.")}</Empty>;
     return (
       <div>
-        <p className="mb-2 flex gap-3 text-xs text-muted-foreground"><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-slate-400 align-middle" aria-hidden />All time</span><span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-primary align-middle" aria-hidden />Last 10</span></p>
-        <ul className="space-y-2">
-          {list.map(({ r, d }) => (
-            <li key={r.key} title={`${r.title}: ${r.pct}% all time, ${r.recentPct}% in the last 10`}>
-              <div className="flex justify-between text-sm"><span>{r.title}</span><span className={`tabular-nums font-medium ${d > 0 ? "text-emerald-800" : d < 0 ? "text-red-800" : ""}`}>{d > 0 ? `↑ ${d}` : d < 0 ? `↓ ${-d}` : "="}</span></div>
-              <div className="relative mt-1 h-3 rounded-full bg-border" role="img" aria-label={`${r.pct}% all time, ${r.recentPct}% last 10`}>
-                <span className="absolute top-0 h-3 rounded-full bg-primary/25" style={{ left: `${Math.min(r.pct!, r.recentPct!)}%`, width: `${Math.abs(d)}%` }} />
-                <span className="absolute -top-0.5 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-card bg-slate-400" style={{ left: `${r.pct}%` }} />
-                <span className="absolute -top-0.5 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-card bg-primary" style={{ left: `${r.recentPct}%` }} />
-              </div>
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {list.map((x) => (
+            <li key={x.k} className={`rounded-lg border p-2 ${timeClass(x.secs)}`} title={`${x.k}: ${fmtSecs(x.secs!)} a question`}>
+              <span className="block text-2xl font-semibold tabular-nums">{fmtSecs(x.secs!)}</span>
+              <span className="block text-sm leading-tight">{x.k}</span>
+              <span className="block text-xs opacity-75">{timeWord(x.secs)}</span>
             </li>
           ))}
         </ul>
+        <p className="mt-2 text-xs text-muted-foreground">Average time a question. Green under 20 s, blue up to 45 s, orange over 45 s.</p>
+      </div>
+    );
+  },
+
+  progress: ({ progress, audience }) => {
+    const days = progress?.days ?? [];
+    if (!progress) return <Empty>Loading…</Empty>;
+    if (!days.length) return <Empty>{you(audience, "Your progress shows here after your first lesson or game.", "Nothing yet.")}</Empty>;
+    // Questions each day as bars (lessons, games), and the day's accuracy as a line.
+    const W = 320, H = 170, L = 28, R = 28, T = 14, B = 26;
+    const maxN = Math.max(...days.map((d) => d.lesson_n + d.game_n), 1);
+    const bw = Math.min(36, (W - L - R) / days.length - 6);
+    const x = (i: number) => L + ((i + 0.5) * (W - L - R)) / days.length;
+    const yN = (n: number) => H - B - (n / maxN) * (H - T - B);
+    const yP = (p: number) => H - B - (p / 100) * (H - T - B);
+    const acc = days.map((d) => { const n = d.lesson_n + d.game_n; return n ? Math.round(((d.lesson_ok + d.game_ok) / n) * 100) : null; });
+    const label = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    const pts = acc.map((p, i) => (p == null ? null : `${x(i)},${yP(p)}`)).filter(Boolean).join(" ");
+    return (
+      <div>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-md" role="img" aria-label={days.map((d, i) => `${label(d.d)}: ${d.lesson_n + d.game_n} questions, ${acc[i]}% right`).join("; ")}>
+          <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
+          {[0, 50, 100].map((p) => <text key={p} x={W - R + 4} y={yP(p) + 3} fontSize={9} fill="currentColor" opacity={0.6}>{p}%</text>)}
+          {days.map((d, i) => (
+            <g key={d.d}>
+              <rect x={x(i) - bw / 2} y={yN(d.lesson_n)} width={bw} height={H - B - yN(d.lesson_n)} rx={3} fill="hsl(var(--primary))" opacity={0.85} />
+              <rect x={x(i) - bw / 2} y={yN(d.lesson_n + d.game_n)} width={bw} height={yN(d.lesson_n) - yN(d.lesson_n + d.game_n)} rx={3} fill="#8b5cf6" opacity={0.85} />
+              <text x={x(i)} y={H - 10} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.7}>{label(d.d)}</text>
+              <text x={x(i)} y={yN(d.lesson_n + d.game_n) - 3} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.8}>{d.lesson_n + d.game_n}</text>
+            </g>
+          ))}
+          {pts && <polyline points={pts} fill="none" stroke="#059669" strokeWidth={2.5} />}
+          {acc.map((p, i) => p == null ? null : <circle key={i} cx={x(i)} cy={yP(p)} r={4} fill="#059669" stroke="hsl(var(--card))" strokeWidth={1.5}><title>{`${label(days[i].d)}: ${p}% right`}</title></circle>)}
+        </svg>
+        <p className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-primary align-middle" aria-hidden />Lesson questions</span>
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-violet-500 align-middle" aria-hidden />Game questions</span>
+          <span><span className="mr-1 inline-block h-0.5 w-3 bg-emerald-600 align-middle" aria-hidden />% right that day</span>
+        </p>
       </div>
     );
   },
 };
 
-/** Each topic is a dot: across is how long a question takes, up is how often it's right. Top left is the goal. */
-function SpeedChart({ rows, audience }: { rows: InsightRow[]; audience: Audience }) {
-  const [hover, setHover] = useState<string | null>(null);
-  if (!rows.length) return <Empty>{you(audience, "Answer 3 questions on a topic to put it on the chart.", "Not enough timed answers yet (3 per topic).")}</Empty>;
-  const W = 320, H = 214, L = 36, B = 28, T = 24, R = 10;
-  const maxS = Math.max(10, ...rows.map((r) => r.secs!)) * 1.1;
-  const x = (s: number) => L + (s / maxS) * (W - L - R), y = (p: number) => T + (1 - p / 100) * (H - T - B);
-  const midS = [...rows.map((r) => r.secs!)].sort((a, b) => a - b)[Math.floor(rows.length / 2)];
-  const fastRight = rows.filter((r) => r.secs! <= midS && (r.pct ?? 0) >= 80);
-  const shown = rows.find((r) => r.key === hover);
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-md" role="img" aria-label={`Speed and accuracy for ${rows.length} topics`}>
-        <rect x={L} y={y(100)} width={x(midS) - L} height={y(80) - y(100)} fill="hsl(var(--primary))" fillOpacity={0.08} />
-        <text x={L + 2} y={T - 8} fontSize={10} fill="currentColor" opacity={0.8}>⚡ fast and right (shaded corner)</text>
-        <line x1={L} y1={y(80)} x2={W - R} y2={y(80)} stroke="currentColor" strokeOpacity={0.2} strokeDasharray="3 3" />
-        <line x1={x(midS)} y1={T} x2={x(midS)} y2={H - B} stroke="currentColor" strokeOpacity={0.2} strokeDasharray="3 3" />
-        <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="currentColor" strokeOpacity={0.4} />
-        <line x1={L} y1={T} x2={L} y2={H - B} stroke="currentColor" strokeOpacity={0.4} />
-        {[0, 50, 100].map((p) => <text key={p} x={L - 4} y={y(p) + 3} fontSize={10} textAnchor="end" fill="currentColor" opacity={0.7}>{p}%</text>)}
-        <text x={L} y={H - 8} fontSize={10} fill="currentColor" opacity={0.7}>0s</text>
-        <text x={W - R} y={H - 8} fontSize={10} textAnchor="end" fill="currentColor" opacity={0.7}>{Math.round(maxS)}s each</text>
-        {rows.map((r) => (
-          <g key={r.key} onMouseEnter={() => setHover(r.key)} onMouseLeave={() => setHover(null)} onClick={() => setHover(hover === r.key ? null : r.key)} style={{ cursor: "pointer" }}>
-            <circle cx={x(r.secs!)} cy={y(r.pct ?? 0)} r={14} fill="transparent" />
-            <circle cx={x(r.secs!)} cy={y(r.pct ?? 0)} r={hover === r.key ? 7 : 5} fill="hsl(var(--primary))" stroke="hsl(var(--card))" strokeWidth={2}>
-              <title>{`${r.title}: ${r.pct}% right, ${r.secs}s each`}</title>
-            </circle>
-          </g>
-        ))}
-      </svg>
-      <p className="min-h-[1.25rem] text-sm" aria-live="polite">{shown ? <><span className="font-medium">{shown.title}</span>: {shown.pct}% right, {shown.secs}s each</> : <span className="text-muted-foreground">{you(audience, "Tap a dot to see the topic.", "Hover or tap a dot.")}</span>}</p>
-      <p className="mt-1 text-sm">{fastRight.length ? <>Fast and right: <span className="font-medium">{fastRight.map((r) => r.title).join(", ")}</span></> : you(audience, "Aim for the top left corner: right, and quick.", "Nothing in the fast-and-right corner yet.")}</p>
-      <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer py-1">See the numbers</summary>
-        <ul>{rows.map((r) => <li key={r.key}>{r.title}: {r.pct}% of {r.answered}, {r.secs}s each</li>)}</ul>
-      </details>
-    </div>
-  );
-}
-
 /** The chart tiles for William, with Send toggles. The counts tile sits at the top of Insights, so it's skipped here. */
-export function ChartsForTutor({ rows, points, name, shares }: { rows: InsightRow[]; points: number; name: string; shares: ReturnType<typeof useShares> }) {
+export function ChartsForTutor({ rows, progress, name, shares }: { rows: InsightRow[]; progress: Progress | null; name: string; shares: ReturnType<typeof useShares> }) {
   const { shared, toggle } = shares;
   const [err, setErr] = useState(false);
   return (
@@ -236,12 +262,12 @@ export function ChartsForTutor({ rows, points, name, shares }: { rows: InsightRo
       <div>
         <h2 className="font-medium">Charts</h2>
         <p className="text-sm text-muted-foreground">Press Send to put a chart in "My data" on {name}'s dashboard; take it back any time. {RULES}</p>
-        {shared && <p className="text-sm">{shared.length ? `On his dashboard: ${TILES.filter((t) => shared.includes(t.key)).map((t) => t.tutor).join(", ")}` : "None sent yet."}</p>}
+        {shared && <p className="text-sm">{TILES.some((t) => shared.includes(t.key)) ? `On his dashboard: ${TILES.filter((t) => shared.includes(t.key)).map((t) => t.tutor).join(", ")}` : "None sent yet."}</p>}
         {err && <p role="alert" className="text-sm text-red-700">That didn't save. Try again.</p>}
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         {TILES.filter((t) => t.key !== "counts").map((t) => (
-          <ChartTile key={t.key} tile={t.key} rows={rows} points={points} audience="tutor" name={name}
+          <ChartTile key={t.key} tile={t.key} rows={rows} progress={progress} audience="tutor" name={name}
             shared={(shared ?? []).includes(t.key)} onToggle={async () => setErr(!(await toggle(t.key)))} />
         ))}
       </div>
@@ -250,14 +276,14 @@ export function ChartsForTutor({ rows, points, name, shares }: { rows: InsightRo
 }
 
 /** "My data" on his dashboard: only the tiles William has sent. Nothing shows until he sends one. */
-export function MyData({ rows, points, shared }: { rows: InsightRow[]; points: number; shared: string[] }) {
+export function MyData({ rows, progress, shared }: { rows: InsightRow[]; progress: Progress | null; shared: string[] }) {
   const tiles = TILES.filter((t) => shared.includes(t.key));
   if (!tiles.length) return null;
   return (
     <section className="mt-6" aria-label="My data">
       <h2 className="mb-2 font-medium">My data</h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        {tiles.map((t) => <ChartTile key={t.key} tile={t.key} rows={rows} points={points} audience="pupil" />)}
+        {tiles.map((t) => <ChartTile key={t.key} tile={t.key} rows={rows} progress={progress} audience="pupil" />)}
       </div>
     </section>
   );

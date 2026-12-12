@@ -8,7 +8,7 @@ import { GameRow, SimGrid } from "./Play";
 import { GameTopics } from "./GameTopics";
 import { Quest } from "./Quest";
 import { buildRows, useTopicStats } from "./Insights";
-import { MyData } from "./Charts";
+import { MyData, useProgress } from "./Charts";
 
 type GameRow = { game: string; correct: boolean };
 type RoundRow = { game: string; score: number };
@@ -42,6 +42,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const [sent, setSent] = useState<string[]>([]);
   const [sims, setSims] = useState<string[]>([]);
   const [shares, setShares] = useState<string[]>([]);
+  const progress = useProgress(shares.length ? uid : null);
 
   // A live lesson William has started: show a big "Join" button. (In preview, his practice runs.)
   useEffect(() => {
@@ -149,7 +150,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
         {lastDone?.homework && <p className="mt-2 text-sm"><span className="font-medium">Before next time:</span> {lastDone.homework}</p>}
       </section>
 
-      {shares.length > 0 && <MyData rows={stats ? buildRows(stats, skills) : []} points={me?.points ?? 0} shared={shares} />}
+      {shares.length > 0 && <MyData rows={stats ? buildRows(stats, skills) : []} progress={progress} shared={shares} />}
 
       {/* To do only appears when there's something to do, so the lesson stays the first thing he sees. */}
       {todo.length > 0 && <section className="mt-6">

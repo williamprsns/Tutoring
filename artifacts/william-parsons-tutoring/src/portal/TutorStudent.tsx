@@ -11,6 +11,8 @@ import { AUTO_RULE, autoStatus, bySubject, fmtDay, fmtWhen, fromLocalInput, PHET
 import { Insights, TopicTile, useTopicStats, YEAR_CLASS } from "./Insights";
 import { games } from "@/data/games";
 import { ARCADE, gameUrl } from "./data";
+import { AttemptsList, useGameAttempts } from "./GameAttempts";
+import { totalPoints, useProgress } from "./Charts";
 import { GameTopics } from "./GameTopics";
 
 type Tab = "plan" | "insights" | "topics" | "work" | "profile";
@@ -32,6 +34,7 @@ export function TutorStudent({ id }: { id: string }) {
   const tab: Tab = fromUrl && ["plan", "insights", "topics", "work", "profile"].includes(fromUrl) ? fromUrl : "plan";
   const setTab = (t: Tab) => navigate(t === "plan" ? `/tutor/${id}` : `/tutor/${id}?tab=${t}`, { replace: true });
   const [student, setStudent] = useState<Full | null>(null);
+  const progress = useProgress(id);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [work, setWork] = useState<Assignment[]>([]);
@@ -80,11 +83,12 @@ export function TutorStudent({ id }: { id: string }) {
   }, [id]);
 
   if (!student) return <Shell back={{ href: "/tutor", label: "Pupils" }}><Loading /></Shell>;
+  const shownPoints = progress ? totalPoints(progress) : student.points;
   const tabs: [Tab, string][] = [["plan", "Plan"], ["insights", "Insights"], ["topics", "Topics"], ["work", "Work"], ["profile", "Profile"]];
   return (
     <Shell title={student.profiles.display_name} back={{ href: "/tutor", label: "Pupils" }}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground" aria-live="polite">{[student.year_group, student.school, (student.goals?.length ? student.goals.join(", ") : student.goal) && `aiming for ${student.goals?.length ? student.goals.join(", ") : student.goal}`, `${student.points} point${student.points === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</p>
+        <p className="text-sm text-muted-foreground" aria-live="polite">{[student.year_group, student.school, (student.goals?.length ? student.goals.join(", ") : student.goal) && `aiming for ${student.goals?.length ? student.goals.join(", ") : student.goal}`, `${shownPoints} point${shownPoints === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</p>
         <Link href={`/tutor/${id}/as`} className={btnGhost}>View as {student.profiles.display_name.split(" ")[0]}</Link>
       </div>
       <div role="tablist" className="mb-4 grid grid-cols-5 border-b border-border sm:flex sm:gap-1">
@@ -878,6 +882,7 @@ function AddOption({ placeholder, onAdd }: { placeholder: string; onAdd: (v: str
 /** The games on his dashboard. Nothing shows for him until William has tried a game and sent it. */
 function SentGames({ studentId }: { studentId: string }) {
   const [sent, setSent] = useState<string[]>([]);
+  const attempts = useGameAttempts(studentId);
   const [err, setErr] = useState<string | null>(null);
   const load = () => supabase.from("student_games").select("game").eq("student_id", studentId)
     .then(({ data }) => setSent(((data as { game: string }[] | null) ?? []).map((g) => g.game)));
@@ -894,7 +899,7 @@ function SentGames({ studentId }: { studentId: string }) {
   return (
     <section className={`${card} mb-4`}>
       <h2 className="font-medium">Games on his dashboard</h2>
-      <p className="mb-2 text-sm text-muted-foreground">Try a game yourself first, then press Send. He only sees the games you've sent.</p>
+      <p className="mb-2 text-sm text-muted-foreground">Try a game yourself first, then press Send. He only sees the games you've sent. Open his attempts to see every go, answer by answer.</p>
       <ul>
         {ARCADE.map((g) => (
           <li key={g.slug} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm first:border-0">
@@ -905,6 +910,7 @@ function SentGames({ studentId }: { studentId: string }) {
                 {sent.includes(g.slug) ? "Sent ✓ (take back)" : "Send to him"}
               </button>
             </span>
+            {attempts && <AttemptsList attempts={attempts[g.slug] ?? []} />}
           </li>
         ))}
       </ul>
