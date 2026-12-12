@@ -227,7 +227,9 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
   // What his screen is doing right now.
   const seen = presence ? now - new Date(presence.seen_at).getTime() : Infinity;
-  const status: { dot: string; text: string; value?: string } = seen > STALE_MS
+  const game = presence && seen <= STALE_MS && presence.tool && (presence.tool as { kind?: string }).kind === "game" ? (presence.tool as unknown as GameState) : null;
+  const status: { dot: string; text: string; value?: string } = game ? { dot: "🎮", text: `${name} is playing ${game.title}` }
+    : seen > STALE_MS
     ? { dot: "🔴", text: `His screen isn't connected${presence ? ` (last seen ${stamp(presence.seen_at)}${presence.page ? `, on ${presence.page}` : ""})` : ""}` }
     : presence!.page !== "live lesson" ? { dot: "🟠", text: `He's on ${presence!.page}, not the lesson` }
     : presence!.question_key !== qkey ? { dot: "🟡", text: "His screen is loading this question" }
@@ -237,6 +239,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
   const panel = (
     <div className="space-y-4">
+      {game && !split && <GameMirror g={game} name={name} />}
       <section className={card} aria-label="Current question">
         <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Version on his screen">
           {VARIANTS.map((x) => {
@@ -399,7 +402,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <section aria-label="His screen" className="rounded-lg border-2 border-dashed border-sky-400 p-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto">
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-sky-800">His screen, live · {status.dot} {presence && seen <= STALE_MS ? presence.page : "not connected"}</p>
-            <PupilScreen w={w} session={session} responses={responses} notes={notes} mirror presence={presence} />
+            {game ? <GameMirror g={game} name={name} /> : <PupilScreen w={w} session={session} responses={responses} notes={notes} mirror presence={presence} />}
           </section>
           {panel}
         </div>
@@ -638,5 +641,47 @@ function GameLive({ studentId, game, since, practice }: { studentId: string; gam
         {[...by].map(([k, t]) => <li key={k}>{topicTitle(k)}: {t.ok}/{t.n}</li>)}
       </ul>
     </div>
+  );
+}
+
+
+/** What the pupil's game sends during a live lesson (see public/games/engine.js, livePing). */
+type GameState = {
+  kind: "game"; slug: string; title: string; emoji: string; phase: "start" | "playing" | "wrong" | "done";
+  goal: number; right: number; score: number; streak: number; clock: string; wrong?: number;
+  topic?: string; q?: string; options?: string[] | null; svg?: string | null; typed?: string;
+  last?: { q: string; given: string; ok: boolean; answer: string } | null;
+};
+
+/** His game, live: progress, the question on his screen, what he's typing, and how the last answer went. */
+function GameMirror({ g, name }: { g: GameState; name: string }) {
+  const pct = Math.min(100, Math.round((g.right / Math.max(1, g.goal)) * 100));
+  return (
+    <section className="rounded-lg border-2 border-violet-300 bg-violet-50/60 p-3" aria-label={`${name}'s game, live`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-violet-900">His game, live</p>
+      <p className="mt-1 text-lg font-semibold"><span aria-hidden>{g.emoji}</span> {g.title}
+        <span className="ml-2 text-sm font-normal text-muted-foreground">{g.phase === "start" ? "on the start screen" : g.phase === "done" ? "finished" : g.phase === "wrong" ? "reading how to do one he got wrong" : "playing"}</span></p>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <span>⏱ {g.clock}</span><span>⭐ {g.score}</span><span>🔥 {g.streak} in a row</span><span>✓ {g.right} of {g.goal}</span>{g.wrong ? <span>✗ {g.wrong} wrong</span> : null}
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-violet-100" role="progressbar" aria-valuenow={g.right} aria-valuemin={0} aria-valuemax={g.goal} aria-label="Right answers towards the finish">
+        <div className="h-full rounded-full bg-violet-600 transition-all" style={{ width: `${pct}%` }} />
+      </div>
+      {g.phase !== "start" && g.phase !== "done" && g.q && (
+        <div className="mt-3 rounded-md border border-border bg-card p-3">
+          {g.topic && <p className="text-xs text-muted-foreground">{g.topic}</p>}
+          {g.svg && <div className="my-2 flex justify-center [&_svg]:max-h-40 [&_svg]:w-auto" dangerouslySetInnerHTML={{ __html: g.svg }} />}
+          <p className="font-medium">{g.q}</p>
+          {g.options ? <p className="mt-1 text-sm text-muted-foreground">Choices: {g.options.join(" · ")}</p>
+            : <p className="mt-1 text-sm">{name} is typing: <span className="font-mono">{g.typed?.trim() ? g.typed : "…"}</span></p>}
+        </div>
+      )}
+      {g.last && (
+        <p className={`mt-2 text-sm ${g.last.ok ? "text-emerald-800" : "text-red-800"}`}>
+          Last answer: {g.last.ok ? "✓" : "✗"} "{g.last.given || "(blank)"}"{g.last.ok ? "" : `, answer ${g.last.answer}`} <span className="text-muted-foreground">({g.last.q})</span>
+        </p>
+      )}
+      {g.phase === "done" && <p className="mt-2 text-sm font-medium">Round over: {g.score} points, {g.right} right. His answers are saved to his topics.</p>}
+    </section>
   );
 }

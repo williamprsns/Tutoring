@@ -72,6 +72,28 @@
       return r.ok;
     } catch { return false; }
   }
+  // During a live lesson, tell William's console what he's doing in the game (live_ping only records
+  // when a live lesson is running, so outside lessons this does nothing and the game just saves answers).
+  let lastPing = 0, pingTimer = null, pingState = null;
+  function livePing(state, now) {
+    const s = session();
+    if (PREVIEW || EMBEDDED || !s) return;
+    pingState = state;
+    const go = () => {
+      lastPing = Date.now(); pingTimer = null;
+      fetch(`${SB_URL}/rest/v1/rpc/live_ping`, {
+        method: "POST",
+        headers: { apikey: SB_KEY, Authorization: `Bearer ${s.access_token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_page: `game: ${pingState.title}`, p_key: null, p_tool: { kind: "game", ...pingState, at: new Date().toISOString() } }),
+        keepalive: true,
+      }).catch(() => {});
+    };
+    if (!livePing.beat) livePing.beat = setInterval(() => { if (pingState && !document.hidden) livePing(pingState, true); }, 5000);
+    if (now || Date.now() - lastPing > 1200) { if (pingTimer) clearTimeout(pingTimer); go(); }
+    else if (!pingTimer) pingTimer = setTimeout(go, 1200 - (Date.now() - lastPing));
+  }
+  const plain = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+
   // Best score for this pupil from their account (any device); falls back to this browser.
   async function accountBest(game) {
     const s = session();
@@ -117,6 +139,7 @@
         <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${span}. Three in a row = bonus points. Get one wrong and the clock stops while you see how to do it.</p>
         <p class="tip" id="best">Your best: <b>${best()}</b></p><button class="main" id="go">Start</button></div>`;
       root.querySelector("#go").onclick = play;
+      livePing({ slug: cfg.set, title: cfg.title, emoji: cfg.emoji, phase: "start", goal: GOAL, right: 0, score: 0, streak: 0, clock: clock(ROUND) }, true);
       accountBest(cfg.set).then((b) => {
         if (b == null) return;
         bestScore = b; bestFromAccount = true;
@@ -138,6 +161,9 @@
         <div class="track" style="background:${cfg.track || "#38bdf8"}"><div class="lane"></div><div class="runner" id="r">${cfg.emoji}</div><div class="finish">${cfg.finishEmoji || "🏁"}</div></div>
         <div class="card" id="c"></div>`;
       const $ = (id) => root.querySelector(id);
+      let phase = "playing", typed = "", last = null;
+      const st = () => ({ slug: cfg.set, title: cfg.title, emoji: cfg.emoji, phase, goal: GOAL, right, score, streak, clock: clock(left), wrong: missed.length,
+        topic: cur ? nice(cur.topic) : "", q: cur ? plain(cur.q) : "", options: cur?.options ?? null, svg: cur?.svg && cur.svg.length < 6000 ? cur.svg : null, typed, last });
       const move = () => { $("#r").style.left = `calc(${Math.min(right / GOAL, 1) * 85}% + 4px)`; };
       move();
       // The clock stops while he reads how to do one he got wrong.
@@ -156,8 +182,10 @@
         } else {
           c.innerHTML = `<span class="qtag">${escH(nice(cur.topic))}</span>${pic}<p class="q">${cur.q}</p><form id="f"><input id="a" autocomplete="off" inputmode="${/[A-Za-z]/.test(cur.answer) ? "text" : "decimal"}" aria-label="Your answer"><button class="main">Go</button></form><div class="tip" id="fb"></div>`;
           const inp = $("#a"); inp.focus();
+          inp.addEventListener("input", () => { typed = inp.value; livePing(st()); });
           $("#f").onsubmit = (e) => { e.preventDefault(); answer(inp.value); };
         }
+        phase = "playing"; typed = ""; livePing(st(), true);
       }
 
       function answer(given) {
@@ -175,6 +203,8 @@
         else { streak = 0; missed.push({ q: cur.q, a: cur.answer, given, tip: cur.tip }); c.className = "card flash-bad"; }
         $("#s").textContent = `⭐ ${score}`; $("#k").textContent = `🔥 ${streak}`;
         move();
+        last = { q: plain(cur.q), given: String(given ?? ""), ok, answer: plain(cur.answer) };
+        if (!ok) { phase = "wrong"; livePing(st(), true); }
         if (right >= GOAL) { score += left * 2; return end(true); }
         if (ok) { setTimeout(next, 250); return; }
         // A mistake is the best moment to learn: stop the clock and show how, until he taps "Got it".
@@ -189,6 +219,7 @@
       function end(won) {
         if (done) return; done = true; paused = false; clearInterval(timer);
         flush();
+        phase = "done"; livePing(st(), true);
         saves.push(post("game_rounds", [{ game: cfg.set, score, right_count: right }]).then((ok) => { if (!ok) saveFailed = true; }));
         // Per-topic summary of this round
         const by = {};
