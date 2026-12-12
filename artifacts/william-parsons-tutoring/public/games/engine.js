@@ -151,8 +151,20 @@
 
     function play() {
       let score = 0, right = 0, streak = 0, left = ROUND, cur = null, done = false, shownAt = 0;
-      let locked = false, paused = false, saveFailed = false, saved = 0;
+      let locked = false, paused = false, saveFailed = false, saved = 0, roundSaved = false;
       const missed = [], log = [], pending = [], saves = [];
+      // Each go is one attempt: its answers carry the attempt's id, so William can see every attempt answer by answer.
+      const roundId = (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random()}`.replace(/[^0-9a-f-]/g, "");
+      const startedAt = Date.now();
+      const saveRound = (finished) => {
+        if (roundSaved || !log.length) return;
+        roundSaved = true;
+        saves.push(post("game_rounds", [{ id: roundId, game: cfg.set, score, right_count: right, finished, answered: log.length, duration_ms: Date.now() - startedAt }])
+          .then((ok) => { if (!ok) saveFailed = true; }));
+      };
+      // Leaving mid-game (back link, closing the tab) still saves what he did.
+      const leave = () => { if (!done) { flush(); saveRound(false); } };
+      window.addEventListener("pagehide", leave);
       const flush = () => {
         const rows = pending.splice(0);
         if (!rows.length) return;
@@ -197,9 +209,9 @@
         $("#c").querySelectorAll("button, input").forEach((el) => { el.disabled = true; });
         const ok = same(given, cur.answer);
         const ms = Math.min(Date.now() - shownAt, 3599999);
-        const row = { game: cfg.set, topic_key: cur.topic, subject: cur.subject, correct: ok, ms };
+        const row = { game: cfg.set, topic_key: cur.topic, subject: cur.subject, correct: ok, ms, round_id: roundId };
         log.push(row); pending.push(row);
-        if (pending.length >= 5) flush();
+        flush(); // every answer is saved straight away
         const c = $("#c");
         if (ok) { right++; streak++; score += 10 + (streak >= 3 ? 5 : 0); c.className = "card flash-good"; }
         else { streak = 0; missed.push({ q: cur.q, a: cur.answer, given, tip: cur.tip }); c.className = "card flash-bad"; }
@@ -221,8 +233,9 @@
       function end(won) {
         if (done) return; done = true; paused = false; clearInterval(timer);
         flush();
+        window.removeEventListener("pagehide", leave);
         phase = "done"; livePing(st(), true);
-        saves.push(post("game_rounds", [{ game: cfg.set, score, right_count: right }]).then((ok) => { if (!ok) saveFailed = true; }));
+        saveRound(true);
         // Per-topic summary of this round
         const by = {};
         for (const x of log) { const t = (by[x.topic_key] = by[x.topic_key] || { n: 0, ok: 0, ms: 0 }); t.n++; if (x.correct) t.ok++; t.ms += x.ms; }
