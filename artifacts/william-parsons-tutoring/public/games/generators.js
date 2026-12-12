@@ -6,6 +6,34 @@
   const shuffle = (xs) => xs.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const isPrime = (n) => { if (n < 2) return false; for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; };
+  const primeFactors = (n) => { const f = []; let m = n; for (let p = 2; m > 1; p++) while (m % p === 0) { f.push(p); m /= p; } return f; };
+  /** The quickest reason a number isn't prime, in his words. */
+  const shortWhy = (n) => n % 2 === 0 ? "even, so ÷ 2" : n % 5 === 0 ? "ends in 5, so ÷ 5"
+    : String(n).split("").reduce((a, d) => a + +d, 0) % 3 === 0 ? `digits add to ${String(n).split("").reduce((a, d) => a + +d, 0)}, so ÷ 3`
+      : n % 7 === 0 ? `${n} = 7 × ${n / 7}` : isPrime(n) ? "prime" : `÷ ${primeFactors(n)[0]}`;
+  const primeWhy = (n) => {
+    const s = String(n).split("").reduce((a, d) => a + +d, 0);
+    const parts = [`Not even, and doesn't end in 0 or 5, so 2 and 5 don't go in.`, `Digits add to ${s}: ${s % 3 === 0 ? `that's in the 3 times table, so 3 goes in. <b>Not prime</b> (${n} = 3 × ${n / 3}).` : "not a multiple of 3, so 3 doesn't go in."}`];
+    if (s % 3 !== 0) parts.push(n % 7 === 0 ? `7 × ${n / 7} = ${n}, so 7 goes in. <b>Not prime.</b>` : `7 doesn't go in either (7 × ${Math.floor(n / 7)} = ${7 * Math.floor(n / 7)}). You only need to test primes up to 7 for numbers under 100, so <b>${n} is prime</b>.`);
+    return parts.join(" ");
+  };
+  /** Factor tree steps: split off the smallest prime each time. */
+  const treeSteps = (n) => { const out = []; let m = n; while (!isPrime(m)) { const p = primeFactors(m)[0]; out.push({ from: m, p, rest: m / p }); m = m / p; } return out; };
+  /** A factor tree picture: primes circled in green down the left, the rest carrying on down the right. hideRest hides one number. */
+  const treeSvg = (n, hideRest = -1) => {
+    const steps = treeSteps(n); const H = 46 * steps.length + 50, W = 60 + 44 * steps.length + 70;
+    let g = "", x = 40, y = 24;
+    const node = (cx, cy, txt, prime) => `<circle cx="${cx}" cy="${cy}" r="16" fill="${prime ? "#dcfce7" : "#fff"}" stroke="${prime ? "#15803d" : "#2f4a6b"}" stroke-width="2.5"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" font-weight="bold">${txt}</text>`;
+    g += node(x, y, n, false);
+    steps.forEach((st, i) => {
+      const ly = y + 46, lx = x - 22, rx = x + 44;
+      g += `<line x1="${x}" y1="${y + 16}" x2="${lx}" y2="${ly - 16}" stroke="#2f4a6b" stroke-width="2"/><line x1="${x}" y1="${y + 16}" x2="${rx}" y2="${ly - 16}" stroke="#2f4a6b" stroke-width="2"/>`;
+      g += node(lx, ly, st.p, true) + node(rx, ly, i === hideRest ? "?" : st.rest, i !== hideRest && isPrime(st.rest));
+      x = rx; y = ly;
+    });
+    return svgWrap(g, `0 0 ${Math.max(W, 160)} ${H}`, `factor tree of ${n}`).replace("max-height:170px", `max-height:${Math.min(60 * steps.length + 60, 300)}px`);
+  };
+
   const choice = (q, answer, wrong, tip) => ({ q, answer: String(answer), options: shuffle([String(answer), ...wrong.map(String)]).slice(0, 4), tip });
   const uniq = (ans, ws) => [...new Set(ws.map(String))].filter((w) => w !== String(ans)).slice(0, 3);
   const fmt1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
@@ -97,6 +125,41 @@
     isPrimeQ() { const n = r(2, 99); return choice(`Is ${n} prime?`, isPrime(n) ? "prime" : "not prime", [isPrime(n) ? "not prime" : "prime"], "A prime has exactly two factors: 1 and itself."); },
     hcf() { const k = pick([2, 3, 4, 5, 6, 8, 9, 12]); const a = k * r(1, 9), b = k * r(1, 9); if (a === b) return G.hcf(); return { q: `Highest common factor of ${a} and ${b}?`, answer: String(gcd(a, b)), tip: "List the factors of the smaller one; find the biggest that also divides the other." }; },
     lcm() { const a = r(2, 12), b = r(2, 12); if (a === b) return G.lcm(); return { q: `Lowest common multiple of ${a} and ${b}?`, answer: String((a * b) / gcd(a, b)), tip: "Count up in the bigger number until the smaller one divides it." }; },
+    // Is it prime? The method he needs: only test the primes 2, 3, 5, 7 (for numbers under 100).
+    primeCheck() {
+      let n; do { n = r(51, 99); } while (n % 2 === 0 || n % 5 === 0);
+      return choice(`Is ${n} prime?`, isPrime(n) ? "prime" : "not prime", [isPrime(n) ? "not prime" : "prime"], primeWhy(n));
+    },
+    countPrimes() {
+      const a = pick([20, 30, 40, 50, 60, 70, 80, 90]), b = a + 10;
+      const list = []; for (let k = a + 1; k < b; k++) if (isPrime(k)) list.push(k);
+      const lines = []; for (let k = a + 1; k < b; k++) lines.push(`${k}: ${isPrime(k) ? "<b>prime</b>" : shortWhy(k)}`);
+      return { q: `How many prime numbers are there between ${a} and ${b}?`, answer: String(list.length),
+        tip: `Cross out the evens and anything ending in 5 first, then test the rest with 3 (add the digits) and 7.<br>${lines.join("<br>")}<br>So there ${list.length === 1 ? "is 1" : `are ${list.length}`}: ${list.join(", ") || "none"}.` };
+    },
+    whichDivides() {
+      const p = pick([3, 7, 7, 7]); let n; do { n = p * r(7, 33); } while (n > 99 || n % 2 === 0 || n % 5 === 0 || (p === 7 ? n % 3 === 0 : n % 7 === 0));
+      return choice(`Which prime number goes into ${n}?`, p, [2, 3, 5, 7].filter((x) => x !== p), `${shortWhy(n)}. You only ever need to test primes: if 9 went in, 3 would too.`);
+    },
+    factorTree() {
+      const n = pick([12, 18, 20, 24, 28, 30, 36, 40, 42, 45, 48, 50, 54, 56, 60, 63, 66, 70, 72, 75, 80, 84, 90, 96]);
+      const f = primeFactors(n), right = f.join(" × ");
+      const wrong = new Set();
+      const split = n / f[0];
+      if (!isPrime(split)) wrong.add(`${f[0]} × ${split}`);
+      if (f.length > 2) wrong.add(f.slice(1).join(" × "));
+      wrong.add([...f, 1].join(" × "));
+      if (f.length >= 2) wrong.add([...f.slice(0, -2), f[f.length - 2] * f[f.length - 1]].join(" × "));
+      wrong.add([...f.slice(0, -1), f[f.length - 1] + 2].join(" × "));
+      return { ...choice(`Write ${n} as a product of prime numbers.`, right, [...wrong].filter((w) => w !== right).slice(0, 3),
+        `Split off the smallest prime each time until every branch is prime:<br>${treeSvg(n)}${n} = ${right}`) };
+    },
+    treeMissing() {
+      const n = pick([24, 30, 36, 40, 42, 60, 72, 84, 90]);
+      const steps = treeSteps(n); const k = r(0, steps.length - 1); const hide = steps[k].rest;
+      return { q: `What number is missing from this factor tree of ${n}?`, svg: treeSvg(n, k), answer: String(hide),
+        tip: `${steps[k].from} = ${steps[k].p} × ${steps[k].rest}, so the missing number is ${steps[k].from} ÷ ${steps[k].p} = ${hide}.` };
+    },
     nextPrime() { let n = r(10, 90), p = n + 1; while (!isPrime(p)) p++; return { q: `What is the first prime number after ${n}?`, answer: String(p), tip: "Check each number: does 2, 3, 5 or 7 divide it?" }; },
     squareNum() { const n = r(2, 15); return { q: `What is ${n}²?`, answer: String(n * n), tip: "Squared means times itself." }; },
 
@@ -142,7 +205,7 @@
     polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
     resultant: "science.forces", balanced: "science.forces", weight: "science.weight",
     fractionOf: "maths.fractions-of", equivFrac: "maths.equivalent", fdp: "maths.fdp", percentOf: "maths.percentages", biggest: "maths.ordering",
-    isPrimeQ: "maths.primes", nextPrime: "maths.primes", hcf: "maths.hcf-lcm", lcm: "maths.hcf-lcm", squareNum: "maths.powers",
+    isPrimeQ: "maths.primes", nextPrime: "maths.primes", primeCheck: "maths.primes", countPrimes: "maths.primes", whichDivides: "maths.primes", factorTree: "maths.primes", treeMissing: "maths.primes", hcf: "maths.hcf-lcm", lcm: "maths.hcf-lcm", squareNum: "maths.powers",
     eqAdd: "maths.algebra-one", eqMul: "maths.algebra-one", checkSub: "maths.algebra-one", eqTwoStep: "maths.algebra-two", thinkNumber: "maths.algebra-two",
     seqArith: "maths.sequences", seqGeo: "maths.sequences", seqSquares: "maths.sequences", seqFib: "maths.sequences", code: "reasoning.codes",
     thunder: "science.sound", soundFacts: "science.sound", frequency: "science.sound",
@@ -161,7 +224,7 @@
     "polygon-hunter": ["polygonName", "triangleType", "missingAngle", "rectArea", "lShapeArea", "perimeter", "regular"],
     "hockey-forces": ["resultant", "weight", "balanced"],
     "fraction-cricket": ["fractionOf", "equivFrac", "fdp", "percentOf", "biggest"],
-    "prime-time": ["isPrimeQ", "hcf", "lcm", "nextPrime", "squareNum"],
+    "prime-time": ["primeCheck", "countPrimes", "whichDivides", "factorTree", "treeMissing", "isPrimeQ", "hcf", "lcm", "nextPrime", "squareNum"],
     "balance-scales": ["eqAdd", "eqMul", "eqTwoStep", "thinkNumber", "checkSub"],
     "pattern-breaker": ["seqArith", "seqGeo", "seqSquares", "seqFib", "code"],
     "pitch-perfect": ["thunder", "soundFacts", "frequency", "soundFacts"],
