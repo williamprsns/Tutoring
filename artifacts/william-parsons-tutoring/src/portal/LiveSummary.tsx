@@ -7,6 +7,7 @@ import type { Question } from "./types";
 import { topicByKey } from "./data";
 import { Maths } from "./Maths";
 import { clock, stamp, VARIANT_LABEL, versionOf } from "./live";
+import { ReportButton } from "./LessonReport";
 
 type Row = { qid: string; n: number; subject: string; rag: LiveMark["rag"]; keys: string[] };
 const RAG_CHIP: Record<string, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
@@ -120,6 +121,7 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={btnGhost} aria-pressed={filter === "attention"} onClick={() => setFilter(filter === "all" ? "attention" : "all")}>{filter === "all" ? "Only what needs work" : "Show everything"}</button>
         <button type="button" className={btnGhost} onClick={async () => { await navigator.clipboard.writeText(asText()); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? "Copied ✓" : "Copy as text"}</button>
+        <ReportButton studentId={studentId} s={s} w={w} log={log} notes={notes} />
         <button type="button" className={btnGhost} onClick={() => window.print()}>Print</button>
         <Link href={`/tutor/${studentId}/live/${w.id}`} className={btnGhost}>Back to the live console</Link>
         {s.practice && (
