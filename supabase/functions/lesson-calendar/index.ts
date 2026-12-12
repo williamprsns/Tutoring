@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
 
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   if (!(await isTutor(req))) return json({ error: "Only the tutor can do this." }, 403);
-  const { action, lesson_id } = await req.json().catch(() => ({}));
+  const { action, lesson_id, also } = await req.json().catch(() => ({}));
 
   if (action === "status") {
     try { await accessToken(db); return json({ connected: true }); } catch { return json({ connected: false }); }
@@ -116,7 +116,11 @@ Deno.serve(async (req) => {
       let existing: Record<string, unknown> | null = null;
       if (lesson.calendar_event_id) existing = await google(token, `${CAL}/${lesson.calendar_event_id}`, "GET").catch(() => null);
       const hasMeet = !!(existing as { hangoutLink?: string } | null)?.hangoutLink;
-      if (online && !hasMeet) event.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
+      // If the lesson already names a different Meet room (e.g. one the family were invited to elsewhere), point the event at it.
+      const want = online ? /meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec(lesson.meet_url ?? "")?.[1] : undefined;
+      const have = /meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})/.exec((existing as { hangoutLink?: string } | null)?.hangoutLink ?? "")?.[1];
+      if (want && want !== have) event.conferenceData = { conferenceId: want, conferenceSolution: { key: { type: "hangoutsMeet" } }, entryPoints: [{ entryPointType: "video", uri: `https://meet.google.com/${want}`, label: `meet.google.com/${want}` }] };
+      else if (online && !hasMeet) event.conferenceData = { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: "hangoutsMeet" } } };
       if (!online && hasMeet) event.conferenceData = null;
       const saved = existing && (existing as { status?: string }).status !== "cancelled"
         ? await google(token, `${CAL}/${lesson.calendar_event_id}?conferenceDataVersion=1&sendUpdates=all`, "PATCH", event)
@@ -133,6 +137,9 @@ Deno.serve(async (req) => {
       const ev = await google(token, `${CAL}/${lesson.calendar_event_id}`, "GET");
       const attendees = ((ev.attendees as { email: string }[] | undefined) ?? []).filter((a) => a.email.toLowerCase() !== st.parent_email!.toLowerCase());
       attendees.push({ email: st.parent_email });
+      // Optional extra guests (e.g. William's own other calendar), never duplicated.
+      for (const e of (Array.isArray(also) ? also : []).filter((x: unknown): x is string => typeof x === "string" && /^[^@\s]+@[^@\s]+$/.test(x)))
+        if (!attendees.some((a) => a.email.toLowerCase() === e.toLowerCase())) attendees.push({ email: e });
       await google(token, `${CAL}/${lesson.calendar_event_id}?sendUpdates=all`, "PATCH", { attendees });
       const at = new Date().toISOString();
       await db.from("lessons").update({ invited_at: at, invited_email: st.parent_email }).eq("id", lesson.id);
