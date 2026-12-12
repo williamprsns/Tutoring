@@ -53,3 +53,12 @@ Searched the portal for names, dates, counts and fixed wording. Most mentions of
 2. Insights told him to "do the check-up first", which is one specific old assignment. Now: "A few games or a live lesson will fill this in."
 3. The add-a-pupil form took the year as free text while Profile uses a Year 4 to 13 dropdown; now both use the dropdown, so the header line and filters always see "Year 5" written the same way.
 4. The header line now lists every aim from Profile (it showed only the first) and says "1 point" rather than "1 points".
+
+## 10. UI review and polish (small changes only)
+Reviewed every tutor page at 390px and 1440px (pupils list, Plan, Insights, Topics, Work, Profile, live console, lesson summary, question bank). What already works: clear tabs, consistent cards and buttons, everything keyboard reachable with 44px targets. Changed:
+1. Header links "Pupils · Question bank" on every tutor page. Why: the bank was only reachable from the pupils list, so from a pupil or the live console you had to go back first. The current page is marked.
+2. Plan on a phone: the lesson card's buttons (Join Meet, Topics, Edit) now sit on their own row under the title, so the title and "Join Meet" no longer wrap into narrow columns.
+3. Live console: the Start button says "Start practice run" when Practice run is ticked, so you can't think you're starting the real lesson.
+4. Live console: "From the library" is grouped into "Your visuals" and "PhET simulations" instead of one list of 82.
+5. "Remove its data" on Lessons done has a proper tap height (it was a tiny link).
+Left alone on purpose: anything bigger (layout of the console, Plan intro text), per your "no major redesigns".

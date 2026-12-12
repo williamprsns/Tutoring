@@ -156,7 +156,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
     return (
       <Shell title={`Live: ${w.title}`} back={back}>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} onClick={() => void start(practiceRun)}>Start live lesson with {name}</button>
+          <button type="button" className={btn} onClick={() => void start(practiceRun)}>{practiceRun ? "Start practice run" : `Start live lesson with ${name}`}</button>
           <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={practiceRun} onChange={(e) => setPracticeRun(e.target.checked)} />Practice run</label>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions.{practiceRun ? ` Practice run: you answer as ${name} in "View as ${name}" (second tab, press Join). It's labelled "Practice run" in his Work tab, counts like a real lesson, and you can remove its data there.` : ""}</p>
@@ -417,7 +417,8 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
         <label className="text-sm">From the library
           <select className={`${input} w-auto`} value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Choose a visual…</option>
-            {library.map((v) => <option key={v.id} value={v.id}>{v.title} ({v.kind})</option>)}
+            <optgroup label="Your visuals">{library.filter((v) => v.kind !== "phet").map((v) => <option key={v.id} value={v.id}>{v.title}</option>)}</optgroup>
+            <optgroup label="PhET simulations">{library.filter((v) => v.kind === "phet").map((v) => <option key={v.id} value={v.id}>{v.title.replace(/^PhET:\s*/, "")}</option>)}</optgroup>
           </select>
         </label>
         <button type="button" className={btnGhost} disabled={!pick} onClick={() => { const v = library.find((x) => x.id === pick); if (v) show(v); }}>Show him</button>

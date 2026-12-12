@@ -160,13 +160,13 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
   }
   return (
     <div className={`${card} ${highlight ? "border-primary" : ""} ${lesson.status === "cancelled" ? "opacity-60" : ""}`}>
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="font-medium">{/^lesson\b/i.test(lesson.title) ? "" : `${n}. `}{lesson.title}{lesson.status === "cancelled" ? " (cancelled)" : lesson.status === "done" ? " ✓" : ""}</p>
           <p className="text-sm text-muted-foreground">{fmtWhen(lesson.starts_at)}{lesson.notified_at ? " · email sent" : ""}{lesson.reminded_at ? " · reminder sent" : ""}</p>
         </div>
-        <span className="flex gap-1">
-          {lesson.meet_url && <a href={lesson.meet_url} target="_blank" rel="noopener noreferrer" className={`${btn} !no-underline`}>Join Meet</a>}
+        <span className="flex shrink-0 flex-wrap gap-1">
+          {lesson.meet_url && <a href={lesson.meet_url} target="_blank" rel="noopener noreferrer" className={`${btn} whitespace-nowrap !no-underline`}>Join Meet</a>}
           <button type="button" className={btnGhost} onClick={() => setPicking(!picking)} aria-expanded={picking}>{picking ? "Done" : "Topics"}</button>
           <button type="button" className={btnGhost} onClick={onEdit}>Edit</button>
         </span>
@@ -959,7 +959,7 @@ function LiveLessons({ studentId }: { studentId: string }) {
                     <span className="block text-xs text-muted-foreground">{when(r.created_at)}</span>
                     <span className="mt-2 block text-sm text-foreground">{sc ? `${sc.right} right of ${sc.total} answered` : "No answers yet"}</span>
                   </Link>
-                  <button type="button" className="mt-2 self-start text-xs text-red-700 underline" onClick={() => setConfirm(r)}>Remove its data</button>
+                  <button type="button" className="mt-1 min-h-[40px] self-start text-xs text-red-700 underline" onClick={() => setConfirm(r)}>Remove its data</button>
                 </div>
               </li>
             );

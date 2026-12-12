@@ -70,9 +70,18 @@ export function Shell({ title, children, back, wide = false }: { title?: string;
       <header className="border-b border-border">
         <div className={`mx-auto flex ${wide ? "max-w-[1500px]" : "max-w-4xl"} items-center justify-between gap-3 px-4 py-3`}>
           <Link href="/" className="font-medium text-primary">Tutoring</Link>
+          {profile?.role === "tutor" && (
+            <nav aria-label="Main" className="mr-auto flex items-center gap-1 text-sm">
+              {([["/tutor", "Pupils"], ["/tutor/questions", "Question bank"]] as const).map(([href, l]) => {
+                const here = href === "/tutor" ? loc === "/tutor" : loc.startsWith(href);
+                return <Link key={href} href={href} aria-current={here ? "page" : undefined}
+                  className={`inline-flex min-h-[44px] items-center rounded-md px-2 ${here ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{l}</Link>;
+              })}
+            </nav>
+          )}
           {profile && (
             <div className="flex items-center gap-3 text-sm text-muted-foreground">
-              <span>{profile.display_name}</span>
+              <span className="hidden sm:inline">{profile.display_name}</span>
               <button type="button" className="min-h-[44px] px-2 underline" onClick={() => supabase.auth.signOut()}>Sign out</button>
             </div>
           )}
