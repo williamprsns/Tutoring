@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { supabase } from "./supabase";
 import type { Assignment, Attempt, Lesson, Skill, Student } from "./types";
 import { card, Loading, Shell, useAuth } from "./ui";
-import { ARCADE, fmtDay, fmtWhen, gameUrl } from "./data";
+import { ARCADE, fmtDay, fmtWhen, gameUrl, PHET, phetUrl } from "./data";
 import { GameTopics } from "./GameTopics";
 import { Quest } from "./Quest";
 import { buildRows, useTopicStats } from "./Insights";
@@ -39,6 +39,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const { stats } = useTopicStats(uid ?? "");
   const [liveNow, setLiveNow] = useState(false);
   const [sent, setSent] = useState<string[]>([]);
+  const [sims, setSims] = useState<string[]>([]);
   const [shares, setShares] = useState<string[]>([]);
 
   // A live lesson William has started: show a big "Join" button. (In preview, his practice runs.)
@@ -56,6 +57,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     if (!profile) return;
     supabase.from("student_games").select("game").eq("student_id", profile.id).order("pushed_at")
       .then(({ data }) => setSent(((data as { game: string }[] | null) ?? []).map((g) => g.game)));
+    supabase.from("student_sims").select("sim").eq("student_id", profile.id).order("pushed_at")
+      .then(({ data }) => setSims(((data as { sim: string }[] | null) ?? []).map((r) => r.sim)));
     supabase.from("insight_shares").select("tile").eq("student_id", profile.id)
       .then(({ data }) => setShares(((data as { tile: string }[] | null) ?? []).map((r) => r.tile)));
     if (preview) supabase.from("profiles").select("display_name").eq("id", profile.id).maybeSingle().then(({ data }) => setPupilName(data?.display_name ?? ""));
@@ -199,6 +202,24 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
                 </li>
               );
             })}
+          </ul>
+        </section>
+      )}
+
+      {sims.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-1 font-medium">Simulations from William</h2>
+          <p className="mb-2 text-sm text-muted-foreground">Have a play: change things and see what happens. They open in a new tab.</p>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {PHET.filter((x) => sims.includes(x.slug)).map((x) => (
+              <li key={x.slug}>
+                <a href={phetUrl(x.slug)} target="_blank" rel="noopener noreferrer" className={`${card} block h-full !no-underline hover:border-ring`}>
+                  <span className="block text-2xl" aria-hidden>{x.subject === "maths" ? "🧮" : "🧪"}</span>
+                  <span className="block font-medium text-foreground">{x.title}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">{x.subject === "maths" ? "Maths" : "Science"} simulation</span>
+                </a>
+              </li>
+            ))}
           </ul>
         </section>
       )}

@@ -96,7 +96,7 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
       {tab === "insights" && <Insights studentId={id} skills={skills} points={student.points} name={student.profiles.display_name.split(" ")[0]} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
-      {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><VisualsLibrary /></>}
+      {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><SentSims studentId={id} /><VisualsLibrary /></>}
       {tab === "profile" && <ProfileTab student={student} reload={reloadStudent} />}
     </Shell>
   );
@@ -908,6 +908,49 @@ function SentGames({ studentId }: { studentId: string }) {
           </li>
         ))}
       </ul>
+      <ErrorNote text={err} />
+    </section>
+  );
+}
+
+/** PhET simulations on his dashboard, sent the same way as games. */
+function SentSims({ studentId }: { studentId: string }) {
+  const [sent, setSent] = useState<string[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const load = () => supabase.from("student_sims").select("sim").eq("student_id", studentId)
+    .then(({ data }) => setSent(((data as { sim: string }[] | null) ?? []).map((r) => r.sim)));
+  useEffect(() => { void load(); }, [studentId]);
+  async function toggle(slug: string) {
+    const on = sent.includes(slug);
+    setSent(on ? sent.filter((x) => x !== slug) : [...sent, slug]);
+    const { error } = on
+      ? await supabase.from("student_sims").delete().eq("student_id", studentId).eq("sim", slug)
+      : await supabase.from("student_sims").insert({ student_id: studentId, sim: slug });
+    setErr(error ? "That didn't save. Try again." : null);
+    void load();
+  }
+  return (
+    <section className={`${card} mb-4`} aria-label="Simulations on his dashboard">
+      <h2 className="font-medium">Simulations on his dashboard</h2>
+      <p className="mb-2 text-sm text-muted-foreground">PhET simulations from the University of Colorado. Try one yourself first, then press Send. He only sees the ones you've sent.</p>
+      {(["maths", "science"] as const).map((subj) => (
+        <div key={subj}>
+          <h3 className="mt-3 text-sm font-medium capitalize text-muted-foreground">{subj}</h3>
+          <ul>
+            {PHET.filter((x) => x.subject === subj).map((x) => (
+              <li key={x.slug} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2 text-sm first:border-0">
+                <span className="min-w-0 flex-1"><span aria-hidden>{subj === "maths" ? "🧮" : "🧪"}</span> {x.title}</span>
+                <span className="flex gap-2">
+                  <a href={phetUrl(x.slug)} target="_blank" rel="noopener noreferrer" className={btnGhost}>Try it</a>
+                  <button type="button" className={sent.includes(x.slug) ? btnGhost : btn} aria-pressed={sent.includes(x.slug)} onClick={() => void toggle(x.slug)}>
+                    {sent.includes(x.slug) ? "Sent ✓ (take back)" : "Send to him"}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       <ErrorNote text={err} />
     </section>
   );
