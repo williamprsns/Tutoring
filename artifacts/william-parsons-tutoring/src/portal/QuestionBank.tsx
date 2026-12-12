@@ -303,7 +303,7 @@ export function QuestionForm({ question, sources, visuals, links, onCancel, onSa
             {!vMatches.length && <li className="px-3 py-2 text-sm text-muted-foreground">No visual matches. Add one in the live console's "Add a custom visual".</li>}
           </ul>
         )}
-        {shown && <div className="mt-2 rounded-md border border-border p-2"><Visual kind={shown.kind} params={shown.params} title={shown.title} reveal readOnly /></div>}
+        {shown && <div className="mt-2 rounded-md border border-border p-2"><Visual key={shown.id} kind={shown.kind} params={shown.params} title={shown.title} reveal tunable /></div>}
       </fieldset>
 
       <fieldset>

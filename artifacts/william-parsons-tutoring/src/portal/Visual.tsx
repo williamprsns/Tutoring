@@ -26,6 +26,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "numberline", label: "Number line", fields: [{ key: "start", label: "From", kind: "number" }, { key: "end", label: "To", kind: "number" }, { key: "step", label: "Step", kind: "number" }, { key: "marks", label: "Points to mark (comma separated)", kind: "list" }] },
   { kind: "placevalue", label: "Place-value grid (column adding)", fields: [{ key: "numbers", label: "Numbers (comma separated)", kind: "list" }] },
   { kind: "bar", label: "Bar model (fractions, ratio)", fields: [{ key: "parts", label: "Equal boxes", kind: "number" }, { key: "shaded", label: "Shaded boxes", kind: "number" }, { key: "total", label: "Whole bar is (blank if unknown)", kind: "number" }, { key: "shadedValue", label: "Shaded part is (blank if unknown)", kind: "number" }] },
+  { kind: "triangle", label: "Triangle angles (drawn to scale, third angle hidden)", fields: [{ key: "a", label: "Angle at the left (°)", kind: "number" }, { key: "b", label: "Angle at the right (°)", kind: "number" }] },
   { kind: "split", label: "Bar split into parts (angles, totals)", fields: [{ key: "total", label: "Total", kind: "number" }, { key: "parts", label: "Parts, ? for the unknown (comma separated)", kind: "list" }] },
   { kind: "machine", label: "Function machine (run it backwards)", fields: [{ key: "input", label: "Input", kind: "text" }, { key: "steps", label: "Steps, like × 2, + 7 (comma separated)", kind: "list" }, { key: "output", label: "Output", kind: "text" }] },
   { kind: "venn", label: "Factor Venn diagram (HCF, simplifying)", fields: [{ key: "a", label: "First number", kind: "number" }, { key: "b", label: "Second number", kind: "number" }] },
@@ -41,15 +42,80 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
 
-export function Visual({ kind, params: p, reveal = false, title, onTool, tool, readOnly = false }: {
+/** Kinds whose numbers he can change himself during a lesson (everything drawn from numbers). */
+const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["flow", "note", "factortree"].includes(k)));
+const TEXT_LISTS = new Set(["items", "lines", "numbers", "steps"]);
+
+/** The editable fields of a visual, as text, from its params. */
+export function fieldsFromParams(kind: string, params: P): Record<string, string> {
+  const spec = VISUAL_KINDS.find((k) => k.kind === kind);
+  if (!spec) return {};
+  return Object.fromEntries(spec.fields.map((f) => {
+    const v = params[f.key];
+    return [f.key, v == null ? "" : Array.isArray(v) ? v.map((x) => (typeof x === "object" ? (x as { at?: unknown }).at : x)).join(", ") : String(v)];
+  }));
+}
+/** Turn typed fields back into params (numbers where it's a number field). Keeps any params the form doesn't cover. */
+export function paramsFromFields(kind: string, vals: Record<string, string>, base: P = {}): P {
+  const spec = VISUAL_KINDS.find((k) => k.kind === kind);
+  if (!spec) return base;
+  const out: P = { ...base };
+  for (const f of spec.fields) {
+    const raw = (vals[f.key] ?? "").trim();
+    if (raw === "") { delete out[f.key]; continue; }
+    if (f.kind === "number") { const n = Number(raw); if (!Number.isNaN(n)) out[f.key] = n; }
+    else if (f.kind === "list") out[f.key] = raw.split(",").map((x) => x.trim()).filter(Boolean).map((x) => (!TEXT_LISTS.has(f.key) && !Number.isNaN(Number(x)) ? Number(x) : x));
+    else out[f.key] = raw;
+  }
+  return out;
+}
+
+export function Visual({ kind, params: p, reveal = false, title, onTool, tool, readOnly = false, tunable = false }: {
   kind: string; params: P; reveal?: boolean; title?: string;
-  /** Factor tree: called with its state as he fills it in. */ onTool?: (t: Record<string, unknown>) => void;
-  /** Factor tree state to show (the tutor's mirror). */ tool?: Record<string, unknown> | null; readOnly?: boolean;
+  /** Factor tree and changed numbers: called with its state as he uses it. */ onTool?: (t: Record<string, unknown>) => void;
+  /** State to show (the tutor's mirror of his screen). */ tool?: Record<string, unknown> | null; readOnly?: boolean;
+  /** Show "Change the numbers", so one visual works for any question with the same idea. */ tunable?: boolean;
 }) {
+  const [own, setOwn] = useState<P | null>(null);
+  const [open, setOpen] = useState(false);
+  const [vals, setVals] = useState<Record<string, string>>({});
+  // A new visual on his screen starts from William's numbers again.
+  const sig = `${kind}:${JSON.stringify(p)}`;
+  useEffect(() => { setOwn(null); setOpen(false); }, [sig]);
+  const mirrored = readOnly && tool && tool.kind === "tune" && tool.base === kind ? (tool.params as P) : null;
+  const params = mirrored ?? own ?? p;
+  const canTune = tunable && !readOnly && TUNABLE.has(kind);
+  const spec = VISUAL_KINDS.find((k) => k.kind === kind);
+  function change(next: Record<string, string>) {
+    setVals(next);
+    const np = paramsFromFields(kind, next, p);
+    setOwn(np);
+    onTool?.({ kind: "tune", base: kind, params: np });
+  }
   return (
     <figure className="my-3 rounded-md border border-sky-300 bg-sky-50/60 p-3 text-foreground" aria-label={title ?? "Visual"}>
-      {title && <figcaption className="mb-2 text-sm font-medium text-sky-900">🔍 {title}</figcaption>}
-      <Body kind={kind} p={p} r={reveal} onTool={onTool} tool={tool} readOnly={readOnly} />
+      {(title || canTune) && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          {title ? <figcaption className="text-sm font-medium text-sky-900">🔍 {title}</figcaption> : <span />}
+          {canTune && spec && (
+            <button type="button" className="min-h-[36px] rounded-md border border-sky-400 bg-card px-3 text-sm text-sky-900" aria-expanded={open}
+              onClick={() => { if (!open) setVals(fieldsFromParams(kind, params)); setOpen(!open); }}>{open ? "Done" : "✏️ Change the numbers"}</button>
+          )}
+        </div>
+      )}
+      {mirrored && <p className="mb-2 text-xs text-sky-900">He changed the numbers: {Object.entries(fieldsFromParams(kind, mirrored)).filter(([, v]) => v).map(([k, v]) => `${spec?.fields.find((f) => f.key === k)?.label ?? k} ${v}`).join(" · ")}</p>}
+      {open && spec && (
+        <div className="mb-3 grid gap-2 rounded-md border border-sky-200 bg-card p-2 sm:grid-cols-2">
+          {spec.fields.map((f) => (
+            <label key={f.key} className="text-sm">{f.label}
+              <input className="mt-1 block min-h-[44px] w-full rounded-md border border-input bg-card px-3 text-base" inputMode={f.kind === "number" ? "decimal" : "text"}
+                value={vals[f.key] ?? ""} onChange={(e) => change({ ...vals, [f.key]: e.target.value })} />
+            </label>
+          ))}
+          {own && <button type="button" className="min-h-[36px] justify-self-start text-sm underline" onClick={() => { setOwn(null); setVals(fieldsFromParams(kind, p)); onTool?.({ kind: "tune", base: kind, params: p }); }}>Back to the first numbers</button>}
+        </div>
+      )}
+      <Body kind={kind} p={params} r={reveal} onTool={onTool} tool={tool} readOnly={readOnly} />
     </figure>
   );
 }
@@ -88,6 +154,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       );
     }
     case "numberline": return <NumberLine p={p} r={r} />;
+    case "triangle": return <Triangle a={num(p.a, 60)} b={num(p.b, 60)} r={r} />;
     case "placevalue": {
       const nums = arr<string>(p.numbers).map(str);
       const ints = Math.max(...nums.map((n) => n.split(".")[0].length), 2);
@@ -264,7 +331,10 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       const slug = str(p.slug).replace(/[^a-z0-9-]/g, "");
       return (
         <div>
-          <iframe title={`PhET simulation: ${slug}`} src={phetUrl(slug)} className="h-[420px] w-full rounded-md border border-sky-200 bg-white" allow="fullscreen" loading="lazy" />
+          <div className="relative w-full overflow-hidden rounded-md border border-sky-200 bg-white" style={{ aspectRatio: "16 / 10", minHeight: 320 }}>
+            <iframe title={`PhET simulation: ${slug}`} src={phetUrl(slug)} className="absolute inset-0 h-full w-full" allow="fullscreen" allowFullScreen />
+          </div>
+          <a href={phetUrl(slug)} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex min-h-[36px] items-center text-sm text-sky-900 underline">Open it full screen in a new tab</a>
           <p className="mt-1 text-xs text-sky-900/80">PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)</p>
         </div>
       );
@@ -275,6 +345,34 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       return <ul className="space-y-1">{(lines.length ? lines : [str(p.text)]).map((l, i) => <li key={i} className="text-lg"><Maths text={l} /></li>)}</ul>;
     }
   }
+}
+
+/** A triangle drawn to scale from two angles; the third shows as "?" until the working is shown. Angles always add to 180°. */
+function Triangle({ a, b, r }: { a: number; b: number; r: boolean }) {
+  const ok = a > 0 && b > 0 && a + b < 180;
+  const c = 180 - a - b;
+  if (!ok) return <p className="text-lg">Two angles of a triangle must add to less than 180°. {a}° + {b}° = {a + b}°.</p>;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  // Base from (0,0) to (1,0); the top from the left angle and the law of sines.
+  const side = Math.sin(rad(b)) / Math.sin(rad(c));
+  const top = { x: side * Math.cos(rad(a)), y: side * Math.sin(rad(a)) };
+  const xs = [0, 1, top.x], ys = [0, 0, top.y];
+  const minX = Math.min(...xs), maxX = Math.max(...xs), maxY = Math.max(...ys);
+  const S = Math.min(300 / (maxX - minX), 170 / maxY), W = 340, H = maxY * S + 60;
+  const pt = (x: number, y: number) => [20 + (x - minX) * S, H - 30 - y * S] as const;
+  const [A, B, C] = [pt(0, 0), pt(1, 0), pt(top.x, top.y)];
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} className="h-auto max-w-full" role="img" aria-label={`Triangle with angles ${a}°, ${b}° and an unknown angle`}>
+        <polygon points={[A, B, C].map((q) => q.join(",")).join(" ")} fill="#bae6fd" stroke="currentColor" strokeWidth={2} />
+        <text x={A[0] + 26} y={A[1] - 8} fontSize={15} fontWeight={600} fill="currentColor">{fmt(a)}°</text>
+        <text x={B[0] - 26} y={B[1] - 8} fontSize={15} fontWeight={600} textAnchor="end" fill="currentColor">{fmt(b)}°</text>
+        <text x={C[0]} y={C[1] + 30} fontSize={15} fontWeight={700} textAnchor="middle" fill={r ? "#065f46" : "#0369a1"}>{r ? `${fmt(c)}°` : "?"}</text>
+      </svg>
+      <p className="text-lg">{fmt(a)}° + {fmt(b)}° + <Blank show={r}>{fmt(c)}°</Blank> = 180°</p>
+      <p className="text-sm text-muted-foreground">The three angles in any triangle add up to 180°.</p>
+    </div>
+  );
 }
 
 function NumberLine({ p, r }: { p: P; r: boolean }) {

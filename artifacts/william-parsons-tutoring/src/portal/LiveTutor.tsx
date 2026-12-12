@@ -7,7 +7,7 @@ import { ARCADE, gameTopics, topicByKey, topicTitle } from "./data";
 import { GameTopics } from "./GameTopics";
 import { Pic } from "./Pic";
 import { Maths } from "./Maths";
-import { Visual, VISUAL_KINDS } from "./Visual";
+import { fieldsFromParams, paramsFromFields, Visual, VISUAL_KINDS } from "./Visual";
 import { PupilScreen } from "./LivePupil";
 import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
 
@@ -399,6 +399,8 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
             <button type="button" className={btnGhost} aria-pressed={!!shown.reveal} onClick={() => onShow({ ...shown, reveal: !shown.reveal })}>{shown.reveal ? "Hide working" : "Show working"}</button>
             <button type="button" className={btnGhost} onClick={() => onShow(null)}>Take it off his screen</button>
           </div>
+          <TuneShown shown={shown} onShow={onShow} />
+          {tool && tool.kind === "tune" && <p className="mt-2 text-xs">He's changed the numbers on his screen (see his screen on the left).</p>}
         </div>
       )}
       {recommended.length > 0 ? (
@@ -430,7 +432,34 @@ function VisualsPanel({ session, q, n, recommended, library, assignmentId, onSho
   );
 }
 
-const TEXT_LISTS = new Set(["items", "lines", "numbers", "steps"]);
+/** Change the numbers of the visual on his screen; each change reaches him within a few seconds. */
+function TuneShown({ shown, onShow }: { shown: ShownVisual; onShow: (v: ShownVisual | null) => void }) {
+  const spec = VISUAL_KINDS.find((k) => k.kind === shown.kind);
+  const [open, setOpen] = useState(false);
+  const [vals, setVals] = useState<Record<string, string>>(() => fieldsFromParams(shown.kind, shown.params));
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => { setVals(fieldsFromParams(shown.kind, shown.params)); }, [shown.id, shown.kind]);
+  if (!spec || ["flow", "note", "factortree"].includes(shown.kind)) return null;
+  const change = (next: Record<string, string>) => {
+    setVals(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onShow({ ...shown, params: paramsFromFields(shown.kind, next, shown.params) }), 500);
+  };
+  return (
+    <div className="mt-2">
+      <button type="button" className="min-h-[40px] text-sm underline" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "Done changing numbers" : "Change its numbers for this question"}</button>
+      {open && (
+        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+          {spec.fields.map((f) => (
+            <label key={f.key} className="text-sm">{f.label}
+              <input className={input} value={vals[f.key] ?? ""} inputMode={f.kind === "number" ? "decimal" : "text"} onChange={(e) => change({ ...vals, [f.key]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function CustomVisual({ qid, assignmentId, order, onDone }: { qid: string; assignmentId: string; order: number; onDone: (v: VisualRow | null) => Promise<void> }) {
   const [kind, setKind] = useState(VISUAL_KINDS[0].kind);
@@ -439,12 +468,7 @@ function CustomVisual({ qid, assignmentId, order, onDone }: { qid: string; assig
   const [link, setLink] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const spec = VISUAL_KINDS.find((k) => k.kind === kind)!;
-  const params = Object.fromEntries(spec.fields.filter((f) => (vals[f.key] ?? "").trim() !== "").map((f) => {
-    const raw = vals[f.key].trim();
-    if (f.kind === "number") return [f.key, Number(raw)];
-    if (f.kind === "list") return [f.key, raw.split(",").map((s) => s.trim()).filter(Boolean).map((s) => (!TEXT_LISTS.has(f.key) && !Number.isNaN(Number(s)) ? Number(s) : s))];
-    return [f.key, raw];
-  }));
+  const params = paramsFromFields(kind, vals);
   async function save() {
     if (!title.trim()) { setErr("Give it a title."); return; }
     const { data, error } = await supabase.from("visuals").insert({ title: title.trim(), kind, params }).select("*").single();

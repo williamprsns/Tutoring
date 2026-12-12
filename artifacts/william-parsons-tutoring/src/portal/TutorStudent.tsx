@@ -721,7 +721,7 @@ function VisualsLibrary() {
   return (
     <section className={`${card} mb-4`} aria-label="Visuals">
       <h2 className="font-medium">Visuals ({rows.length})</h2>
-      <p className="mb-2 text-sm text-muted-foreground">Your own visuals and PhET simulations. Attach them to questions in the question bank, and they're suggested in your live console when that question comes up.</p>
+      <p className="mb-2 text-sm text-muted-foreground">Your own visuals and PhET simulations. Attach them to questions in the question bank, and they're suggested in your live console when that question comes up. Tap one to preview it; "Change the numbers" lets one visual fit many questions (he can do the same on his screen).</p>
       <div className="flex flex-wrap gap-2">
         <input type="search" className={`${input} mt-0 min-w-0 flex-1`} placeholder="Find a visual" value={q} onChange={(e) => setQ(e.target.value)} />
         {([["", "All"], ["mine", "Mine"], ["phet", "PhET"]] as const).map(([k, l]) => (
@@ -730,11 +730,11 @@ function VisualsLibrary() {
       </div>
       <ul className="mt-2 flex max-h-[220px] flex-wrap gap-1 overflow-y-auto">
         {list.map((v) => (
-          <li key={v.id}><button type="button" aria-pressed={open === v.id} onClick={() => setOpen(open === v.id ? null : v.id)}
+          <li key={v.id}><button type="button" aria-pressed={open === v.id} onClick={() => { setOpen(open === v.id ? null : v.id); setTimeout(() => document.getElementById("visual-preview")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50); }}
             className={`min-h-[36px] rounded-full border px-3 text-sm ${open === v.id ? "border-primary bg-primary/10" : "border-border bg-card"}`}>{v.title}</button></li>
         ))}
       </ul>
-      {shown && <div className="mt-3 rounded-md border border-border p-3"><Visual kind={shown.kind} params={shown.params} title={shown.title} reveal readOnly />{shown.note && <p className="mt-1 text-xs text-muted-foreground">{shown.note}</p>}</div>}
+      {shown && <div id="visual-preview" className="mt-3 scroll-mt-4 rounded-md border border-border p-3"><Visual key={shown.id} kind={shown.kind} params={shown.params} title={shown.title} reveal tunable />{shown.note && <p className="mt-1 text-xs text-muted-foreground">{shown.note}</p>}</div>}
     </section>
   );
 }
