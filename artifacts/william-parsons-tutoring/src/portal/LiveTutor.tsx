@@ -98,8 +98,16 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
     setPracticeRun(false); // the tick never carries over to the next lesson
     setError(null);
     const q = w.questions[0];
+    // The private notes you wrote on the lesson beforehand start off the lesson's general notes.
+    const lessonId = w.lesson_id ?? null;
+    let general_notes = "";
+    if (lessonId) {
+      const { data: ln } = await supabase.from("lesson_notes").select("notes").eq("lesson_id", lessonId).maybeSingle();
+      const pre = (ln?.notes as string | undefined)?.trim();
+      if (pre) general_notes = `Before the lesson:\n${pre}\n\n`;
+    }
     const { data, error: e } = await supabase.from("live_sessions")
-      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, practice, pen: !!q.pen }).select("*").single();
+      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, practice, pen: !!q.pen, lesson_id: lessonId, general_notes }).select("*").single();
     if (e || !data) { setError("Couldn't start the lesson. Try again."); return; }
     setSession(data as LiveSession);
     setSessionId((data as LiveSession).id);
