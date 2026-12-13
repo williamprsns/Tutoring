@@ -43,9 +43,11 @@ export type TopicStat = {
 export type QuestionNote = { assignment_id: string; question_id: string; rag: "red" | "amber" | "green" | null; note: string; updated_at: string };
 
 /** One version of a question: the core one, or its easier "steps" or harder "challenge" version. */
-export type QVersion = { prompt: string; type: "choice" | "number" | "text"; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
+/** An answer widget instead of a box or options: tap numbers on a grid, build a factor tree, or build trees side by side and then type the answer (HCF, LCM). */
+export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"; root: number } | { kind: "trees"; roots: number[] };
+export type QVersion = { prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
 export type Question = {
-  id: string; prompt: string; type: "choice" | "number" | "text"; options?: string[]; marks?: number; image?: string; topic?: string;
+  id: string; prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; marks?: number; image?: string; topic?: string;
   hints?: string[]; pic?: string; pen?: boolean; steps?: QVersion; challenge?: QVersion; added_live?: boolean;
   /** School year the core version is pitched at (3-9). */
   year?: number;

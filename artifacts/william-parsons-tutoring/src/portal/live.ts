@@ -9,7 +9,7 @@ export const VARIANT_LABEL: Record<Variant, string> = { steps: "Steps", core: "C
 /** The version of a question to show. Falls back to the core question if that version doesn't exist. */
 export function versionOf(q: Question, v: Variant): QVersion {
   if (v !== "core" && q[v]) return q[v]!;
-  return { prompt: q.prompt, type: q.type, options: q.options, hints: q.hints, pic: q.pic, pen: q.pen };
+  return { prompt: q.prompt, type: q.type, widget: q.widget, options: q.options, hints: q.hints, pic: q.pic, pen: q.pen };
 }
 export const keyOf = (qid: string, v: Variant) => (v === "core" ? qid : `${qid}.${v}`);
 

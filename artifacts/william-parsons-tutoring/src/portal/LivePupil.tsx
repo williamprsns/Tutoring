@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
+import { WidgetInput } from "./Widgets";
 import type { Assignment, LiveAnswer, LiveNote, LivePresence, LiveResponse, LiveSession } from "./types";
 import { btn, card, input, Loading, Shell, useAuth } from "./ui";
 import { Pic } from "./Pic";
@@ -206,7 +207,9 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
       </>,
         answer: <>
       <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (!mirror) void submit(); }}>
-        {v.type === "choice" && v.options ? (
+        {v.widget ? (
+          <WidgetInput key={`${session.question_id}.${session.variant}`} widget={v.widget} value={shown} onChange={type} disabled={mirror} />
+        ) : v.type === "choice" && v.options ? (
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Choose an answer">
             {v.options.map((o) => (
               <button key={o} type="button" role="radio" aria-checked={shown === o} disabled={mirror} onClick={() => type(o)}

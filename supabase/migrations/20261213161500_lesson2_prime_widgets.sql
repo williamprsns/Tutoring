@@ -1,0 +1,29 @@
+alter table public.bank_questions add column if not exists widget jsonb;
+insert into public.bank_questions (subject, topic_key, years, year_core, type, prompt, options, answer, hints, widget, steps, challenge, origin) values
+('Maths','maths.primes','{4,5,6}'::smallint[],5,'text','Tap every prime number between 40 and 60.','{}'::text[],'41, 43, 47, 53, 59',array['Cross out the even numbers first: none of them can be prime (except 2).','Then cross out anything ending in 5.','Check what''s left: does 3 or 7 go into it?']::text[],'{"kind": "pick", "from": 40, "to": 60}'::jsonb,'{"pen": false, "iseb": false, "type": "text", "year": 4, "hints": ["1 is not prime.", "2 is the only even prime.", "A prime has exactly two factors: 1 and itself."], "answer": "2, 3, 5, 7, 11, 13, 17, 19", "prompt": "Tap every prime number from 1 to 20.", "widget": {"kind": "pick", "from": 1, "to": 20}}'::jsonb,'{"pen": false, "iseb": false, "type": "number", "year": 6, "hints": ["Even numbers and anything ending in 5 are out.", "Test what''s left with 3 and 7.", "Only test up to 10, because 11 × 11 is already 121."], "answer": "4", "prompt": "How many prime numbers are there between 100 and 110?"}'::jsonb,'Lesson 2 draft: primes q2'),
+('Maths','maths.primes','{4,5,6}'::smallint[],5,'number','57 isn''t prime. What is its smallest factor, other than 1?','{}'::text[],'3',array['Is 57 even? Then 2 isn''t a factor.','Add its digits: 5 + 7 = 12. What does that tell you?','If the digits add to a multiple of 3, then 3 is a factor.']::text[],null,'{"pen": false, "iseb": false, "type": "number", "year": 4, "hints": ["Is 21 even?", "Try 3: 3 × 7 = 21.", " So 3 is the smallest."], "answer": "3", "prompt": "What is the smallest factor of 21, other than 1?"}'::jsonb,'{"pen": false, "iseb": false, "type": "number", "year": 6, "hints": ["Try 2, 3, 5, 7 and 11 first: none of them go in.", "Next prime is 13.", "13 × 17 = 221."], "answer": "13", "prompt": "221 isn''t prime. What is its smallest prime factor?"}'::jsonb,'Lesson 2 draft: primes q3'),
+('Maths','maths.primes','{5,6}'::smallint[],5,'text','To check whether 97 is prime, tap every number you need to test it with.','{}'::text[],'2, 3, 5, 7',array['You only need to test primes.','Stop once the prime times itself is bigger than 97.','10 × 10 = 100, which is already more than 97.']::text[],'{"kind": "pick", "from": 2, "to": 20}'::jsonb,'{"pen": false, "iseb": false, "type": "text", "year": 5, "hints": ["Only primes need testing.", "7 × 7 = 49, bigger than 47.", "So stop before 7."], "answer": "2, 3, 5", "prompt": "To check whether 47 is prime, tap every number you need to test it with.", "widget": {"kind": "pick", "from": 2, "to": 20}}'::jsonb,'{"pen": false, "iseb": false, "type": "text", "year": 6, "hints": ["Only primes need testing.", "11 × 11 = 121, smaller than 143; 13 × 13 = 169, bigger.", "So test up to 11. (Does 11 go into 143?)"], "answer": "2, 3, 5, 7, 11", "prompt": "To check whether 143 is prime, tap every number you need to test it with.", "widget": {"kind": "pick", "from": 2, "to": 20}}'::jsonb,'Lesson 2 draft: primes q4'),
+('Maths','maths.primes','{5,6}'::smallint[],5,'text','Build a factor tree to write 60 as a product of prime numbers.','{}'::text[],'2 × 2 × 3 × 5',array['Start with any two numbers that multiply to make 60, like 6 × 10.','Keep splitting until every branch is a prime.','Any order of splitting ends with the same primes.']::text[],'{"kind": "tree", "root": 60}'::jsonb,'{"pen": false, "iseb": false, "type": "text", "year": 4, "hints": ["12 = 3 × 4.", "Is 4 prime?", "4 = 2 × 2."], "answer": "2 × 2 × 3", "prompt": "Build a factor tree for 12.", "widget": {"kind": "tree", "root": 12}}'::jsonb,'{"pen": false, "iseb": false, "type": "text", "year": 6, "hints": ["Start with 18 × 10.", "18 = 2 × 9, and 10 = 2 × 5.", "9 = 3 × 3."], "answer": "2 × 2 × 3 × 3 × 5", "prompt": "Build a factor tree for 180.", "widget": {"kind": "tree", "root": 180}}'::jsonb,'Lesson 2 draft: primes q5');
+
+do $do$
+declare v_a uuid; v_q jsonb; v_keys jsonb; r record; v_new jsonb;
+begin
+  select a.id, a.questions into v_a, v_q from public.assignments a join public.lessons l on l.id = a.lesson_id
+   where l.title = 'Lesson 2: Primes, shapes and reasoning' and l.status::text = 'draft';
+  if v_a is null then raise exception 'Lesson 2 draft not found'; end if;
+  create table if not exists backup.assignments_202612131600 as select * from public.assignments where id = v_a;
+  create table if not exists backup.assignment_keys_202612131600 as select * from public.assignment_keys where assignment_id = v_a;
+  create table if not exists backup.visual_links_202612131600 as select * from public.visual_links where assignment_id = v_a and question_id in ('q2','q3','q4','q5');
+  delete from public.visual_links where assignment_id = v_a and question_id in ('q2','q3','q4','q5');
+  select answers into v_keys from public.assignment_keys where assignment_id = v_a;
+  for r in select b.*, split_part(b.origin, ' ', 5) as slot from public.bank_questions b where b.origin like 'Lesson 2 draft: primes q%' loop
+    v_new := jsonb_strip_nulls(jsonb_build_object('id', r.slot, 'prompt', r.prompt, 'type', r.type, 'widget', r.widget, 'topic', r.topic_key,
+      'hints', to_jsonb(r.hints), 'pen', r.pen, 'marks', 1, 'bank_id', r.id, 'year', r.year_core,
+      'steps', r.steps - 'answer', 'challenge', r.challenge - 'answer'));
+    select jsonb_agg(case when e ->> 'id' = r.slot then v_new else e end order by o) into v_q from jsonb_array_elements(v_q) with ordinality t(e, o);
+    v_keys := v_keys - r.slot - (r.slot || '.steps') - (r.slot || '.challenge')
+      || jsonb_build_object(r.slot, r.answer, r.slot || '.steps', r.steps ->> 'answer', r.slot || '.challenge', r.challenge ->> 'answer');
+  end loop;
+  update public.assignments set questions = v_q where id = v_a;
+  update public.assignment_keys set answers = v_keys where assignment_id = v_a;
+end $do$;

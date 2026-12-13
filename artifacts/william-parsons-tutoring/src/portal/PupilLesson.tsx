@@ -8,6 +8,7 @@ import { btn, btnGhost, card, Loading, Shell } from "./ui";
 import { Maths } from "./Maths";
 import { Pic } from "./Pic";
 import { Visual } from "./Visual";
+import { WidgetInput } from "./Widgets";
 import { versionOf, VARIANT_LABEL } from "./live";
 
 const VARIANTS: Variant[] = ["steps", "core", "challenge"];
@@ -220,7 +221,9 @@ function QuestionSheet({ sheet, setSheet, assignmentId, sends, answerOf, note, v
           ) : <p className="mt-3 text-sm text-muted-foreground">You didn't answer this version in the lesson. Press Redo to try it.</p>
         ) : (
           <div className="mt-3 space-y-3">
-            {v.type === "choice" && v.options ? (
+            {v.widget ? (
+              <WidgetInput key={`${q.id}.${variant}`} widget={v.widget} value={given} onChange={(x) => { setGiven(x); setResult(null); }} />
+            ) : v.type === "choice" && v.options ? (
               <div className="grid gap-2 sm:grid-cols-2">
                 {v.options.map((o) => (
                   <button key={o} type="button" onClick={() => { setGiven(o); setResult(null); }}
@@ -239,7 +242,7 @@ function QuestionSheet({ sheet, setSheet, assignmentId, sends, answerOf, note, v
               {result === null && given && false}
             </div>
             {v.hints?.slice(0, hints).map((h, i) => <p key={i} className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm"><span className="font-medium">Hint {i + 1}:</span> <Maths text={h} /></p>)}
-            {v.type === "text" && <p className="text-xs text-muted-foreground">Written answers are marked by William, so Check may not be able to tell.</p>}
+            {v.type === "text" && !v.widget && <p className="text-xs text-muted-foreground">Written answers are marked by William, so Check may not be able to tell.</p>}
           </div>
         )}
 

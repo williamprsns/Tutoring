@@ -8,7 +8,7 @@ export type BankQuestion = {
   id: string; subject: string; topic_key: string | null; years: number[]; year_core: number | null; iseb_core: boolean; type: "choice" | "number" | "text";
   prompt: string; options: string[]; answer: string; hints: string[]; pic: string | null; pen: boolean;
   steps: BankVersion | null; challenge: BankVersion | null; source_id: string | null; organic: boolean;
-  games: string[]; origin: string | null; archived: boolean; created_at: string; updated_at: string;
+  games: string[]; origin: string | null; widget?: import("./types").Widget | null; archived: boolean; created_at: string; updated_at: string;
 };
 export type Source = { id: string; name: string };
 
@@ -68,7 +68,7 @@ export function toAssignment(picked: BankQuestion[], links: Record<string, strin
   picked.forEach((b, i) => {
     const id = `q${i + 1}`;
     questions.push({
-      id, prompt: b.prompt, type: b.type, ...(b.type === "choice" ? { options: b.options } : {}), topic: b.topic_key ?? undefined,
+      id, prompt: b.prompt, type: b.type, ...(b.type === "choice" ? { options: b.options } : {}), ...(b.widget ? { widget: b.widget } : {}), topic: b.topic_key ?? undefined,
       hints: b.hints.length ? b.hints : undefined, pic: b.pic ?? undefined, pen: b.pen, marks: 1, bank_id: b.id, year: b.year_core ?? undefined, iseb: b.iseb_core || undefined,
       steps: strip(b.steps), challenge: strip(b.challenge),
     } as Question);
