@@ -32,7 +32,16 @@ export function useProgress(studentId: string | null | undefined) {
   }, [studentId]);
   return p;
 }
-export const totalPoints = (p: Progress | null) => (p ? p.points.lessons + p.points.games + p.points.homework : 0);
+/** Points to one decimal place (lesson points are speed-weighted, so they can have decimals). */
+export const r1 = (n: number) => Math.round(n * 10) / 10;
+/** The same rule as pupil_progress on the server: year value × speed bonus × try factor, to one decimal place. */
+export function lessonPoints(year: number | null, kind: "choice" | "number" | "text" | "widget", ms: number | null, firstTry: boolean) {
+  const y = year ?? 5, base = y <= 6 ? Math.max(y, 3) : y === 7 ? 8 : y === 8 ? 10 : 12;
+  const expected = kind === "choice" ? 20000 : kind === "number" ? 40000 : 60000;
+  const speed = 1 + 0.5 * Math.max(0, Math.min(1, (expected - (ms ?? expected)) / expected));
+  return r1(base * speed * (firstTry ? 1 : 0.5));
+}
+export const totalPoints = (p: Progress | null) => (p ? r1(Number(p.points.lessons) + Number(p.points.games) + Number(p.points.homework)) : 0);
 
 // ---------- the rules behind the tiles (stated once, shown in Insights) ----------
 const LEVEL_NAMES = ["Rookie", "Explorer", "Challenger", "Ace", "Champion", "Legend", "Master", "Grandmaster", "Mastermind", "Pre-Test Ready"];
@@ -45,7 +54,7 @@ export const levelOf = (points: number) => {
   while (points >= start + step) { start += step; step += 50; n++; }
   return { n, name: LEVEL_NAMES[Math.min(n - 1, LEVEL_NAMES.length - 1)], into: points - start, size: step };
 };
-export const RULES = "Points: a right answer in a lesson earns its school year's points (Year 4 = 4, Year 5 = 5, Year 6 = 6, Year 7 = 8); a right answer in a game earns 3; marked homework adds its points. Colours need 3 answers in an area.";
+export const RULES = "Points: a right answer in a lesson earns its year value (Y4 = 4, Y5 = 5, Y6 = 6, Y7 = 8, Y8 = 10), times up to 1.5 for speed, halved if it took a second try; a right answer in a game earns 3; marked homework adds its points. Scores weigh accuracy by how many questions he has answered.";
 
 /** One number per topic that weighs accuracy by how much evidence there is: (right + 1) / (answered + 2).
  *  17/17 scores 95, 7/7 scores 89, 2/2 scores 75, 1/1 scores 67; so a long run of right answers ranks above a lucky couple. */
@@ -133,39 +142,60 @@ export function Sources({ lessons, games, work, className = "" }: { lessons: num
   );
 }
 
-/** The journey: a winding path through all ten levels, ticked where he's been, a ring for how far through this one, and the finish. */
+/** The journey as an adventure map: a trail from base camp, through forest, river and hills, up the mountain to the
+ *  Pre-Test Ready summit. Places he has passed are ticked with their points in green; a ring shows how far he is
+ *  through the current one. */
+const PLACES = ["🏕️", "🌲", "🌊", "⛰️", "🏜️", "🌋", "🏔️", "🏰", "🗼", "🏆"];
+const SPOTS = [[46, 236], [140, 214], [232, 236], [326, 210], [420, 226], [506, 160], [410, 132], [306, 150], [202, 110], [96, 58]];
+function trail(pts: number[][]) {
+  // A smooth curve through every stop (Catmull-Rom turned into Bézier segments).
+  let d = `M ${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
+    d += ` C ${p1[0] + (p2[0] - p0[0]) / 6} ${p1[1] + (p2[1] - p0[1]) / 6}, ${p2[0] - (p3[0] - p1[0]) / 6} ${p2[1] - (p3[1] - p1[1]) / 6}, ${p2[0]} ${p2[1]}`;
+  }
+  return d;
+}
 function LevelPath({ points, audience }: { points: number; audience: Audience }) {
   const l = levelOf(points);
   const cur = Math.min(l.n, LEVEL_COUNT);
-  // Two rows of five, the second running back the other way, joined by a bend.
-  const pos = LEVEL_NAMES.map((_, i) => (i < 5 ? { x: 52 + i * 104, y: 46 } : { x: 52 + (9 - i) * 104, y: 156 }));
-  const d = `M ${pos[0].x} ${pos[0].y} ` + pos.slice(1).map((p, i) => (i === 4 ? `C 540 46, 540 156, ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(" ");
-  const ring = (frac: number) => { const r = 19, c = 2 * Math.PI * r; return { r, c, off: c * (1 - frac) }; };
   const finish = LEVEL_STARTS[LEVEL_COUNT - 1];
+  const r = 21, c = 2 * Math.PI * r;
+  const walked = trail(SPOTS.slice(0, cur));
   return (
     <figure className="mt-4">
-      <svg viewBox="0 0 560 210" className="w-full" role="img" aria-label={`Level ${cur} of ${LEVEL_COUNT}. ${LEVEL_NAMES.slice(0, cur - 1).join(", ")} passed. ${finish - points > 0 ? `${finish - points} points to ${LEVEL_NAMES[LEVEL_COUNT - 1]}.` : "Journey complete."}`}>
-        <path d={d} fill="none" stroke="#cbd5e1" strokeWidth="6" strokeLinecap="round" strokeDasharray="2 10" />
+      <svg viewBox="0 0 560 290" className="w-full rounded-lg" role="img" aria-label={`Level ${cur} of ${LEVEL_COUNT}. ${LEVEL_NAMES.slice(0, cur - 1).join(", ")} passed. ${finish - points > 0 ? `${r1(finish - points)} points to ${LEVEL_NAMES[LEVEL_COUNT - 1]}.` : "Journey complete."}`}>
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e0f2fe" /><stop offset="1" stopColor="#f0fdf4" /></linearGradient>
+        </defs>
+        <rect width="560" height="290" fill="url(#sky)" />
+        <path d="M 0 120 L 70 30 L 120 70 L 170 20 L 260 120 Z" fill="#cbd5e1" /><path d="M 70 30 L 85 50 L 60 52 Z M 170 20 L 188 44 L 155 44 Z" fill="#fff" />
+        <path d="M 0 290 L 0 190 Q 140 150 280 185 T 560 175 L 560 290 Z" fill="#bbf7d0" />
+        <path d="M 0 205 Q 120 185 250 200 T 560 190" fill="none" stroke="#7dd3fc" strokeWidth="10" opacity="0.6" />
+        <path d="M 300 290 Q 420 230 560 250 L 560 290 Z" fill="#86efac" />
+        <path d={trail(SPOTS)} fill="none" stroke="#d6b98c" strokeWidth="9" strokeLinecap="round" />
+        <path d={trail(SPOTS)} fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="1 9" strokeLinecap="round" />
+        {cur > 1 && <path d={walked} fill="none" stroke="#16a34a" strokeWidth="5" strokeLinecap="round" opacity="0.85" />}
         {LEVEL_NAMES.map((name, i) => {
-          const n = i + 1, p = pos[i], done = n < cur, here = n === cur, last = n === LEVEL_COUNT;
-          const g = ring(here ? l.into / l.size : 0);
+          const n = i + 1, [x, y] = SPOTS[i], done = n < cur, here = n === cur, last = n === LEVEL_COUNT;
           return (
             <g key={name}>
-              {here && <circle cx={p.x} cy={p.y} r={g.r} fill="none" stroke="#e2e8f0" strokeWidth="5" />}
-              {here && <circle cx={p.x} cy={p.y} r={g.r} fill="none" stroke="#1e3a5f" strokeWidth="5" strokeLinecap="round" strokeDasharray={g.c} strokeDashoffset={g.off} transform={`rotate(-90 ${p.x} ${p.y})`} />}
-              <circle cx={p.x} cy={p.y} r={here ? 14 : 15} fill={done ? "#16a34a" : here ? "#1e3a5f" : last ? "#fef3c7" : "#fff"} stroke={done ? "#16a34a" : last ? "#d97706" : "#94a3b8"} strokeWidth="2" />
-              <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill={done || here ? "#fff" : last ? "#92400e" : "#475569"}>{done ? "✓" : last ? "🏆" : n}</text>
-              <text x={p.x} y={p.y + 36} textAnchor="middle" fontSize="11" fontWeight={here ? 700 : 400} fill={here ? "#1e3a5f" : done ? "#166534" : "#64748b"}>{name}</text>
-              <text x={p.x} y={p.y + 49} textAnchor="middle" fontSize="9.5" fontWeight={done ? 600 : 400} fill={done ? "#15803d" : here ? "#1e3a5f" : "#94a3b8"}>{LEVEL_STARTS[i]} pts{done ? " ✓" : ""}</text>
-              {here && <text x={p.x} y={p.y - 25} textAnchor="middle" fontSize="10" fontWeight="700" fill="#1e3a5f">{you(audience, "You're here", "Here")}</text>}
+              {here && <circle cx={x} cy={y} r={r} fill="none" stroke="#e2e8f0" strokeWidth="5" />}
+              {here && <circle cx={x} cy={y} r={r} fill="none" stroke="#1e3a5f" strokeWidth="5" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - l.into / l.size)} transform={`rotate(-90 ${x} ${y})`} />}
+              <circle cx={x} cy={y} r="16" fill={done ? "#dcfce7" : here ? "#fff" : last ? "#fef3c7" : "#fff"} stroke={done ? "#16a34a" : here ? "#1e3a5f" : last ? "#d97706" : "#94a3b8"} strokeWidth="2.5" />
+              <text x={x} y={y + 6} textAnchor="middle" fontSize="17">{PLACES[i]}</text>
+              {done && <g><circle cx={x + 13} cy={y - 13} r="8" fill="#16a34a" /><text x={x + 13} y={y - 9.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">✓</text></g>}
+              <text x={x} y={y + 31} textAnchor="middle" fontSize="11" fontWeight={here || last ? 700 : 500} fill={done ? "#166534" : here ? "#1e3a5f" : "#475569"} paintOrder="stroke" stroke="#ffffffcc" strokeWidth="3">{n}. {name}</text>
+              <text x={x} y={y + 43} textAnchor="middle" fontSize="9.5" fontWeight={done ? 700 : 400} fill={done ? "#15803d" : here ? "#1e3a5f" : "#64748b"} paintOrder="stroke" stroke="#ffffffcc" strokeWidth="3">{LEVEL_STARTS[i]} pts{done ? " ✓" : ""}</text>
+              {here && <text x={x} y={y - 27} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="#1e3a5f" paintOrder="stroke" stroke="#fff" strokeWidth="3">{you(audience, "You're here", "Here")} · {Math.round((l.into / l.size) * 100)}%</text>}
             </g>
           );
         })}
       </svg>
-      <figcaption className="text-xs text-muted-foreground">
-        {cur >= LEVEL_COUNT ? you(audience, "You've reached Pre-Test Ready. Amazing!", "He's reached Pre-Test Ready.")
-          : you(audience, `${cur - 1} level${cur === 2 ? "" : "s"} done, ${LEVEL_COUNT - cur} to go. ${finish - points} more points and you're Pre-Test Ready 🏆`,
-              `${cur - 1} level${cur === 2 ? "" : "s"} passed of ${LEVEL_COUNT}; ${finish - points} points to the last, Pre-Test Ready.`)}
+      <figcaption className="mt-1 text-xs text-muted-foreground">
+        {cur >= LEVEL_COUNT ? you(audience, "You've reached the summit: Pre-Test Ready. Amazing!", "He's reached Pre-Test Ready.")
+          : you(audience, `${cur - 1} level${cur === 2 ? "" : "s"} done, ${LEVEL_COUNT - cur} to go. ${r1(finish - points)} more points to the summit 🏆`,
+              `${cur - 1} level${cur === 2 ? "" : "s"} passed of ${LEVEL_COUNT}; ${r1(finish - points)} points to the summit, Pre-Test Ready.`)}
       </figcaption>
     </figure>
   );
@@ -225,13 +255,13 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
     );
     return (
       <div>
-        <p className="text-sm">{you(audience, "Every right answer earns points, and harder questions earn more. Points add up to your level.", "Every right answer earns points, weighted by difficulty; points add up to his level.")}</p>
+        <p className="text-sm">{you(audience, "Every right answer earns points. Harder questions earn more, and so do quick answers. Points add up to your level.", "Every right answer earns points, weighted by difficulty; points add up to his level.")}</p>
         <ul className="mt-3 space-y-2">
-          {row("Right answer in a lesson", "= the question's year", "Year 4 → 4 · Year 5 → 5 · Year 6 → 6 · Year 7 → 8 · Year 8 → 10")}
+          {row("Right answer in a lesson", "= year × speed × try", "Year: Y4 → 4 · Y5 → 5 · Y6 → 6 · Y7 → 8 · Y8 → 10. Speed: up to ×1.5 for a quick answer, never less than ×1. Try: ×1 first time, ×0.5 after a wrong answer.")}
           {row("Right answer in a game", "= 3", "every game question")}
           {row("Homework", "= its marks", "added when it's marked")}
         </ul>
-        <p className="mt-2 text-xs text-muted-foreground">{you(audience, "Example: a Year 5 question and a Year 7 Challenge, both right: 5 + 8 = 13 points.", "Example: a Year 5 question and a Year 7 Challenge, both right: 5 + 8 = 13 points.")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">Quick means faster than about 20 s for multiple choice, 40 s for a number and 60 s for a written answer or a factor tree. Example: a Year 7 question, right first time in 10 s out of 40 s: 8 × 1.375 × 1 = 11 points. The same question right on the second try in 50 s: 8 × 1 × 0.5 = 4 points.</p>
       </div>
     );
   },
@@ -250,11 +280,11 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
         <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`Progress to level ${l.n + 1}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(pct, 2)}%` }} />
         </div>
-        <p className="mt-1 text-sm">{l.size - l.into} {you(audience, "more points to", "points to")} level {l.n + 1}</p>
+        <p className="mt-1 text-sm">{r1(l.size - l.into)} {you(audience, "more points to", "points to")} level {l.n + 1}</p>
         <LevelPath points={points} audience={audience} />
         <ul className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
           {([["📚", "from lessons", lessons, `${lessonOk} right answer${lessonOk === 1 ? "" : "s"}`], ["🎮", "from games", games, `${gameOk} right answer${gameOk === 1 ? "" : "s"}, 3 each`], ["📝", "from homework", homework, ""]] as const).map(([e, label, n, sub]) => (
-            <li key={label} className="rounded-md border border-border bg-background p-2"><span className="block text-lg" aria-hidden>{e}</span><span className="block text-sm font-semibold tabular-nums">{n} pts</span>{label}{sub && <span className="block text-[11px] text-muted-foreground">{sub}</span>}</li>
+            <li key={label} className="rounded-md border border-border bg-background p-2"><span className="block text-lg" aria-hidden>{e}</span><span className="block text-sm font-semibold tabular-nums">{r1(Number(n))} pts</span>{label}{sub && <span className="block text-[11px] text-muted-foreground">{sub}</span>}</li>
           ))}
         </ul>
       </div>

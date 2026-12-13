@@ -1,0 +1,1 @@
+-- Re-run pupil_progress from 20261212170000_game_attempts_progress.sql, then 20261213151000_progress_points_per_day.sql.

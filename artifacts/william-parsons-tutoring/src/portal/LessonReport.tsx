@@ -5,14 +5,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "./supabase";
 import type { Assignment, LiveAnswer, LiveMark, LiveNote, LiveSession, Variant } from "./types";
 import { topicTitle } from "./data";
+import { lessonPoints, r1 } from "./Charts";
 import { versionOf } from "./live";
 import { btn, btnGhost } from "./ui";
 
-type Item = { n: number; key: string; variant: Variant; prompt: string; topic: string; year: number | null; answer: string; correct: boolean | null; ms: number | null; note: string; tries: number };
+type Item = { n: number; key: string; variant: Variant; prompt: string; topic: string; year: number | null; answer: string; correct: boolean | null; ms: number | null; note: string; tries: number; kind: "choice" | "number" | "text" | "widget" };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const secs = (ms: number | null) => (ms == null ? "" : ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
-const ptsFor = (y: number | null) => (y == null ? 5 : y <= 6 ? Math.max(y, 3) : y === 7 ? 8 : y === 8 ? 10 : 12);
 /** "a, b and c"; with semicolons when a name has its own commas ("sound; forces, friction and drag; and angles"). */
 const listJoin = (xs: string[]) => {
   if (xs.length <= 1) return xs.join("");
@@ -45,15 +45,15 @@ function build(s: LiveSession, w: Assignment, log: LiveAnswer[], notes: LiveNote
       const key = variant === "core" ? q.id : `${q.id}.${variant}`;
       const a = last.get(key);
       if (!a) continue;
-      const v = versionOf(q, variant) as { prompt: string; year?: number };
+      const v = versionOf(q, variant) as { prompt: string; year?: number; type: "choice" | "number" | "text"; widget?: unknown };
       const note = notes.find((x) => x.question_key === key && x.shared && x.body.trim())?.body.trim() ?? "";
-      items.push({ n: i + 1, key, variant, prompt: v.prompt, topic: q.topic ?? "", year: v.year ?? q.year ?? null, answer: a.answer, correct: a.correct, ms: timeOf.get(key) ?? a.ms, note, tries: seen.get(key)?.size ?? 1 });
+      items.push({ n: i + 1, key, variant, prompt: v.prompt, topic: q.topic ?? "", year: v.year ?? q.year ?? null, answer: a.answer, correct: a.correct, ms: timeOf.get(key) ?? a.ms, note, tries: seen.get(key)?.size ?? 1, kind: v.widget ? "widget" : v.type });
     }
   });
   const marked = items.filter((x) => x.correct != null);
   const right = marked.filter((x) => x.correct).length;
   const firstTime = marked.filter((x) => x.correct && x.tries === 1).length;
-  const points = marked.filter((x) => x.correct).reduce((t, x) => t + ptsFor(x.year), 0);
+  const points = r1(marked.filter((x) => x.correct).reduce((t, x) => t + lessonPoints(x.year, x.kind, x.ms, x.tries === 1), 0));
   const challenges = marked.filter((x) => x.variant === "challenge");
   // Topics: strong = all right and under a minute on average; practise = anything wrong, or slow (over 90 s average).
   const by = new Map<string, { n: number; ok: number; ms: number }>();
