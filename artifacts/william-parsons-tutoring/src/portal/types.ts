@@ -60,7 +60,7 @@ export type Question = {
 export type Assignment = {
   id: string; student_id: string; kind: AssignmentKind; subject: string | null; title: string; instructions: string | null;
   url: string | null; time_limit_seconds: number | null; questions: Question[]; source: string | null; due_at: string | null;
-  status: AssignmentStatus; lesson_id: string | null; points: number; created_at: string; completed_at: string | null;
+  status: AssignmentStatus; lesson_id: string | null; points: number; homework?: boolean; created_at: string; completed_at: string | null;
 };
 
 export type Attempt = {
@@ -92,3 +92,6 @@ export type LiveResponse = {
   correct: boolean | null; ms: number | null; submitted_at: string | null; updated_at: string;
 };
 export type LiveNote = { session_id: string; question_key: string; body: string; shared: boolean; updated_at: string };
+
+/** One piece of a lesson's homework pack: a question pack (an assignment), a game or a simulation. */
+export type HomeworkItem = { id: string; student_id: string; lesson_id: string; kind: "questions" | "game" | "sim"; ref: string; title: string; position: number; done_at: string | null; created_at: string };

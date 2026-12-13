@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { callFunction, supabase } from "./supabase";
+import { HomeworkSetter } from "./Homework";
 import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat, VisualRow } from "./types";
 import { loadBank, pointsForSet, toAssignment, type BankQuestion } from "./bank";
 import { BankBrowser } from "./QuestionBank";
@@ -100,7 +101,9 @@ export function TutorStudent({ id }: { id: string }) {
       {tab === "plan" && <Lessons student={student} lessons={lessons} skills={skills} topics={topics} work={work} stats={stats} reload={load} />}
       {tab === "insights" && <Insights studentId={id} skills={skills} points={student.points} name={student.profiles.display_name.split(" ")[0]} />}
       {tab === "topics" && <Topics studentId={id} skills={skills} lessons={lessons} topics={topics} stats={stats} reload={load} />}
-      {tab === "work" && <><SetWork student={student} lessons={lessons} reload={load} /><LiveLessons studentId={id} /><SentGames studentId={id} /><SentSims studentId={id} /><VisualsLibrary /></>}
+      {tab === "work" && <><LiveLessons studentId={id} />
+        <HomeworkSetter studentId={id} lessons={lessons} renderPackForm={(lid, done) => <NewWork student={student} lessons={lessons} homeworkFor={lid} onDone={async () => { await done(); await load(); }} />} />
+        <SetWork student={student} lessons={lessons} reload={load} /><SentGames studentId={id} /><SentSims studentId={id} /><VisualsLibrary /></>}
       {tab === "profile" && <ProfileTab student={student} reload={reloadStudent} />}
     </Shell>
   );
@@ -644,7 +647,7 @@ function SetWork({ student, lessons, reload }: { student: Full; lessons: Lesson[
   );
 }
 
-function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[]; onDone: () => Promise<void> }) {
+export function NewWork({ student, lessons, onDone, homeworkFor }: { student: Full; lessons: Lesson[]; onDone: () => Promise<void>; homeworkFor?: string }) {
   const studentId = student.id;
   const subjects = student.subjects?.length ? student.subjects : ["Maths", "Science"];
   const [kind, setKind] = useState<AssignmentKind>("practice");
@@ -678,7 +681,7 @@ function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[
       student_id: studentId, kind, title, subject: f.subject || null, instructions: f.instructions || null, url,
       time_limit_seconds: kind === "timed_test" ? Math.max(1, Number(f.minutes || 10)) * 60 : null,
       questions: built?.questions ?? [], source: kind === "simulation" ? "PhET Interactive Simulations, University of Colorado Boulder (CC BY 4.0)" : null,
-      due_at: f.due ? fromLocalInput(`${f.due}T18:00`) : null, lesson_id: f.lesson_id || null, points,
+      due_at: f.due ? fromLocalInput(`${f.due}T18:00`) : null, lesson_id: homeworkFor ? null : f.lesson_id || null, points, homework: !!homeworkFor,
     }).select("id").single();
     if (err) { setBusy(false); setError(err.message); return; }
     if (built) {
@@ -687,6 +690,11 @@ function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[
       if (built.visuals.length) await supabase.from("visual_links").insert(built.visuals.map((v) => ({ ...v, assignment_id: data.id })));
     }
     setBusy(false);
+    if (homeworkFor) {
+      const { count } = await supabase.from("homework_items").select("id", { count: "exact", head: true }).eq("lesson_id", homeworkFor);
+      const { error: hErr } = await supabase.from("homework_items").insert({ student_id: studentId, lesson_id: homeworkFor, kind: "questions", ref: data.id, title, position: count ?? 0 });
+      if (hErr) { setBusy(false); setError(hErr.message); return; }
+    }
     await onDone();
   }
 
@@ -694,7 +702,7 @@ function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[
     <form onSubmit={submit} className={`${card} mt-3 space-y-4`}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>Type<select className={input} value={kind} onChange={(e) => setKind(e.target.value as AssignmentKind)}>
-          {SETTABLE.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          {SETTABLE.filter((k) => !homeworkFor || k === "practice" || k === "timed_test").map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select></label>
         <label className={label}>Subject<select className={input} value={f.subject} onChange={set("subject")}>
           {subjects.map((x) => <option key={x}>{x}</option>)}
@@ -735,9 +743,9 @@ function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={`${label} sm:col-span-2`}>Title <span className="text-muted-foreground">(optional)</span><input className={input} value={f.title} onChange={set("title")} placeholder={asks ? "Made from the topics if you leave it blank" : ""} /></label>
         {kind === "timed_test" && <label className={label}>Time limit (minutes)<input className={input} inputMode="numeric" value={f.minutes} onChange={set("minutes")} /></label>}
-        <label className={label}>Due lesson<select className={input} value={f.lesson_id} onChange={set("lesson_id")}>
+        {!homeworkFor && <label className={label}>Due lesson<select className={input} value={f.lesson_id} onChange={set("lesson_id")}>
           <option value="">None</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.title}{l.status === "draft" ? " (draft)" : ""}</option>)}
-        </select></label>
+        </select></label>}
         <label className={label}>Due date <span className="text-muted-foreground">(optional)</span><input className={input} type="date" value={f.due} onChange={set("due")} /></label>
         <label className={`${label} sm:col-span-2`}>Note for him <span className="text-muted-foreground">(optional)</span><textarea className={`${input} py-2`} rows={2} value={f.instructions} onChange={set("instructions")} /></label>
       </div>

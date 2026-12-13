@@ -9,6 +9,7 @@ import { GameTopics } from "./GameTopics";
 import { Quest } from "./Quest";
 import { buildRows, useTopicStats } from "./Insights";
 import { MyData, useProgress } from "./Charts";
+import { HomeworkSection } from "./Homework";
 
 type GameRow = { game: string; correct: boolean };
 type RoundRow = { game: string; score: number };
@@ -103,7 +104,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const lastDone = [...lessons].reverse().find((l) => l.ends_at < now);
   // Work unlocks when its lesson starts, so he only sees what he's ready for.
   const started = new Set(lessons.filter((l) => l.starts_at <= now).map((l) => l.id));
-  const todo = work.filter((w) => w.status !== "done" && (!w.lesson_id || started.has(w.lesson_id)));
+  const todo = work.filter((w) => w.status !== "done" && !w.homework && (!w.lesson_id || started.has(w.lesson_id)));
   const comingUp = work.filter((w) => w.status !== "done" && w.lesson_id && !started.has(w.lesson_id)).length;
 
   useEffect(() => {
@@ -186,6 +187,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
       </section>
 
       {shares.length > 0 && <MyData rows={stats ? buildRows(stats, skills) : []} progress={progress} shared={shares} />}
+
+      {uid && <HomeworkSection studentId={uid} lessons={lessons} preview={preview} />}
 
       {/* To do only appears when there's something to do, so the lesson stays the first thing he sees. */}
       {todo.length > 0 && <section className="mt-6">

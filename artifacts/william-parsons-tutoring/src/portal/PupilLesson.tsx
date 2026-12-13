@@ -9,6 +9,8 @@ import { Maths } from "./Maths";
 import { Pic } from "./Pic";
 import { Visual } from "./Visual";
 import { WidgetInput } from "./Widgets";
+import { useHomework } from "./Homework";
+import { Link } from "wouter";
 import { versionOf, VARIANT_LABEL } from "./live";
 
 const VARIANTS: Variant[] = ["steps", "core", "challenge"];
@@ -39,6 +41,7 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
   const [visuals, setVisuals] = useState<Record<string, ShownVisual[]>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [missing, setMissing] = useState(false);
+  const { items: hw } = useHomework(s?.student_id ?? null, w?.lesson_id ?? null);
 
   useEffect(() => {
     (async () => {
@@ -102,12 +105,21 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
       <h1 className="text-2xl font-semibold">{lessonTitle || w.title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{reached.length} of {w.questions.length} questions answered · {rows.filter((r) => r.status === "first").length} right first time</p>
 
-      {general.trim() && (
-        <section className="mt-4 rounded-md border-l-4 border-primary bg-primary/5 p-4">
-          <h2 className="text-sm font-medium">Notes from William</h2>
-          <p className="mt-1 whitespace-pre-line text-sm"><Maths text={general.trim()} /></p>
-        </section>
-      )}
+      <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]">
+        {general.trim() ? (
+          <section className="rounded-md border-l-4 border-primary bg-primary/5 p-4">
+            <h2 className="text-sm font-medium">Notes from William</h2>
+            <p className="mt-1 whitespace-pre-line text-sm"><Maths text={general.trim()} /></p>
+          </section>
+        ) : <span />}
+        {hw && hw.length > 0 && w.lesson_id && (
+          <Link href={preview && studentId ? `/tutor/${studentId}/as/homework/${w.lesson_id}` : `/homework/${w.lesson_id}`}
+            className={`flex min-h-[72px] flex-col justify-center rounded-lg border-2 px-5 py-3 !no-underline md:min-w-[14rem] ${hw.every((x) => x.done) ? "border-emerald-400 bg-emerald-50" : "border-amber-300 bg-amber-50"}`}>
+            <span className="font-medium text-foreground">📝 View homework</span>
+            <span className="text-sm text-muted-foreground">{hw.filter((x) => x.done).length} of {hw.length} done</span>
+          </Link>
+        )}
+      </div>
 
       <ol className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
         {rows.map((r) => (
