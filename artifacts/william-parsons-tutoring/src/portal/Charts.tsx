@@ -34,7 +34,10 @@ export function useProgress(studentId: string | null | undefined) {
 export const totalPoints = (p: Progress | null) => (p ? p.points.lessons + p.points.games + p.points.homework : 0);
 
 // ---------- the rules behind the tiles (stated once, shown in Insights) ----------
-const LEVEL_NAMES = ["Rookie", "Explorer", "Challenger", "Ace", "Champion", "Legend", "Master", "Grandmaster"];
+const LEVEL_NAMES = ["Rookie", "Explorer", "Challenger", "Ace", "Champion", "Legend", "Master", "Grandmaster", "Mastermind", "Pre-Test Ready"];
+export const LEVEL_COUNT = LEVEL_NAMES.length;
+/** Points needed to reach each level (level 1 at 0, level 2 at 100, then 150, 200… more each time). */
+export const LEVEL_STARTS = LEVEL_NAMES.map((_, i) => { let start = 0, step = 100; for (let k = 0; k < i; k++) { start += step; step += 50; } return start; });
 /** Each level needs 50 more points than the last: 100 to reach level 2, then 150 more, 200 more… */
 export const levelOf = (points: number) => {
   let n = 1, start = 0, step = 100;
@@ -129,6 +132,44 @@ export function Sources({ lessons, games, work, className = "" }: { lessons: num
   );
 }
 
+/** The journey: a winding path through all ten levels, ticked where he's been, a ring for how far through this one, and the finish. */
+function LevelPath({ points, audience }: { points: number; audience: Audience }) {
+  const l = levelOf(points);
+  const cur = Math.min(l.n, LEVEL_COUNT);
+  // Two rows of five, the second running back the other way, joined by a bend.
+  const pos = LEVEL_NAMES.map((_, i) => (i < 5 ? { x: 52 + i * 104, y: 46 } : { x: 52 + (9 - i) * 104, y: 156 }));
+  const d = `M ${pos[0].x} ${pos[0].y} ` + pos.slice(1).map((p, i) => (i === 4 ? `C 540 46, 540 156, ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(" ");
+  const ring = (frac: number) => { const r = 19, c = 2 * Math.PI * r; return { r, c, off: c * (1 - frac) }; };
+  const finish = LEVEL_STARTS[LEVEL_COUNT - 1];
+  return (
+    <figure className="mt-4">
+      <svg viewBox="0 0 560 210" className="w-full" role="img" aria-label={`Level ${cur} of ${LEVEL_COUNT}. ${LEVEL_NAMES.slice(0, cur - 1).join(", ")} passed. ${finish - points > 0 ? `${finish - points} points to ${LEVEL_NAMES[LEVEL_COUNT - 1]}.` : "Journey complete."}`}>
+        <path d={d} fill="none" stroke="#cbd5e1" strokeWidth="6" strokeLinecap="round" strokeDasharray="2 10" />
+        {LEVEL_NAMES.map((name, i) => {
+          const n = i + 1, p = pos[i], done = n < cur, here = n === cur, last = n === LEVEL_COUNT;
+          const g = ring(here ? l.into / l.size : 0);
+          return (
+            <g key={name}>
+              {here && <circle cx={p.x} cy={p.y} r={g.r} fill="none" stroke="#e2e8f0" strokeWidth="5" />}
+              {here && <circle cx={p.x} cy={p.y} r={g.r} fill="none" stroke="#1e3a5f" strokeWidth="5" strokeLinecap="round" strokeDasharray={g.c} strokeDashoffset={g.off} transform={`rotate(-90 ${p.x} ${p.y})`} />}
+              <circle cx={p.x} cy={p.y} r={here ? 14 : 15} fill={done ? "#16a34a" : here ? "#1e3a5f" : last ? "#fef3c7" : "#fff"} stroke={done ? "#16a34a" : last ? "#d97706" : "#94a3b8"} strokeWidth="2" />
+              <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill={done || here ? "#fff" : last ? "#92400e" : "#475569"}>{done ? "✓" : last ? "🏆" : n}</text>
+              <text x={p.x} y={p.y + 36} textAnchor="middle" fontSize="11" fontWeight={here ? 700 : 400} fill={here ? "#1e3a5f" : done ? "#166534" : "#64748b"}>{name}</text>
+              {!done && !here && <text x={p.x} y={p.y + 49} textAnchor="middle" fontSize="9.5" fill="#94a3b8">{LEVEL_STARTS[i]} pts</text>}
+              {here && <text x={p.x} y={p.y - 25} textAnchor="middle" fontSize="10" fontWeight="700" fill="#1e3a5f">{you(audience, "You're here", "Here")}</text>}
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption className="text-xs text-muted-foreground">
+        {cur >= LEVEL_COUNT ? you(audience, "You've reached Pre-Test Ready. Amazing!", "He's reached Pre-Test Ready.")
+          : you(audience, `${cur - 1} level${cur === 2 ? "" : "s"} done, ${LEVEL_COUNT - cur} to go. ${finish - points} more points and you're Pre-Test Ready 🏆`,
+              `${cur - 1} level${cur === 2 ? "" : "s"} passed of ${LEVEL_COUNT}; ${finish - points} points to the last, Pre-Test Ready.`)}
+      </figcaption>
+    </figure>
+  );
+}
+
 /** Games only began saving every answer on Saturday 12 December 2026 at 5pm, so earlier play isn't counted. Shown to both of them. */
 function GamesNote({ audience }: { audience: Audience }) {
   return (
@@ -189,6 +230,7 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
           <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(pct, 2)}%` }} />
         </div>
         <p className="mt-1 text-sm">{l.size - l.into} {you(audience, "more points to", "points to")} level {l.n + 1}</p>
+        <LevelPath points={points} audience={audience} />
         <ul className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
           {([["📚", "from lessons", lessons, `${lessonOk} right answer${lessonOk === 1 ? "" : "s"}`], ["🎮", "from games", games, `${gameOk} right answer${gameOk === 1 ? "" : "s"}, 3 each`], ["📝", "from homework", homework, ""]] as const).map(([e, label, n, sub]) => (
             <li key={label} className="rounded-md border border-border bg-background p-2"><span className="block text-lg" aria-hidden>{e}</span><span className="block text-sm font-semibold tabular-nums">{n} pts</span>{label}{sub && <span className="block text-[11px] text-muted-foreground">{sub}</span>}</li>
