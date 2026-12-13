@@ -41,6 +41,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [past, setPast] = useState<LiveSession[]>([]);
   const [practiceRun, setPracticeRun] = useState(false);
+  /** A draft lesson's questions can only be tried in a practice run until the lesson is booked. */
+  const [draft, setDraft] = useState(false);
   const [looked, setLooked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visuals, setVisuals] = useState<VisualRow[]>([]);
@@ -184,10 +186,12 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   if (!session || session.status === "ended") {
     return (
       <Shell title={`Live: ${w.title}`} back={back}>
+        <DraftCheck lessonId={w.lesson_id ?? null} onDraft={(d) => { setDraft(d); if (d) setPracticeRun(true); }} />
         <PlanNotes lessonId={w.lesson_id ?? null} />
+        {draft && <p className="mt-3 rounded-md border border-dashed border-slate-400 p-3 text-sm">This lesson is a draft, so {name} can't see it. You can run it as a practice run; book it on the Plan tab to teach it live.</p>}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className={btn} onClick={() => void start(practiceRun)}>{practiceRun ? "Start practice run" : `Start live lesson with ${name}`}</button>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={practiceRun} onChange={(e) => setPracticeRun(e.target.checked)} />Practice run</label>
+          <button type="button" className={btn} onClick={() => void start(draft || practiceRun)}>{draft || practiceRun ? "Start practice run" : `Start live lesson with ${name}`}</button>
+          {!draft && <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={practiceRun} onChange={(e) => setPracticeRun(e.target.checked)} />Practice run</label>}
         </div>
         <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions.{practiceRun ? ` Practice run: you answer as ${name} in "View as ${name}" (second tab, press Join). It's labelled "Practice run" in his Work tab, counts like a real lesson, and you can remove its data there.` : ""}</p>
         <ErrorNote text={error} />
@@ -695,6 +699,14 @@ function GameMirror({ g, name }: { g: GameState; name: string }) {
 
 
 /** Your private notes from the lesson form, big and at the top, before and during the lesson. Never on his screen. */
+function DraftCheck({ lessonId, onDraft }: { lessonId: string | null; onDraft: (d: boolean) => void }) {
+  useEffect(() => {
+    if (!lessonId) { onDraft(false); return; }
+    supabase.from("lessons").select("status").eq("id", lessonId).maybeSingle().then(({ data }) => onDraft(data?.status === "draft"));
+  }, [lessonId]);
+  return null;
+}
+
 function PlanNotes({ lessonId }: { lessonId: string | null }) {
   const [notes, setNotes] = useState<string | null>(null);
   const [open, setOpen] = useState(true);

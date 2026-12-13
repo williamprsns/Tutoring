@@ -115,18 +115,21 @@ function Lessons({ student, lessons, skills, topics, work, stats, reload }: Plan
   const [showAll, setShowAll] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const now = new Date().toISOString();
-  const upcoming = lessons.filter((l) => l.ends_at >= now);
-  const past = lessons.filter((l) => l.ends_at < now).reverse();
+  const drafts = lessons.filter((l) => l.status === "draft");
+  const upcoming = lessons.filter((l) => l.ends_at >= now && l.status !== "draft");
+  const past = lessons.filter((l) => l.ends_at < now && l.status !== "draft").reverse();
   const done = async () => { setEditing(null); await reload(); };
   const row = (l: Lesson, i: number, open: boolean) => editing !== "new" && editing?.id === l.id
     ? <LessonForm key={l.id} student={student} lesson={l} lessons={lessons} onDone={done} />
     : <LessonRow key={l.id} n={lessons.indexOf(l) + 1} lesson={l} onEdit={() => setEditing(l)} highlight={i === 0 && open} folded={!open}
-        onUnfold={() => setShowAll(true)} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />;
+        onUnfold={() => setShowAll(true)} notifyEmail={student.notify_email} skills={skills} topics={topics} work={work} stats={stats} reload={reload} />;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">Each lesson is a set of topic tiles: tap Topics to choose them, coloured by how he's doing (green 80%+, amber, red, grey not tried). Booking, moving or cancelling emails {student.notify_email}; a reminder goes 24 hours before.</p>
-      <button type="button" className={btn} onClick={() => setEditing("new")}>+ Book a lesson</button>
+      <p className="text-sm text-muted-foreground">Draft a lesson first: topics, questions, private notes and practice runs, all hidden from {student.profiles.display_name.split(" ")[0]}. Press Book when it's ready; booking, moving or cancelling emails {student.notify_email}, and a reminder goes 24 hours before.</p>
+      <button type="button" className={btn} onClick={() => setEditing("new")}>+ Draft a lesson</button>
       {editing === "new" && <LessonForm student={student} lesson={null} lessons={lessons} onDone={done} />}
+      {drafts.length > 0 && <h2 className="pt-2 font-medium">Drafts <span className="text-sm font-normal text-muted-foreground">· only you can see these</span></h2>}
+      {drafts.map((l) => row(l, 1, true))}
       <h2 className="pt-2 font-medium">Coming up</h2>
       {upcoming.length === 0 && <p className="text-sm text-muted-foreground">Nothing booked.</p>}
       {/* The next two lessons open; the rest folded to one line each until you need them */}
@@ -144,8 +147,9 @@ function Lessons({ student, lessons, skills, topics, work, stats, reload }: Plan
   );
 }
 
-function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, topics, work, stats, reload }: { lesson: Lesson; n: number; onEdit: () => void; highlight?: boolean; folded?: boolean; onUnfold?: () => void } & Omit<PlanProps, "student" | "lessons">) {
+function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, notifyEmail, skills, topics, work, stats, reload }: { lesson: Lesson; n: number; onEdit: () => void; highlight?: boolean; folded?: boolean; onUnfold?: () => void; notifyEmail: string | null } & Omit<PlanProps, "student" | "lessons">) {
   const [picking, setPicking] = useState(false);
+  const [booking, setBooking] = useState(false);
   const mine = topics.filter((t) => t.lesson_id === lesson.id).sort((a, b) => a.position - b.position);
   const tiles = mine.map((t) => skills.find((s) => s.id === t.skill_id)).filter(Boolean) as Skill[];
   const lessonWork = work.filter((w) => w.lesson_id === lesson.id);
@@ -166,15 +170,18 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
     <div className={`${card} ${highlight ? "border-primary" : ""} ${lesson.status === "cancelled" ? "opacity-60" : ""}`}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="font-medium">{/^lesson\b/i.test(lesson.title) ? "" : `${n}. `}{lesson.title}{lesson.status === "cancelled" ? " (cancelled)" : lesson.status === "done" ? " ✓" : ""}</p>
+          <p className="font-medium">{/^lesson\b/i.test(lesson.title) ? "" : `${n}. `}{lesson.title}{lesson.status === "cancelled" ? " (cancelled)" : lesson.status === "done" ? " ✓" : ""}
+            {lesson.status === "draft" && <span className="ml-2 rounded-full border border-dashed border-slate-400 px-2 py-0.5 text-xs font-normal text-slate-700">Draft</span>}</p>
           <p className="text-sm text-muted-foreground">{fmtWhen(lesson.starts_at)}{lesson.notified_at ? " · email sent" : ""}{lesson.reminded_at ? " · reminder sent" : ""}</p>
         </div>
         <span className="flex shrink-0 flex-wrap gap-1">
-          {lesson.meet_url && <a href={lesson.meet_url} target="_blank" rel="noopener noreferrer" className={`${btn} whitespace-nowrap !no-underline`}>Join Meet</a>}
+          {lesson.status === "draft" && !booking && <button type="button" className={btn} onClick={() => setBooking(true)}>Book</button>}
+          {lesson.meet_url && lesson.status !== "draft" && <a href={lesson.meet_url} target="_blank" rel="noopener noreferrer" className={`${btn} whitespace-nowrap !no-underline`}>Join Meet</a>}
           <button type="button" className={btnGhost} onClick={() => setPicking(!picking)} aria-expanded={picking}>{picking ? "Done" : "Topics"}</button>
           <button type="button" className={btnGhost} onClick={onEdit}>Edit</button>
         </span>
       </div>
+      {booking && <div className="mt-3"><BookButton lesson={lesson} email={notifyEmail} startOpen onCancel={() => setBooking(false)} onBooked={reload} /></div>}
       {lesson.focus && <p className="mt-2 text-sm">{lesson.focus}</p>}
       {tiles.length > 0 && (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -188,7 +195,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, skills, top
           {lessonWork.map((w) => (
             <li key={w.id} className="flex items-center justify-between gap-2">
               <span>{lessonWork.length > 1 ? `${w.title} · ` : ""}{w.kind === "practice" || w.kind === "timed_test" ? `${w.questions.length} questions${w.kind === "timed_test" ? " (timed)" : ""}` : `${w.title} (${w.kind})`}<span className="text-muted-foreground"> · {w.status === "done" ? "done" : w.status === "in_progress" ? "started" : "not started"}</span></span>
-              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/live/${w.id}`} className={btnGhost}>Live</Link>}
+              {(w.kind === "practice" || w.kind === "timed_test") && <Link href={`/tutor/${lesson.student_id}/live/${w.id}`} className={btnGhost}>{lesson.status === "draft" ? "Practice run" : "Live"}</Link>}
             </li>
           ))}
         </ul>
@@ -240,10 +247,11 @@ function timeSlots(current?: string): string[] {
 function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesson: Lesson | null; lessons: Lesson[]; onDone: () => Promise<void> }) {
   const [f, setF] = useState({
     title: lesson?.title ?? `Lesson ${lessons.length + 1}`,
-    starts: lesson ? toLocalInput(lesson.starts_at) : "",
+    // A new draft starts a week after the last lesson, at the same time; change it any time before booking.
+    starts: lesson ? toLocalInput(lesson.starts_at) : lessons.length ? toLocalInput(new Date(+new Date(lessons[lessons.length - 1].starts_at) + 7 * 86400000).toISOString()) : "",
     minutes: lesson ? String(Math.round((+new Date(lesson.ends_at) - +new Date(lesson.starts_at)) / 60000)) : "60",
     focus: lesson?.focus ?? "", plan: lesson?.plan ?? "", homework: lesson?.homework ?? "",
-    meet_url: lesson?.meet_url ?? "", location: lesson?.location ?? "", status: lesson?.status ?? "scheduled",
+    meet_url: lesson?.meet_url ?? "", location: lesson?.location ?? "", status: lesson?.status ?? "draft",
     mode: (lesson?.mode ?? "online") as "online" | "in_person",
   });
   const [current, setCurrent] = useState<Lesson | null>(lesson);
@@ -309,7 +317,8 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
     const was = original.current;
     if (saved) {
       let kind: "scheduled" | "updated" | "cancelled" | null = null;
-      if (!was) kind = "scheduled";
+      if (saved.status === "draft") kind = null;
+      else if (!was) kind = "scheduled";
       else if (saved.status === "cancelled" && was.status !== "cancelled") kind = "cancelled";
       else if ((was.starts_at !== saved.starts_at || was.ends_at !== saved.ends_at) && saved.status === "scheduled") kind = "updated";
       if (email && kind && saved.status !== "done") {
@@ -363,7 +372,7 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
   return (
     <form onSubmit={(e) => { e.preventDefault(); void flush(); }} className={`${card} relative grid gap-3 sm:grid-cols-2`}>
       <div className="flex items-center justify-between sm:col-span-2">
-        <p className="font-medium">{current ? "Edit lesson" : "New lesson"}</p>
+        <p className="font-medium">{f.status === "draft" ? (current ? "Edit draft" : "New draft lesson") : current ? "Edit lesson" : "New lesson"}</p>
         <span className="inline-flex min-h-[32px] items-center gap-1.5 text-sm" role="status" aria-live="polite">
           {saveState === "saving" ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" aria-hidden />Saving…</>
             : saveState === "saved" ? <><span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-xs text-white" aria-hidden>✓</span>Saved</>
@@ -403,11 +412,18 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
           : <label className={`${label} mt-2`}>Meet link (made for you by Create calendar event, or paste one)<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>}
       </fieldset>
       <label className={`${label} sm:col-span-2`}>Private notes (only you)<textarea className={`${input} py-2`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
-      {lesson && (
+      {lesson && f.status !== "draft" && (
         <label className={label}>Status<select className={input} value={f.status} onChange={set("status")}>
           <option value="scheduled">Booked</option><option value="done">Done</option><option value="cancelled">Cancelled</option>
         </select></label>
       )}
+      {f.status === "draft" ? (
+        <section className="rounded-md border border-dashed border-slate-400 bg-background p-3 sm:col-span-2" aria-label="Booking">
+          <p className="text-sm font-medium">Draft: only you can see it</p>
+          <p className="mt-1 text-sm text-muted-foreground">Add topics and questions, then use Practice run to try it. Nothing goes to {student.notify_email ?? "the parent"} or the calendar until you book.</p>
+          {current && <div className="mt-2"><BookButton lesson={{ ...current, starts_at: f.starts ? fromLocalInput(f.starts) : current.starts_at }} email={student.notify_email} before={flush} onBooked={onDone} /></div>}
+        </section>
+      ) : (
       <section className="rounded-md border border-border bg-background p-3 sm:col-span-2" aria-label="Calendar">
         <p className="text-sm font-medium">Calendar (studio@williamparsons.me)</p>
         {cal.connected === false ? (
@@ -437,12 +453,13 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
         )}
         {cal.msg && <p className="mt-2 text-sm" aria-live="polite">{cal.msg}</p>}
       </section>
-      <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={email} onChange={(e) => setEmail(e.target.checked)} />Email {student.notify_email} when you close, if it's new, moved or cancelled</label>
+      )}
+      {f.status !== "draft" && <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={email} onChange={(e) => setEmail(e.target.checked)} />Email {student.notify_email} when you close, if it's new, moved or cancelled</label>}
       <div className="flex flex-wrap gap-2 sm:col-span-2">
         <button type="button" className={btn} onClick={() => void close()} disabled={saveState === "saving"}>Close</button>
         <button type="button" className={`${btnGhost} text-red-700`} onClick={() => setConfirming(true)}>Delete</button>
       </div>
-      <p className="text-xs text-muted-foreground sm:col-span-2">Changes save as you type. Emails and calendar updates go when you press Close.</p>
+      <p className="text-xs text-muted-foreground sm:col-span-2">{f.status === "draft" ? "Changes save as you type." : "Changes save as you type. Emails and calendar updates go when you press Close."}</p>
       {confirming && (
         <div className="absolute inset-0 z-10 flex items-center justify-center rounded-md bg-background/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="del-title">
           <div className={`${card} max-w-sm shadow-lg`}>
@@ -457,6 +474,38 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
       )}
       <ErrorNote text={error} />
     </form>
+  );
+}
+
+/** Book a draft: it becomes a real lesson he can see, and the booking email goes. Asks first, since the email can't be unsent. */
+function BookButton({ lesson, email, before, onBooked, startOpen, onCancel }: { lesson: Lesson; email: string | null; before?: () => Promise<Lesson | null>; onBooked: () => Promise<void>; startOpen?: boolean; onCancel?: () => void }) {
+  const [asking, setAsking] = useState(!!startOpen);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const past = new Date(lesson.starts_at) < new Date();
+  async function book() {
+    setBusy(true); setErr(null);
+    if (before) await before();
+    const { error } = await supabase.from("lessons").update({ status: "scheduled" }).eq("id", lesson.id);
+    if (error) { setBusy(false); setErr(error.message); return; }
+    if (email) {
+      const r = await callFunction("lesson-notify", { lesson_id: lesson.id, kind: "scheduled" });
+      if (r.error) { setBusy(false); setErr(`Booked, but the email didn't send: ${r.error}`); return; }
+    }
+    setBusy(false); setAsking(false);
+    await onBooked();
+  }
+  if (!asking) return <button type="button" className={btn} onClick={() => setAsking(true)}>Book</button>;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/5 p-3 text-sm" role="group" aria-label="Book this lesson">
+      {past ? <span className="text-red-700">Its date has passed. Edit the date first.</span>
+        : <span>Book for {fmtWhen(lesson.starts_at)}{email ? ` and email ${email}` : ""}? He'll see it and its questions straight away.</span>}
+      <span className="flex gap-2">
+        <button type="button" className={btn} disabled={busy || past} onClick={() => void book()}>{busy ? "Booking…" : "Book it"}</button>
+        <button type="button" className={btnGhost} onClick={() => { setAsking(false); onCancel?.(); }}>Not yet</button>
+      </span>
+      {err && <span className="text-red-700">{err}</span>}
+    </div>
   );
 }
 
@@ -687,7 +736,7 @@ function NewWork({ student, lessons, onDone }: { student: Full; lessons: Lesson[
         <label className={`${label} sm:col-span-2`}>Title <span className="text-muted-foreground">(optional)</span><input className={input} value={f.title} onChange={set("title")} placeholder={asks ? "Made from the topics if you leave it blank" : ""} /></label>
         {kind === "timed_test" && <label className={label}>Time limit (minutes)<input className={input} inputMode="numeric" value={f.minutes} onChange={set("minutes")} /></label>}
         <label className={label}>Due lesson<select className={input} value={f.lesson_id} onChange={set("lesson_id")}>
-          <option value="">None</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+          <option value="">None</option>{lessons.map((l) => <option key={l.id} value={l.id}>{l.title}{l.status === "draft" ? " (draft)" : ""}</option>)}
         </select></label>
         <label className={label}>Due date <span className="text-muted-foreground">(optional)</span><input className={input} type="date" value={f.due} onChange={set("due")} /></label>
         <label className={`${label} sm:col-span-2`}>Note for him <span className="text-muted-foreground">(optional)</span><textarea className={`${input} py-2`} rows={2} value={f.instructions} onChange={set("instructions")} /></label>

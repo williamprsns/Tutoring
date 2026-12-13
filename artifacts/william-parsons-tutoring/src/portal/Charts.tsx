@@ -129,6 +129,17 @@ export function Sources({ lessons, games, work, className = "" }: { lessons: num
   );
 }
 
+/** Games only began saving every answer on Saturday 12 December 2026 at 5pm, so earlier play isn't counted. Shown to both of them. */
+function GamesNote({ audience }: { audience: Audience }) {
+  return (
+    <p className="mt-3 rounded-md border border-violet-200 bg-violet-50 p-2 text-xs text-violet-950">
+      🎮 {you(audience,
+        "Games have been saving every answer since Saturday 12 December 2026 at 5pm. Games you played before then aren't counted here, so if it looks like fewer than you played, that's why. Everything from now on counts!",
+        "Games have saved every answer since Saturday 12 December 2026 at 5pm. Games played before then weren't saved, so they aren't counted here.")}
+    </p>
+  );
+}
+
 const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
   counts: ({ rows, audience }) => {
     const list = areas(rows);
@@ -158,6 +169,7 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
           <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-violet-500 align-middle" aria-hidden />Games</span>
           <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-teal-500 align-middle" aria-hidden />Homework</span>
         </p>
+        <GamesNote audience={audience} />
       </div>
     );
   },

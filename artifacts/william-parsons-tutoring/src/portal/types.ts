@@ -5,7 +5,7 @@ export type Role = "tutor" | "student" | "parent";
 export type SkillStatus = "not_started" | "learning" | "secure" | "mastered";
 export type AssignmentKind = "practice" | "timed_test" | "simulation" | "game" | "link" | "reading";
 export type AssignmentStatus = "set" | "in_progress" | "done";
-export type LessonStatus = "scheduled" | "done" | "cancelled";
+export type LessonStatus = "draft" | "scheduled" | "done" | "cancelled";
 
 export type Profile = { id: string; role: Role; username: string | null; display_name: string; created_at: string };
 
