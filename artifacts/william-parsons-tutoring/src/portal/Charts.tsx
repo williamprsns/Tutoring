@@ -7,11 +7,12 @@ import { btn, btnGhost, card } from "./ui";
 import type { InsightRow } from "./Insights";
 
 export type Audience = "tutor" | "pupil";
-export type TileKey = "counts" | "level" | "strands" | "time" | "progress";
+export type TileKey = "counts" | "points" | "level" | "strands" | "time" | "progress";
 
 /** Every chart tile, in the order they appear in Insights and on his dashboard. */
 export const TILES: { key: TileKey; tutor: string; pupil: string; emoji: string }[] = [
   { key: "counts", tutor: "Questions by area", pupil: "Questions you've answered", emoji: "🧮" },
+  { key: "points", tutor: "How points work", pupil: "How you earn points", emoji: "🧾" },
   { key: "level", tutor: "Points and level", pupil: "Your level", emoji: "🚀" },
   { key: "strands", tutor: "Accuracy by area", pupil: "How accurate you are", emoji: "🎯" },
   { key: "time", tutor: "Time per question", pupil: "How quick you are", emoji: "⏱" },
@@ -21,7 +22,7 @@ export const TILES: { key: TileKey; tutor: string; pupil: string; emoji: string 
 /** Points and answers per day, from the pupil_progress function. */
 export type Progress = {
   points: { lessons: number; games: number; homework: number };
-  days: { d: string; lesson_n: number; lesson_ok: number; game_n: number; game_ok: number }[];
+  days: { d: string; lesson_n: number; lesson_ok: number; game_n: number; game_ok: number; lesson_pts?: number; game_pts?: number }[];
 };
 export function useProgress(studentId: string | null | undefined) {
   const [p, setP] = useState<Progress | null>(null);
@@ -215,6 +216,26 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
     );
   },
 
+  points: ({ audience }) => {
+    const row = (what: string, eq: string, ex: string) => (
+      <li className="grid grid-cols-[1fr_auto] items-baseline gap-2 rounded-md border border-border bg-background px-3 py-2">
+        <span className="text-sm">{what}<span className="block text-xs text-muted-foreground">{ex}</span></span>
+        <span className="font-mono text-sm font-semibold tabular-nums">{eq}</span>
+      </li>
+    );
+    return (
+      <div>
+        <p className="text-sm">{you(audience, "Every right answer earns points, and harder questions earn more. Points add up to your level.", "Every right answer earns points, weighted by difficulty; points add up to his level.")}</p>
+        <ul className="mt-3 space-y-2">
+          {row("Right answer in a lesson", "= the question's year", "Year 4 → 4 · Year 5 → 5 · Year 6 → 6 · Year 7 → 8 · Year 8 → 10")}
+          {row("Right answer in a game", "= 3", "every game question")}
+          {row("Homework", "= its marks", "added when it's marked")}
+        </ul>
+        <p className="mt-2 text-xs text-muted-foreground">{you(audience, "Example: a Year 5 question and a Year 7 Challenge, both right: 5 + 8 = 13 points.", "Example: a Year 5 question and a Year 7 Challenge, both right: 5 + 8 = 13 points.")}</p>
+      </div>
+    );
+  },
+
   level: ({ progress, audience }) => {
     if (!progress) return <Empty>Loading…</Empty>;
     const points = totalPoints(progress);
@@ -279,9 +300,10 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
     const days = progress?.days ?? [];
     if (!progress) return <Empty>Loading…</Empty>;
     if (!days.length) return <Empty>{you(audience, "Your progress shows here after your first lesson or game.", "Nothing yet.")}</Empty>;
-    // Questions each day as bars (lessons, games), and the day's accuracy as a line.
+    // Points each day as bars (lessons, games): harder questions earn more, so taller bars mean real progress, not just more questions.
+    const lp = (d: (typeof days)[number]) => d.lesson_pts ?? d.lesson_ok * 5, gp = (d: (typeof days)[number]) => d.game_pts ?? d.game_ok * 3;
     const W = 320, H = 170, L = 28, R = 28, T = 14, B = 26;
-    const maxN = Math.max(...days.map((d) => d.lesson_n + d.game_n), 1);
+    const maxN = Math.max(...days.map((d) => lp(d) + gp(d)), 1);
     const bw = Math.min(36, (W - L - R) / days.length - 6);
     const x = (i: number) => L + ((i + 0.5) * (W - L - R)) / days.length;
     const yN = (n: number) => H - B - (n / maxN) * (H - T - B);
@@ -291,25 +313,26 @@ const BODY: Record<TileKey, (p: BodyProps) => ReactNode> = {
     const pts = acc.map((p, i) => (p == null ? null : `${x(i)},${yP(p)}`)).filter(Boolean).join(" ");
     return (
       <div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-md" role="img" aria-label={days.map((d, i) => `${label(d.d)}: ${d.lesson_n + d.game_n} questions, ${acc[i]}% right`).join("; ")}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-md" role="img" aria-label={days.map((d, i) => `${label(d.d)}: ${lp(d) + gp(d)} points (${lp(d)} from lessons, ${gp(d)} from games), ${acc[i]}% right`).join("; ")}>
           <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="currentColor" strokeOpacity={0.3} />
           {[0, 50, 100].map((p) => <text key={p} x={W - R + 4} y={yP(p) + 3} fontSize={9} fill="currentColor" opacity={0.6}>{p}%</text>)}
           {days.map((d, i) => (
             <g key={d.d}>
-              <rect x={x(i) - bw / 2} y={yN(d.lesson_n)} width={bw} height={H - B - yN(d.lesson_n)} rx={3} fill="hsl(var(--primary))" opacity={0.85} />
-              <rect x={x(i) - bw / 2} y={yN(d.lesson_n + d.game_n)} width={bw} height={yN(d.lesson_n) - yN(d.lesson_n + d.game_n)} rx={3} fill="#8b5cf6" opacity={0.85} />
+              <rect x={x(i) - bw / 2} y={yN(lp(d))} width={bw} height={H - B - yN(lp(d))} rx={3} fill="hsl(var(--primary))" opacity={0.85}><title>{`${lp(d)} points from lessons`}</title></rect>
+              <rect x={x(i) - bw / 2} y={yN(lp(d) + gp(d))} width={bw} height={yN(lp(d)) - yN(lp(d) + gp(d))} rx={3} fill="#8b5cf6" opacity={0.85}><title>{`${gp(d)} points from games`}</title></rect>
               <text x={x(i)} y={H - 10} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.7}>{label(d.d)}</text>
-              <text x={x(i)} y={yN(d.lesson_n + d.game_n) - 3} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.8}>{d.lesson_n + d.game_n}</text>
+              <text x={x(i)} y={yN(lp(d) + gp(d)) - 3} fontSize={9} textAnchor="middle" fill="currentColor" opacity={0.8}>{lp(d) + gp(d)} pts</text>
             </g>
           ))}
           {pts && <polyline points={pts} fill="none" stroke="#059669" strokeWidth={2.5} />}
           {acc.map((p, i) => p == null ? null : <circle key={i} cx={x(i)} cy={yP(p)} r={4} fill="#059669" stroke="hsl(var(--card))" strokeWidth={1.5}><title>{`${label(days[i].d)}: ${p}% right`}</title></circle>)}
         </svg>
         <p className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
-          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-primary align-middle" aria-hidden />Lesson questions</span>
-          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-violet-500 align-middle" aria-hidden />Game questions</span>
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-primary align-middle" aria-hidden />Points from lessons</span>
+          <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-violet-500 align-middle" aria-hidden />Points from games</span>
           <span><span className="mr-1 inline-block h-0.5 w-3 bg-emerald-600 align-middle" aria-hidden />% right that day</span>
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">{you(audience, "Each bar is the points you earned that day. Harder questions earn more, so taller bars mean you're tackling tougher stuff.", "Each bar is the day's points; harder questions earn more, so the bars grow as the work gets harder, not just as he answers more.")}</p>
       </div>
     );
   },

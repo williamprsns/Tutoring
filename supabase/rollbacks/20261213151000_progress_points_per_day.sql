@@ -1,0 +1,1 @@
+-- Re-run pupil_progress from 20261212170000_game_attempts_progress.sql (the extra keys are only additions; the app ignores missing ones).
