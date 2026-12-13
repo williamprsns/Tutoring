@@ -144,3 +144,33 @@ export function orderOf(layout: string[] | null | undefined): string[] {
   const known = (layout ?? []).filter((k, i, a) => DEFAULT_ORDER.includes(k) && a.indexOf(k) === i);
   return [...known, ...DEFAULT_ORDER.filter((k) => !known.includes(k))];
 }
+
+/** A lesson's general notes (session_notes): William writes them; "shared" puts them at the top of the pupil's lesson page.
+ *  Saves a moment after each change. */
+export function useSessionNotes(sessionId: string | null) {
+  const [body, setBody] = useState("");
+  const [shared, setShared] = useState(false);
+  const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const latest = useRef({ body: "", shared: false });
+  useEffect(() => {
+    if (!sessionId) return;
+    supabase.from("session_notes").select("body, shared").eq("session_id", sessionId).maybeSingle().then(({ data }) => {
+      const d = (data as { body: string; shared: boolean } | null) ?? { body: "", shared: false };
+      latest.current = d; setBody(d.body); setShared(d.shared);
+    });
+  }, [sessionId]);
+  function save(patch: Partial<{ body: string; shared: boolean }>, wait = 500) {
+    if (!sessionId) return;
+    latest.current = { ...latest.current, ...patch };
+    if (patch.body != null) setBody(patch.body);
+    if (patch.shared != null) setShared(patch.shared);
+    clearTimeout(timer.current);
+    setState("saving");
+    timer.current = setTimeout(async () => {
+      const { error } = await supabase.from("session_notes").upsert({ session_id: sessionId, ...latest.current, updated_at: new Date().toISOString() });
+      setState(error ? "error" : "saved");
+    }, wait);
+  }
+  return { body, shared, state, setBody: (b: string) => save({ body: b }), setShared: (s: boolean) => save({ shared: s }, 0) };
+}

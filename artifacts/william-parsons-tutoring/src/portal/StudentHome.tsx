@@ -42,6 +42,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
   const [sent, setSent] = useState<string[]>([]);
   const [sims, setSims] = useState<string[]>([]);
   const [shares, setShares] = useState<string[]>([]);
+  /** Finished real lessons, so a past lesson tile can open its page. */
+  const [done, setDone] = useState<{ id: string; lesson_id: string | null; assignment_id: string; created_at: string }[]>([]);
   const progress = useProgress(shares.length ? uid : null);
 
   // A live lesson William has started: show a big "Join" button. (In preview, his practice runs.)
@@ -61,6 +63,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
       .then(({ data }) => setSent(((data as { game: string }[] | null) ?? []).map((g) => g.game)));
     supabase.from("student_sims").select("sim").eq("student_id", profile.id).order("pushed_at")
       .then(({ data }) => setSims(((data as { sim: string }[] | null) ?? []).map((r) => r.sim)));
+    supabase.from("live_sessions").select("id, lesson_id, assignment_id, created_at").eq("student_id", profile.id).eq("status", "ended").eq("practice", false).is("undone_at", null).order("created_at")
+      .then(({ data }) => setDone((data as typeof done | null) ?? []));
     supabase.from("insight_shares").select("tile").eq("student_id", profile.id)
       .then(({ data }) => setShares(((data as { tile: string }[] | null) ?? []).map((r) => r.tile)));
     if (preview) supabase.from("profiles").select("display_name").eq("id", profile.id).maybeSingle().then(({ data }) => setPupilName(data?.display_name ?? ""));
@@ -132,21 +136,52 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
       {SHOW_EXTRAS && <div className="mt-4"><Quest part="top" stats={uid ? stats : []} skills={skills} taskPoints={me?.points ?? 0} preview={preview} back={home} /></div>}
 
       <section className="mt-6">
-        <h2 className="mb-2 font-medium">Your next lesson</h2>
-        {next ? (
-          <div className={`${card} border-2 border-primary`}>
-            <p className="font-medium">{next.title}</p>
-            <p className="text-sm text-muted-foreground">{new Date(next.starts_at).toDateString() === new Date().toDateString() ? `Today at ${new Date(next.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : fmtWhen(next.starts_at)}</p>
-            {next.focus && <p className="mt-2 text-sm">{next.focus}</p>}
-            {nextTopics.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-2" aria-label="Topics">
-                {nextTopics.map((t) => <li key={t} className="rounded-full border border-border bg-background px-3 py-1 text-sm">{t}</li>)}
-              </ul>
-            )}
-            {next.mode === "in_person" && next.location && <p className="mt-3 text-sm"><span className="font-medium">Where:</span> {next.location}</p>}
-            {next.mode !== "in_person" && next.meet_url && <a href={next.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-primary px-4 text-sm font-medium !text-primary-foreground !no-underline">{/meet\.google\.com/.test(next.meet_url) ? "Join the lesson on Google Meet" : "Join the lesson"}</a>}
-          </div>
-        ) : <p className={`${card} text-sm text-muted-foreground`}>Nothing booked yet.</p>}
+        <h2 className="mb-2 font-medium">Lessons</h2>
+        {(() => {
+          const shown = lessons.filter((l) => l.status !== "draft" && l.status !== "cancelled");
+          if (!shown.length) return <p className={`${card} text-sm text-muted-foreground`}>Nothing booked yet.</p>;
+          const lessonHref = (sid: string) => (preview ? `/tutor/${uid}/as/lesson/${sid}` : `/lesson/${sid}`);
+          return (
+            <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {shown.map((l) => {
+                const isNext = next?.id === l.id;
+                const sess = done.filter((d) => d.lesson_id === l.id || work.some((w) => w.id === d.assignment_id && w.lesson_id === l.id)).at(-1);
+                const past = l.ends_at < now || !!sess;
+                const when = new Date(l.starts_at).toDateString() === new Date().toDateString() ? `Today at ${new Date(l.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` : fmtWhen(l.starts_at);
+                if (isNext && !sess) return (
+                  <li key={l.id} className="rounded-lg border-2 border-emerald-500 bg-emerald-50 p-4 text-emerald-950 sm:col-span-2 lg:col-span-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Next lesson</p>
+                    <p className="font-medium">{l.title}</p>
+                    <p className="text-sm">{when}</p>
+                    {l.focus && <p className="mt-2 text-sm">{l.focus}</p>}
+                    {nextTopics.length > 0 && (
+                      <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Topics">
+                        {nextTopics.map((t) => <li key={t} className="rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-xs">{t}</li>)}
+                      </ul>
+                    )}
+                    {l.mode === "in_person" && l.location && <p className="mt-3 text-sm"><span className="font-medium">Where:</span> {l.location}</p>}
+                    {l.mode !== "in_person" && l.meet_url && <a href={l.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-emerald-700 px-4 text-sm font-medium !text-white !no-underline">{/meet\.google\.com/.test(l.meet_url) ? "Join on Google Meet" : "Join the lesson"}</a>}
+                  </li>
+                );
+                if (past && sess) return (
+                  <li key={l.id}>
+                    <Link href={lessonHref(sess.id)} className="flex h-full min-h-[88px] flex-col rounded-lg border border-border bg-card p-4 !no-underline hover:border-ring">
+                      <span className="flex items-center justify-between gap-2"><span className="font-medium text-foreground">{l.title}</span><span className="text-emerald-700" aria-label="done">✓</span></span>
+                      <span className="text-sm text-muted-foreground">{fmtWhen(l.starts_at)}</span>
+                      <span className="mt-auto pt-2 text-sm text-primary">See every question →</span>
+                    </Link>
+                  </li>
+                );
+                return (
+                  <li key={l.id} className={`rounded-lg border p-4 ${past ? "border-border bg-card text-muted-foreground" : "border-dashed border-border bg-background"}`}>
+                    <p className="font-medium">{l.title}</p>
+                    <p className="text-sm text-muted-foreground">{when}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          );
+        })()}
         {lastDone?.homework && <p className="mt-2 text-sm"><span className="font-medium">Before next time:</span> {lastDone.homework}</p>}
       </section>
 

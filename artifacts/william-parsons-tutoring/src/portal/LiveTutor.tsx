@@ -11,7 +11,7 @@ import { Maths } from "./Maths";
 import { fieldsFromParams, paramsFromFields, Visual, VISUAL_KINDS } from "./Visual";
 import { fitVisual, type QText } from "./fit";
 import { PupilScreen } from "./LivePupil";
-import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf } from "./live";
+import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf, useSessionNotes } from "./live";
 
 type Rag = "red" | "amber" | "green";
 /** The words, options and picture of the version on screen, for fitting a visual's numbers to it. */
@@ -51,11 +51,10 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   /** Year each version is pitched at, from the question bank (by bank ID, or by matching the wording for older work). */
   const [bankYears, setBankYears] = useState<{ byId: Map<string, VYears>; byPrompt: Map<string, VYears> }>({ byId: new Map(), byPrompt: new Map() });
   const { session, setSession, responses, notes, setNotes, log, marks, setMarks, presence } = useLive(sessionId, { tutor: true });
+  const general = useSessionNotes(sessionId);
   const now = useNow();
   const noteTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const genTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [noteState, setNoteState] = useState<"" | "saving" | "saved" | "error">("");
-  const [genState, setGenState] = useState<"" | "saving" | "saved" | "error">("");
 
   async function loadAssignment() {
     const [a, k] = await Promise.all([
@@ -149,16 +148,6 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
     }, patch.body != null ? 400 : 0);
   }
 
-  function saveGeneral(text: string) {
-    if (!session) return;
-    setSession({ ...session, general_notes: text, updated_at: new Date().toISOString() });
-    clearTimeout(genTimer.current);
-    genTimer.current = setTimeout(async () => {
-      setGenState("saving");
-      const { error: e } = await supabase.from("live_sessions").update({ general_notes: text }).eq("id", session.id);
-      setGenState(e ? "error" : "saved");
-    }, 500);
-  }
 
   async function end() {
     if (!session) return;
@@ -343,10 +332,10 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
 
       <section className={card} aria-label="Lesson notes">
         <label className="block text-sm font-medium">General lesson notes (only you see these)
-          <textarea rows={4} value={session.general_notes ?? ""} onChange={(e) => saveGeneral(e.target.value)}
+          <textarea rows={4} value={general.body} onChange={(e) => general.setBody(e.target.value)}
             placeholder="What to improve, what to change next time, how he's feeling…" className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm font-normal outline-none focus:border-ring" />
         </label>
-        <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">{genState === "saving" ? "Saving…" : genState === "saved" ? "Saved" : genState === "error" ? "Didn't save" : ""}</p>
+        <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">{general.state === "saving" ? "Saving…" : general.state === "saved" ? "Saved" : general.state === "error" ? "Didn't save" : ""}</p>
       </section>
 
       <ScreenOrder layout={session.layout} visualOn={!!session.visual} gameOn={!!session.game} save={(layout) => update({ layout })} />

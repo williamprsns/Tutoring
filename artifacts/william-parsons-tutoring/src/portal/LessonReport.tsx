@@ -82,7 +82,7 @@ function overviewFor(name: string, r: ReturnType<typeof build>) {
 
 export type ReportOptions = { overview: string; message: string; questions: boolean; tutorNotes: boolean };
 
-function html(name: string, s: LiveSession, w: Assignment, r: ReturnType<typeof build>, o: ReportOptions) {
+function html(name: string, s: LiveSession, w: Assignment, r: ReturnType<typeof build>, o: ReportOptions, general: string) {
   const date = new Date(s.created_at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const chip = (x: Item) => {
     const label = x.variant === "steps" ? "Steps" : x.variant === "challenge" ? "Challenge" : "Core";
@@ -133,7 +133,7 @@ ${o.overview.trim() ? `<div class="overview">${esc(o.overview.trim())}</div>` : 
 <div class="cols"><div><h2>What went well</h2>${tiles(r.strong, "good", "Keep going: we'll find these next time.")}</div>
 <div><h2>What to practise next</h2>${tiles(r.practise, "work", "Nothing tricky this time. Brilliant!")}</div></div>
 ${o.message.trim() ? `<h2>A note from William</h2><div class="message">${esc(o.message.trim())}</div>` : ""}
-${o.tutorNotes && s.general_notes.trim() ? `<h2>Lesson notes</h2><div class="message">${esc(s.general_notes.trim())}</div>` : ""}
+${o.tutorNotes && general.trim() ? `<h2>Lesson notes</h2><div class="message">${esc(general.trim())}</div>` : ""}
 ${o.questions ? `<h2>Every question</h2><table><thead><tr><th>Q</th><th>Question</th><th>Your answer</th><th></th><th>Time</th></tr></thead><tbody>${rows}</tbody></table>
 ${r.notReached ? `<p class="muted">${r.notReached} more question${r.notReached === 1 ? "" : "s"} carry over to next time.</p>` : ""}` : ""}
 <footer>William Parsons Tutoring · tutor.williamparsons.me</footer>
@@ -141,7 +141,7 @@ ${r.notReached ? `<p class="muted">${r.notReached} more question${r.notReached =
 }
 
 /** "Export PDF": a pop-up with the report, a couple of choices, and Save as PDF. */
-export function ReportButton({ studentId, s, w, log, notes }: { studentId: string; s: LiveSession; w: Assignment; log: LiveAnswer[]; notes: LiveNote[]; marks?: LiveMark[] }) {
+export function ReportButton({ studentId, s, w, log, notes, general = "" }: { studentId: string; s: LiveSession; w: Assignment; log: LiveAnswer[]; notes: LiveNote[]; marks?: LiveMark[]; general?: string }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const r = useMemo(() => build(s, w, log, notes), [s, w, log, notes]);
@@ -157,7 +157,7 @@ export function ReportButton({ studentId, s, w, log, notes }: { studentId: strin
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [open]);
-  const doc = name ? html(name, s, w, r, o) : "";
+  const doc = name ? html(name, s, w, r, o, general) : "";
   const field = "mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring";
   return (
     <>

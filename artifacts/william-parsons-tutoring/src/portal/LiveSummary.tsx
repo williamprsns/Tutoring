@@ -6,7 +6,7 @@ import { btnGhost, card, Loading, Shell } from "./ui";
 import type { Question } from "./types";
 import { topicByKey } from "./data";
 import { Maths } from "./Maths";
-import { clock, stamp, VARIANT_LABEL, versionOf } from "./live";
+import { clock, stamp, useSessionNotes, VARIANT_LABEL, versionOf } from "./live";
 import { ReportButton } from "./LessonReport";
 
 type Row = { qid: string; n: number; subject: string; rag: LiveMark["rag"]; keys: string[] };
@@ -24,17 +24,15 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
   const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [showUntouched, setShowUntouched] = useState(false);
+  const general = useSessionNotes(sessionId);
+  const [pupil, setPupil] = useState("him");
+  useEffect(() => { supabase.from("profiles").select("display_name").eq("id", studentId).maybeSingle().then(({ data }) => setPupil(((data?.display_name as string | undefined) ?? "him").split(" ")[0])); }, [studentId]);
 
   /** Notes and marks can be edited here after the lesson; each change saves a moment after you stop typing. */
   function later(key: string, fn: () => PromiseLike<{ error: unknown }>, ms = 600) {
     clearTimeout(timers.current[key]);
     setSaveState("saving");
     timers.current[key] = setTimeout(async () => { const { error } = await fn(); setSaveState(error ? "error" : "saved"); }, ms);
-  }
-  function editGeneral(text: string) {
-    if (!s) return;
-    setS({ ...s, general_notes: text });
-    later("general", () => supabase.from("live_sessions").update({ general_notes: text }).eq("id", s.id));
   }
   function editNote(qkey: string, patch: Partial<Pick<LiveNote, "body" | "shared">>) {
     const cur = notes.find((x) => x.question_key === qkey) ?? { session_id: sessionId, question_key: qkey, body: "", shared: false, updated_at: "" };
@@ -93,7 +91,7 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
 
   function asText() {
     const L: string[] = [`${w!.title}, ${s!.practice ? "practice run" : "live lesson"}, ${new Date(s!.created_at).toLocaleString("en-GB")}`, `${right} right of ${lastPerKey.length} answered${mins != null ? `, ${mins} minutes` : ""}`, ""];
-    if (s!.general_notes.trim()) L.push("General notes:", s!.general_notes.trim(), "");
+    if (general.body.trim()) L.push("General notes:", general.body.trim(), "");
     for (const r of rows) {
       L.push(`Q${r.n}${r.rag ? ` [${r.rag}]` : ""}`);
       for (const k of r.keys) {
@@ -121,7 +119,7 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className={btnGhost} aria-pressed={filter === "attention"} onClick={() => setFilter(filter === "all" ? "attention" : "all")}>{filter === "all" ? "Only what needs work" : "Show everything"}</button>
         <button type="button" className={btnGhost} onClick={async () => { await navigator.clipboard.writeText(asText()); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? "Copied ✓" : "Copy as text"}</button>
-        <ReportButton studentId={studentId} s={s} w={w} log={log} notes={notes} />
+        <ReportButton studentId={studentId} s={s} w={w} log={log} notes={notes} general={general.body} />
         <button type="button" className={btnGhost} onClick={() => window.print()}>Print</button>
         <Link href={`/tutor/${studentId}/live/${w.id}`} className={btnGhost}>Back to the live console</Link>
         {s.practice && (
@@ -136,11 +134,17 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
 
       <section className={`${card} mt-4 print:border-0`}>
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="font-medium">General notes <span className="text-xs font-normal text-muted-foreground">(only you see these)</span></h2>
-          <span className="text-xs text-muted-foreground" role="status" aria-live="polite">{saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved ✓" : saveState === "error" ? "Didn't save, try again" : "Edit any note or mark here"}</span>
+          <h2 className="font-medium">General notes <span className="text-xs font-normal text-muted-foreground">{general.shared ? `(shared: at the top of ${pupil}'s lesson page)` : "(only you see these)"}</span></h2>
+          <span className="text-xs text-muted-foreground" role="status" aria-live="polite">{[general.state, saveState].includes("saving") ? "Saving…" : [general.state, saveState].includes("error") ? "Didn't save, try again" : [general.state, saveState].includes("saved") ? "Saved ✓" : "Edit any note or mark here"}</span>
         </div>
-        <textarea aria-label="General notes" rows={3} value={s.general_notes} onChange={(e) => editGeneral(e.target.value)} placeholder="What to improve, what to change next time, how he was feeling…"
+        <textarea aria-label="General notes" rows={4} value={general.body} onChange={(e) => general.setBody(e.target.value)} placeholder="What to improve, what to change next time, how he was feeling…"
           className="mt-2 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
+        {!s.practice && (
+          <button type="button" aria-pressed={general.shared} onClick={() => general.setShared(!general.shared)}
+            className={`mt-2 inline-flex min-h-[40px] items-center gap-2 rounded-md border px-3 text-sm ${general.shared ? "border-emerald-600 bg-emerald-50 text-emerald-900" : "border-border bg-card"}`}>
+            {general.shared ? `✓ Shared with ${pupil}: tap to take it back` : `Share with ${pupil}`}
+          </button>
+        )}
       </section>
 
       <ol className="mt-4 space-y-3">
