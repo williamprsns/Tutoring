@@ -127,6 +127,11 @@
     const topicKeys = [...new Set(makers.map((m) => { try { return m().topic; } catch { return null; } }).filter(Boolean))];
     const chips = topicKeys.length ? `<p style="margin:8px 0 0;font-weight:bold">What you're practising</p><ul class="chips" aria-label="What you're practising">${topicKeys.map((k) => `<li>${escH(nice(k))}</li>`).join("")}</ul>` : "";
     const ROUND = cfg.seconds || 60, GOAL = cfg.goal || 12;
+    // A picture that changes with every answer (scenes.js), and optional checkpoints (every CP right answers).
+    const SCENE = !!(cfg.scene && window.TutorScenes);
+    const CP = cfg.checkpoint || 0, cpKey = `tutor-game-cp-${cfg.set}`;
+    const savedCp = () => { try { return Number(localStorage.getItem(cpKey) || 0); } catch { return 0; } };
+    const bestRight = Number(localStorage.getItem(`tutor-game-bestright-${cfg.set}`) || 0);
     // Clock text: "45s" for short rounds, "29:59" once a round is two minutes or more.
     const clock = (n) => (ROUND >= 120 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}` : `${n}s`);
     const span = ROUND >= 120 ? `${Math.round(ROUND / 60)} minutes` : `${ROUND} seconds`;
@@ -139,8 +144,11 @@
     function intro() {
       root.innerHTML = `${backLink}<h1>${cfg.emoji} ${cfg.title}</h1><p class="sub">${cfg.intro}</p>${chips}${previewNote}
         <div class="card"><p>${GOAL} right answers gets you to the ${cfg.finish}. You have ${span}. Three in a row = bonus points. Get one wrong and the clock stops while you see how to do it.</p>
-        <p class="tip" id="best">Your best: <b>${best()}</b></p><button class="main" id="go">Start</button></div>`;
-      root.querySelector("#go").onclick = play;
+        <p class="tip" id="best">Your best: <b>${best()}</b></p>
+        ${CP && savedCp() ? `<button class="main" id="cont">Continue from checkpoint ${savedCp() / CP}${window.TutorScenes && cfg.scene === "quest" ? `: ${window.TutorScenes.LANDS[savedCp() / CP - 1][1]}` : ""}</button>` : ""}
+        <button class="main" id="go"${CP && savedCp() ? ' style="background:#fff;color:#2f4a6b"' : ""}>${CP && savedCp() ? "Start from the beginning" : "Start"}</button></div>`;
+      root.querySelector("#go").onclick = () => { try { localStorage.removeItem(cpKey); } catch {} play(0); };
+      const cont = root.querySelector("#cont"); if (cont) cont.onclick = () => play(savedCp());
       livePing({ slug: cfg.set, title: cfg.title, emoji: cfg.emoji, phase: "start", goal: GOAL, right: 0, score: 0, streak: 0, clock: clock(ROUND) }, true);
       accountBest(cfg.set).then((b) => {
         if (b == null) return;
@@ -149,8 +157,8 @@
       });
     }
 
-    function play() {
-      let score = 0, right = 0, streak = 0, left = ROUND, cur = null, done = false, shownAt = 0;
+    function play(startAt = 0) {
+      let score = 0, right = startAt, streak = 0, left = ROUND, cur = null, done = false, shownAt = 0;
       let locked = false, paused = false, saveFailed = false, saved = 0, roundSaved = false;
       const missed = [], log = [], pending = [], saves = [];
       // Each go is one attempt: its answers carry the attempt's id, so William can see every attempt answer by answer.
@@ -172,13 +180,17 @@
       };
       root.innerHTML = `${previewNote}<h1>${cfg.emoji} ${cfg.title}</h1>
         <div class="bar"><span id="t">⏱ ${clock(ROUND)}</span><span id="s">⭐ 0</span><span id="k">🔥 0</span></div>
-        <div class="track" style="background:${cfg.track || "#38bdf8"}"><div class="lane"></div><div class="runner" id="r">${cfg.emoji}</div><div class="finish">${cfg.finishEmoji || "🏁"}</div></div>
+        ${SCENE ? `<div id="scene" style="margin:8px 0 16px"></div>` : `<div class="track" style="background:${cfg.track || "#38bdf8"}"><div class="lane"></div><div class="runner" id="r">${cfg.emoji}</div><div class="finish">${cfg.finishEmoji || "🏁"}</div></div>`}
         <div class="card" id="c"></div>`;
       const $ = (id) => root.querySelector(id);
       let phase = "playing", typed = "", last = null;
       const st = () => ({ slug: cfg.set, title: cfg.title, emoji: cfg.emoji, phase, goal: GOAL, right, score, streak, clock: clock(left), wrong: missed.length,
         topic: cur ? nice(cur.topic) : "", q: cur ? plain(cur.q) : "", options: cur?.options ?? null, svg: cur?.svg && cur.svg.length < 6000 ? cur.svg : null, typed, last });
-      const move = () => { $("#r").style.left = `calc(${Math.min(right / GOAL, 1) * 85}% + 4px)`; };
+      let lastOk = null, lastMs = 0;
+      const move = () => {
+        if (SCENE) { window.TutorScenes.draw(cfg.scene, $("#scene"), { right, goal: GOAL, streak, wrong: missed.length, ok: lastOk, ms: lastMs, left, round: ROUND, best: bestRight }); return; }
+        $("#r").style.left = `calc(${Math.min(right / GOAL, 1) * 85}% + 4px)`;
+      };
       move();
       // The clock stops while he reads how to do one he got wrong.
       const timer = setInterval(() => { if (paused) return; left--; $("#t").textContent = `⏱ ${clock(left)}`; if (left <= 0) end(); }, 1000);
@@ -216,7 +228,10 @@
         if (ok) { right++; streak++; score += 10 + (streak >= 3 ? 5 : 0); c.className = "card flash-good"; }
         else { streak = 0; missed.push({ q: cur.q, a: cur.answer, given, tip: cur.tip }); c.className = "card flash-bad"; }
         $("#s").textContent = `⭐ ${score}`; $("#k").textContent = `🔥 ${streak}`;
+        lastOk = ok; lastMs = ms;
         move();
+        // Boss Level and other checkpoint games: remember the last checkpoint reached, so the next go can start there.
+        if (ok && CP && right % CP === 0 && right < GOAL) { try { localStorage.setItem(cpKey, String(right)); } catch {} }
         last = { q: plain(cur.q), given: String(given ?? ""), ok, answer: plain(cur.answer) };
         if (!ok) { phase = "wrong"; livePing(st(), true); }
         if (right >= GOAL) { score += left * 2; return end(true); }
@@ -232,6 +247,8 @@
 
       function end(won) {
         if (done) return; done = true; paused = false; clearInterval(timer);
+        if (won && CP) { try { localStorage.removeItem(cpKey); } catch {} }
+        try { if (right > bestRight) localStorage.setItem(`tutor-game-bestright-${cfg.set}`, String(right)); } catch {}
         flush();
         window.removeEventListener("pagehide", leave);
         phase = "done"; livePing(st(), true);
@@ -250,7 +267,7 @@
           ${missed.length ? `<p><b>Learn from these:</b></p><ol>${missed.map((m) => `<li>${m.q}<br><span class="bad">You: ${escH(m.given) || "(blank)"}</span> · <span class="good">Answer: ${m.a}</span><div class="tip">${m.tip || ""}</div></li>`).join("")}</ol>` : "<p class='good'>No mistakes. Brilliant!</p>"}
           <button class="main" id="again">Play again</button>
           ${EMBEDDED ? "" : `<a class="main link" href="${BACK}">${PREVIEW ? "Back to his dashboard" : "Back to my dashboard"}</a>`}</div>`;
-        root.querySelector("#again").onclick = play;
+        root.querySelector("#again").onclick = () => play(CP && !won ? savedCp() : 0);
         // Only say "saved" once the database has actually said yes.
         if (!PREVIEW && signedIn) Promise.all(saves).then(() => {
           const el = root.querySelector("#saved"); if (!el) return;
