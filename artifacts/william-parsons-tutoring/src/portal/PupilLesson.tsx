@@ -94,8 +94,10 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
     return { status: "wrong", tries: sends.length, ms: sends[0].ms, variants };
   }
 
-  const rows = w.questions.map((q, i) => ({ q, n: i + 1, ...statusOf(q) }));
-  const reached = rows.filter((r) => r.status !== "none");
+  // Only the questions you did together: anything not reached in the lesson stays out of his review.
+  const rows = w.questions.map((q, i) => ({ q, n: i + 1, ...statusOf(q) })).filter((r) => r.status !== "none")
+    .map((r, i) => ({ ...r, n: i + 1 }));
+  const reached = rows;
   const date = new Date(s.created_at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   return (
@@ -103,7 +105,7 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
       {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">This is the lesson page exactly as he sees it. Redo here saves nothing.</p>}
       <p className="text-sm text-muted-foreground">{date}</p>
       <h1 className="text-2xl font-semibold">{lessonTitle || w.title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{reached.length} of {w.questions.length} questions answered · {rows.filter((r) => r.status === "first").length} right first time</p>
+      <p className="mt-1 text-sm text-muted-foreground">{reached.length} questions we did together · {rows.filter((r) => r.status === "first").length} right first time</p>
 
       <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]">
         {general.trim() ? (
@@ -137,7 +139,7 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-xs text-muted-foreground">Green: right first time. Blue: right after another go. Amber: one to try again. Dashed: we didn't reach it yet.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Green: right first time. Blue: right after another go. Amber: one to try again. Grey: a written answer.</p>
 
       {sheet && (
         <QuestionSheet sheet={sheet} setSheet={setSheet} assignmentId={w.id} sends={(v) => byKey.get(keyOf(sheet.q.id, v)) ?? []}
