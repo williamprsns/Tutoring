@@ -253,7 +253,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         <p className="text-xs text-muted-foreground">{topicTitle(q.topic)}{q.added_live ? " · added during a lesson" : ""}</p>
         <p className="mt-1 whitespace-pre-line text-lg font-medium">{idx + 1}. <Maths text={v.prompt} /></p>
         {!split && <Pic spec={v.pic} />}
-        {v.widget && <p className="mt-1 text-sm text-muted-foreground">{v.widget.kind === "pick" ? `He taps numbers on a grid (${v.widget.from} to ${v.widget.to}).` : v.widget.kind === "tree" ? `He builds a factor tree for ${v.widget.root}.` : `He builds factor trees for ${v.widget.roots.join(" and ")}, then types the answer.`}</p>}
+        {v.widget && <p className="mt-1 text-sm text-muted-foreground">{v.widget.kind === "pick" ? `He taps numbers on a grid (${v.widget.from} to ${v.widget.to}).` : v.widget.kind === "tree" ? `He builds a factor tree for ${v.widget.root}.` : v.widget.kind === "primetest" ? `He finds the square numbers ${v.widget.n} sits between, then taps the primes to test.` : `He builds factor trees for ${v.widget.roots.join(" and ")}, then types the answer.`}</p>}
         {v.options && <p className="mt-1 text-sm text-muted-foreground">{v.options.map((o, i) => <span key={o}>{i ? " · " : ""}<Maths text={o} /></span>)}</p>}
         <p className="mt-3 text-sm"><span className="text-muted-foreground">Answer:</span> <span className="font-semibold">{key[qkey] ? <Maths text={key[qkey]} /> : "(you judge)"}</span></p>
         <label className="mt-3 flex min-h-[44px] items-center gap-2 text-sm">

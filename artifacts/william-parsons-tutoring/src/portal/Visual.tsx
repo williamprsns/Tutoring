@@ -32,6 +32,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "venn", label: "Factor Venn diagram (HCF, simplifying)", fields: [{ key: "a", label: "First number", kind: "number" }, { key: "b", label: "Second number", kind: "number" }] },
   { kind: "wall", label: "Fraction wall (equivalent fractions)", fields: [{ key: "num", label: "Top", kind: "number" }, { key: "den", label: "Bottom", kind: "number" }, { key: "group", label: "Group in", kind: "number" }] },
   { kind: "factortree", label: "Factor tree (he fills it in)", fields: [{ key: "n", label: "Number", kind: "number" }] },
+  { kind: "rainbow", label: "Factor-pair rainbow (why you only test up to the square root)", fields: [{ key: "n", label: "Number", kind: "number" }] },
   { kind: "hundred", label: "Hundred square (percentages)", fields: [{ key: "percent", label: "Shade", kind: "number" }] },
   { kind: "lists", label: "Lists of multiples (LCM)", fields: [{ key: "a", label: "First number", kind: "number" }, { key: "b", label: "Second number", kind: "number" }, { key: "count", label: "How many", kind: "number" }] },
   { kind: "area", label: "Area model", fields: [{ key: "w", label: "Width", kind: "number" }, { key: "h", label: "Height", kind: "number" }] },
@@ -253,6 +254,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
       );
     }
     case "factortree": return <FactorTree n={num(p.n, 24)} onTool={onTool} tool={tool} readOnly={readOnly} />;
+    case "rainbow": return <Rainbow n={num(p.n, 36)} />;
     case "hundred": {
       const pc = num(p.percent);
       return (
@@ -613,5 +615,29 @@ function FactorTree({ n, onTool, tool, readOnly }: { n: number; onTool?: (t: Rec
       {done && <p className="mt-3 text-lg font-medium">🎉 {n} = {primes.join(" × ")}</p>}
       {!readOnly && tree.kids && <button type="button" className="mt-2 min-h-[40px] text-sm underline" onClick={() => update({ n })}>Start again</button>}
     </div>
+  );
+}
+
+
+/** Factor pairs joined by arches: every pair has one number at or below the square root, which is where the arches meet. */
+function Rainbow({ n }: { n: number }) {
+  const f: number[] = [];
+  for (let d = 1; d <= n; d++) if (n % d === 0) f.push(d);
+  const root = Math.sqrt(n), W = 560, x = (i: number) => 30 + (i * (W - 60)) / Math.max(f.length - 1, 1);
+  const pairs = f.filter((d) => d <= root).map((d) => [f.indexOf(d), f.indexOf(n / d)]);
+  const cols = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6", "#ec4899"];
+  const midX = f.length % 2 ? x((f.length - 1) / 2) : (x(f.length / 2 - 1) + x(f.length / 2)) / 2;
+  return (
+    <figure className="max-w-xl">
+      <svg viewBox={`0 0 ${W} 200`} className="w-full" role="img" aria-label={`Factor pairs of ${n}: ${pairs.map(([a, b]) => `${f[a]} × ${f[b]}`).join(", ")}`}>
+        {pairs.map(([a, b], k) => { const x1 = x(a), x2 = x(b), r = (x2 - x1) / 2; return r > 0
+          ? <path key={k} d={`M ${x1} 160 A ${r} ${Math.min(r, 140)} 0 0 1 ${x2} 160`} fill="none" stroke={cols[k % cols.length]} strokeWidth="4" />
+          : <circle key={k} cx={x1} cy="138" r="10" fill="none" stroke={cols[k % cols.length]} strokeWidth="4" />; })}
+        <line x1={midX} y1="20" x2={midX} y2="182" stroke="#0f172a" strokeDasharray="4 4" />
+        <text x={midX} y="16" textAnchor="middle" fontSize="13" fontWeight="bold">√{n} {Number.isInteger(root) ? "=" : "≈"} {Math.round(root * 10) / 10}</text>
+        {f.map((d, i) => <text key={d} x={x(i)} y="182" textAnchor="middle" fontSize="16" fontWeight={d <= root ? "bold" : "normal"} fill={d <= root ? "#0f172a" : "#64748b"}>{d}</text>)}
+      </svg>
+      <figcaption className="text-sm text-muted-foreground">Every factor pair of {n} has one number on the left of the line. So to check if a number is prime, you only need to test up to its square root.</figcaption>
+    </figure>
   );
 }

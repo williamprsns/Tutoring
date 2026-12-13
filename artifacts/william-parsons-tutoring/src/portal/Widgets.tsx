@@ -10,6 +10,7 @@ export const treeAnswer = (primes: number[]) => [...primes].sort((a, b) => a - b
 
 export function WidgetInput({ widget, value, onChange, disabled = false }: { widget: Widget; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   if (widget.kind === "pick") return <NumberPick from={widget.from} to={widget.to} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "primetest") return <PrimeTest key={widget.n} n={widget.n} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "tree") return <FactorTree key={widget.root} root={widget.root} value={value} onChange={onChange} disabled={disabled} />;
   // Trees side by side as working; the answer is the number he types underneath.
   return (
@@ -103,6 +104,59 @@ function Branch({ node, path, split }: { node: Node; path: number[]; split: (pat
             <button type="button" className="min-h-[40px] rounded-md bg-primary px-3 text-primary-foreground" onClick={go}>Split</button>
           </span>
           {err && <span className="mt-1 max-w-[12rem] text-center text-xs text-red-700">{err}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Is it prime? First find the square numbers it sits between (so you know where to stop), then tap each prime to test:
+ *  it shows the division, and greys out the ones that don't go in. The answer is the primes he chose to test. */
+function PrimeTest({ n, value, onChange, disabled }: { n: number; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const squares = Array.from({ length: 13 }, (_, i) => (i + 1) * (i + 1));
+  const below = squares.filter((q) => q <= n).at(-1) ?? 1;
+  const [sq, setSq] = useState<number | null>(null);
+  const [msg, setMsg] = useState("");
+  const tested = value.split(/[,\s]+/).map(Number).filter((x) => x > 1);
+  const primes = [2, 3, 5, 7, 11, 13];
+  if (disabled) return <p className="text-sm">He's testing: <span className="font-medium">{value || "…"}</span></p>;
+  function tapSquare(q: number) {
+    if (q > n) { setMsg(`${q} is bigger than ${n}. Pick a smaller square.`); return; }
+    if (q !== below) { setMsg(`${q} fits, but is there a bigger square that's still under ${n}?`); return; }
+    setMsg(""); setSq(q);
+  }
+  const toggle = (p: number) => onChange(pickAnswer(tested.includes(p) ? tested.filter((x) => x !== p) : [...tested, p]));
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="text-sm font-medium">1. Tap the biggest square number that's not more than {n}.</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {squares.map((q, i) => (
+            <button key={q} type="button" onClick={() => tapSquare(q)} aria-pressed={sq === q}
+              className={`min-h-[44px] min-w-[52px] rounded-md border px-2 text-sm tabular-nums ${sq === q ? "border-emerald-600 bg-emerald-100 font-semibold" : "border-border bg-card"}`}>
+              {q}<span className="block text-[10px] text-muted-foreground">{i + 1}²</span>
+            </button>
+          ))}
+        </div>
+        {msg && <p className="mt-1 text-sm text-amber-800">{msg}</p>}
+        {sq && <p className="mt-1 text-sm text-emerald-800">√{sq} = {Math.sqrt(sq)}, so √{n} is between {Math.sqrt(sq)} and {Math.sqrt(sq) + 1}. You only need to test primes up to {Math.sqrt(sq)}.</p>}
+      </div>
+      {sq && (
+        <div>
+          <p className="text-sm font-medium">2. Tap each prime you need to test.</p>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {primes.map((p) => {
+              const on = tested.includes(p), goes = n % p === 0;
+              return (
+                <button key={p} type="button" onClick={() => toggle(p)} aria-pressed={on}
+                  className={`min-h-[52px] min-w-[96px] rounded-md border px-2 text-left text-sm ${on ? (goes ? "border-red-500 bg-red-50" : "border-slate-300 bg-slate-100 text-slate-500") : "border-border bg-card"}`}>
+                  <span className="text-base font-semibold">{p}</span>
+                  {on && <span className="block text-xs">{n} ÷ {p} = {Math.floor(n / p)}{n % p ? ` r ${n % p} ✗` : " ✓ goes in!"}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {tested.length > 0 && <p className="mt-1 text-sm">{tested.some((p) => n % p === 0) ? `${tested.find((p) => n % p === 0)} goes into ${n}, so ${n} is not prime.` : `None of ${pickAnswer(tested)} go into ${n} so far.`}</p>}
         </div>
       )}
     </div>
