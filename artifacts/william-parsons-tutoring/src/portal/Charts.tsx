@@ -156,7 +156,7 @@ function LevelPath({ points, audience }: { points: number; audience: Audience })
               <circle cx={p.x} cy={p.y} r={here ? 14 : 15} fill={done ? "#16a34a" : here ? "#1e3a5f" : last ? "#fef3c7" : "#fff"} stroke={done ? "#16a34a" : last ? "#d97706" : "#94a3b8"} strokeWidth="2" />
               <text x={p.x} y={p.y + 5} textAnchor="middle" fontSize="13" fontWeight="700" fill={done || here ? "#fff" : last ? "#92400e" : "#475569"}>{done ? "✓" : last ? "🏆" : n}</text>
               <text x={p.x} y={p.y + 36} textAnchor="middle" fontSize="11" fontWeight={here ? 700 : 400} fill={here ? "#1e3a5f" : done ? "#166534" : "#64748b"}>{name}</text>
-              {!done && !here && <text x={p.x} y={p.y + 49} textAnchor="middle" fontSize="9.5" fill="#94a3b8">{LEVEL_STARTS[i]} pts</text>}
+              <text x={p.x} y={p.y + 49} textAnchor="middle" fontSize="9.5" fontWeight={done ? 600 : 400} fill={done ? "#15803d" : here ? "#1e3a5f" : "#94a3b8"}>{LEVEL_STARTS[i]} pts{done ? " ✓" : ""}</text>
               {here && <text x={p.x} y={p.y - 25} textAnchor="middle" fontSize="10" fontWeight="700" fill="#1e3a5f">{you(audience, "You're here", "Here")}</text>}
             </g>
           );

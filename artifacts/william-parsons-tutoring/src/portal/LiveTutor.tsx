@@ -299,16 +299,8 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
               className={`min-h-[44px] flex-1 rounded-md border text-sm capitalize ${rag === x ? `${RAG_BTN[x]} border-transparent font-medium` : "border-border bg-card"}`}>{x}</button>
           ))}
         </div>
-        <label className="mt-3 block text-sm">Note on this version ({VARIANT_LABEL[session.variant]})
-          <textarea rows={3} value={note?.body ?? ""} onChange={(e) => saveNote(qkey, { body: e.target.value })}
-            placeholder="What he said, what clicked, a tip for him…" className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
-        </label>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <button type="button" className={note?.shared ? btnGhost : btn} disabled={!note?.body?.trim()} onClick={() => saveNote(qkey, { shared: !note?.shared })}>
-            {note?.shared ? "Unshare" : "Share with him"}
-          </button>
-          <span className="text-xs text-muted-foreground" aria-live="polite">{noteState === "saving" ? "Saving…" : noteState === "error" ? "Didn't save" : note?.shared ? "✓ On his screen" : note?.body ? "Saved, only you see it" : ""}</span>
-        </div>
+        <NoteBox key={qkey} label={`Note on this version (${VARIANT_LABEL[session.variant]})`} note={note} state={noteState}
+          save={(body, shared) => saveNote(qkey, { body, shared })} />
       </section>
 
       <section className={card} aria-label="Next question">
@@ -688,6 +680,42 @@ function GameMirror({ g, name }: { g: GameState; name: string }) {
 
 
 /** Your private notes from the lesson form, big and at the top, before and during the lesson. Never on his screen. */
+/** A note you can type freely: what you type stays in the box (nothing from the server overwrites it while you're
+ *  writing). A private note saves itself after a pause; a shared one only changes on his screen when you press Update. */
+function NoteBox({ label: text, note, state, save }: { label: string; note: LiveNote | undefined; state: string; save: (body: string, shared: boolean) => void }) {
+  const [draft, setDraft] = useState(note?.body ?? "");
+  const [focused, setFocused] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const shared = !!note?.shared;
+  const saved = note?.body ?? "";
+  // Take the saved text only when you're not typing and nothing is waiting to save.
+  useEffect(() => { if (!focused && !timer.current) setDraft(saved); }, [saved, focused]);
+  function type(v: string) {
+    setDraft(v);
+    clearTimeout(timer.current); timer.current = undefined;
+    if (shared) return;                                   // shared: wait for Update
+    timer.current = setTimeout(() => { timer.current = undefined; save(v, false); }, 900);
+  }
+  const changed = draft !== saved;
+  return (
+    <>
+      <label className="mt-3 block text-sm">{text}
+        <textarea rows={3} value={draft} onChange={(e) => type(e.target.value)} onFocus={() => setFocused(true)}
+          onBlur={() => { setFocused(false); if (!shared && changed) { clearTimeout(timer.current); timer.current = undefined; save(draft, false); } }}
+          placeholder="What he said, what clicked, a tip for him…" className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring" />
+      </label>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="flex gap-2">
+          {!shared && <button type="button" className={btn} disabled={!draft.trim()} onClick={() => { clearTimeout(timer.current); timer.current = undefined; save(draft, true); }}>Share with him</button>}
+          {shared && changed && <button type="button" className={btn} disabled={!draft.trim()} onClick={() => save(draft, true)}>Update on his screen</button>}
+          {shared && <button type="button" className={btnGhost} onClick={() => { clearTimeout(timer.current); timer.current = undefined; save(draft, false); }}>Unshare</button>}
+        </span>
+        <span className="text-xs text-muted-foreground" aria-live="polite">{state === "saving" ? "Saving…" : state === "error" ? "Didn't save" : shared ? (changed ? "Not sent yet: press Update" : "✓ On his screen") : draft ? (changed ? "Typing…" : "Saved, only you see it") : ""}</span>
+      </div>
+    </>
+  );
+}
+
 function DraftCheck({ lessonId, onDraft }: { lessonId: string | null; onDraft: (d: boolean) => void }) {
   useEffect(() => {
     if (!lessonId) { onDraft(false); return; }
