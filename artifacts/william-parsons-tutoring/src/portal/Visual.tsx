@@ -46,6 +46,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "sequence", label: "Sequence with its gaps", fields: [{ key: "terms", label: "Terms (comma separated)", kind: "list" }] },
   { kind: "triangletypes", label: "Types of triangle (notes card: names, equal sides and equal angles)", fields: [{ key: "angle", label: "Two-answer example: an isosceles angle (blank to hide)", kind: "number" }] },
   { kind: "dissolve", label: "Dissolving on a scale (mass stays the same)", fields: [{ key: "solute", label: "Grams of solid", kind: "number" }, { key: "water", label: "Grams of water", kind: "number" }, { key: "what", label: "Solid (salt, sugar…)", kind: "text" }] },
+  { kind: "balloon", label: "Sealed reaction on a scale (balloon fills, mass stays the same)", fields: [{ key: "mass", label: "Starting mass (g)", kind: "number" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
 
@@ -259,6 +260,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     case "factortree": return <FactorTree n={num(p.n, 24)} onTool={onTool} tool={tool} readOnly={readOnly} />;
     case "rainbow": return <Rainbow n={num(p.n, 36)} />;
     case "dissolve": return <Dissolve solute={num(p.solute, 20)} water={num(p.water, 200)} what={str(p.what) || "salt"} r={r} />;
+    case "balloon": return <Balloon mass={num(p.mass, 312)} r={r} />;
     case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
@@ -493,6 +495,32 @@ function Dissolve({ solute, water, what, r }: { solute: number; water: number; w
       </div>
       <p className="mt-2 text-lg">{fmt(water)} g + {fmt(solute)} g = <Blank show={r}>{fmt(water + solute)} g</Blank></p>
       <p className="text-sm text-muted-foreground">Dissolved means broken into bits too small to see, spread between the water particles. Nothing is lost, so the mass stays the same. Evaporate the water and the {what} comes back.</p>
+    </div>
+  );
+}
+
+/** Vinegar and bicarbonate sealed under a balloon: a new gas is made, the balloon fills, but nothing escapes. */
+function Balloon({ mass, r }: { mass: number; r: boolean }) {
+  const Scene = ({ after }: { after: boolean }) => (
+    <svg viewBox="0 0 160 200" className="h-auto w-full max-w-[170px]" role="img" aria-label={after ? "balloon blown up on the bottle" : "flat balloon on the bottle"}>
+      {after ? <ellipse cx="80" cy="34" rx="30" ry="32" fill="#fda4af" stroke="#be123c" strokeWidth={2} /> : <path d="M72,62 Q80,40 88,62" fill="#fda4af" stroke="#be123c" strokeWidth={2} />}
+      <rect x="72" y="60" width="16" height="12" fill="#fda4af" stroke="#be123c" strokeWidth={1.5} />
+      <path d="M72,72 L72,90 L50,110 L50,160 L110,160 L110,110 L88,90 L88,72" fill="#e0f2fe" stroke="currentColor" strokeWidth={2.5} />
+      <rect x="52" y="128" width="56" height="30" fill="#fde68a" opacity={0.8} />
+      {after && [0, 1, 2, 3, 4, 5].map((i) => <circle key={i} cx={58 + i * 9} cy={122 - (i % 3) * 6} r={2.5} fill="#fff" stroke="#a16207" strokeWidth={0.8} />)}
+      <rect x="20" y="164" width="120" height="8" rx="3" fill="#94a3b8" />
+      <rect x="45" y="176" width="70" height="22" rx="4" fill="#0f172a" />
+      <text x="80" y="192" textAnchor="middle" fontSize={14} fontWeight={700} fill="#4ade80">{after && !r ? "? g" : `${fmt(mass)} g`}</text>
+    </svg>
+  );
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3 text-center">
+        <div><Scene after={false} /><p className="text-sm">Before: vinegar + bicarbonate of soda, sealed</p></div>
+        <div><Scene after /><p className="text-sm">After the fizzing: the balloon has filled</p></div>
+      </div>
+      <p className="mt-2 text-lg">Mass after = <Blank show={r}>{fmt(mass)} g, the same</Blank></p>
+      <p className="text-sm text-muted-foreground">The fizz is a new gas (carbon dioxide) made by the reaction, so the change is irreversible. It's trapped in the balloon, so nothing leaves and the mass stays the same. Take the balloon off and the gas escapes: then the mass goes down.</p>
     </div>
   );
 }
