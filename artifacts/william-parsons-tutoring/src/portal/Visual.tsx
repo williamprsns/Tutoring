@@ -47,6 +47,8 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "triangletypes", label: "Types of triangle (notes card: names, equal sides and equal angles)", fields: [{ key: "angle", label: "Two-answer example: an isosceles angle (blank to hide)", kind: "number" }] },
   { kind: "dissolve", label: "Dissolving on a scale (mass stays the same)", fields: [{ key: "solute", label: "Grams of solid", kind: "number" }, { key: "water", label: "Grams of water", kind: "number" }, { key: "what", label: "Solid (salt, sugar…)", kind: "text" }] },
   { kind: "balloon", label: "Sealed reaction on a scale (balloon fills, mass stays the same)", fields: [{ key: "mass", label: "Starting mass (g)", kind: "number" }] },
+  { kind: "lifecycle", label: "Life cycle circle", fields: [{ key: "animal", label: "Animal", kind: "text" }, { key: "stages", label: "Stages in order (comma separated)", kind: "list" }] },
+  { kind: "shadow", label: "Torch, puppet and shadow (move the puppet)", fields: [{ key: "d", label: "Torch to puppet (cm)", kind: "number" }, { key: "wall", label: "Torch to wall (cm)", kind: "number" }, { key: "h", label: "Puppet height (cm)", kind: "number" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
 
@@ -261,6 +263,8 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     case "rainbow": return <Rainbow n={num(p.n, 36)} />;
     case "dissolve": return <Dissolve solute={num(p.solute, 20)} water={num(p.water, 200)} what={str(p.what) || "salt"} r={r} />;
     case "balloon": return <Balloon mass={num(p.mass, 312)} r={r} />;
+    case "lifecycle": return <LifeCycle animal={str(p.animal) || "frog"} stages={arr<string>(p.stages).map(str)} r={r} />;
+    case "shadow": return <Shadow d={num(p.d, 20)} wall={num(p.wall, 100)} h={num(p.h, 10)} r={r} />;
     case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
@@ -521,6 +525,55 @@ function Balloon({ mass, r }: { mass: number; r: boolean }) {
       </div>
       <p className="mt-2 text-lg">Mass after = <Blank show={r}>{fmt(mass)} g, the same</Blank></p>
       <p className="text-sm text-muted-foreground">The fizz is a new gas (carbon dioxide) made by the reaction, so the change is irreversible. It's trapped in the balloon, so nothing leaves and the mass stays the same. Take the balloon off and the gas escapes: then the mass goes down.</p>
+    </div>
+  );
+}
+
+/** Stages round a circle with arrows, so the cycle starts again. The last stage stays hidden until revealed. */
+function LifeCycle({ animal, stages, r }: { animal: string; stages: string[]; r: boolean }) {
+  const n = Math.max(stages.length, 1), R = 108, cx = 170, cy = 140;
+  const at = (i: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a)] as const; };
+  return (
+    <div>
+      <svg viewBox="0 0 340 290" className="h-auto w-full max-w-[380px]" role="img" aria-label={`Life cycle of a ${animal}: ${stages.join(", then ")}, then back to the start.`}>
+        <circle cx={cx} cy={cy} r={R} fill="none" stroke="#cbd5e1" strokeWidth={3} strokeDasharray="6 6" />
+        {stages.map((_, i) => { const [x1, y1] = at(i + 0.5); return <text key={`a${i}`} x={x1} y={y1 + 6} textAnchor="middle" fontSize={20} fill="#64748b">➜</text>; })}
+        {stages.map((s, i) => {
+          const [x, y] = at(i); const hide = i === n - 1 && !r;
+          return <g key={i}><rect x={x - 62} y={y - 17} width={124} height={34} rx={17} fill={hide ? "#f1f5f9" : "#dcfce7"} stroke={hide ? "#94a3b8" : "#15803d"} strokeWidth={2} strokeDasharray={hide ? "4 3" : undefined} />
+            <text x={x} y={y + 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">{hide ? "?" : s}</text></g>;
+        })}
+        <text x={cx} y={cy + 5} textAnchor="middle" fontSize={16} fontWeight={700} fill="currentColor">{animal}</text>
+      </svg>
+      <p className="text-sm text-muted-foreground">It's a cycle: the adult lays eggs, and it all starts again.</p>
+    </div>
+  );
+}
+
+/** A torch, a puppet and the wall. Move the puppet closer to the torch and the shadow grows. */
+function Shadow({ d, wall, h, r }: { d: number; wall: number; h: number; r: boolean }) {
+  const ok = d > 0 && wall > d;
+  if (!ok) return <p className="text-lg">The puppet has to be between the torch and the wall.</p>;
+  const sh = (h * wall) / d, W = 340, H = 220, sx = 300 / wall, base = 200, ty = 120;
+  const px = 20 + d * sx, wx = 20 + wall * sx, sc = Math.min(1, 170 / Math.max(sh, h)) * 1.0;
+  const pTop = ty - (h * sc) / 2, pBot = ty + (h * sc) / 2;
+  const wTop = ty - (sh * sc) / 2, wBot = ty + (sh * sc) / 2;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-[380px]" role="img" aria-label={`Torch, puppet ${d} cm away, wall ${wall} cm away`}>
+        <polygon points={`20,${ty} ${wx},${Math.max(10, wTop - 20)} ${wx},${Math.min(base, wBot + 20)}`} fill="#fef9c3" />
+        <line x1={20} y1={ty} x2={wx} y2={wTop} stroke="#ca8a04" strokeWidth={1.5} />
+        <line x1={20} y1={ty} x2={wx} y2={wBot} stroke="#ca8a04" strokeWidth={1.5} />
+        <rect x={wx - 4} y={wTop} width={8} height={wBot - wTop} fill={r ? "#334155" : "#94a3b8"} />
+        <line x1={wx + 4} y1={6} x2={wx + 4} y2={base} stroke="currentColor" strokeWidth={3} />
+        <rect x={px - 3} y={pTop} width={6} height={pBot - pTop} fill="#b91c1c" />
+        <rect x={6} y={ty - 8} width={16} height={16} rx={3} fill="#facc15" stroke="#a16207" />
+        <text x={14} y={base + 14} textAnchor="middle" fontSize={12} fill="currentColor">torch</text>
+        <text x={px} y={base + 14} textAnchor="middle" fontSize={12} fill="currentColor">puppet {fmt(d)} cm</text>
+        <text x={wx - 2} y={base + 14} textAnchor="end" fontSize={12} fill="currentColor">wall {fmt(wall)} cm</text>
+      </svg>
+      <p className="text-lg">Shadow height: <Blank show={r}>{fmt(Math.round(sh * 10) / 10)} cm</Blank> (puppet {fmt(h)} cm)</p>
+      <p className="text-sm text-muted-foreground">Light travels in straight lines. The closer the puppet is to the torch, the more light it blocks, so the shadow is bigger. Use "Change the numbers" to move it.</p>
     </div>
   );
 }

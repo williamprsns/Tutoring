@@ -6,6 +6,8 @@ import type { ReactElement } from "react";
 //   arrow                an arrow pointing up
 //   net                  a cube net with faces numbered 1-6
 //   cube:3               a cube built from 3 x 3 x 3 small cubes
+//   net:stairs           a staircase cube net (pairs 1-2, 3-4, 5-6 stepping down)
+//   rect                 a rectangle that isn't a square
 //   grid                 a 2 x 2 grid with a star in the top-left square
 const STROKE = "currentColor";
 
@@ -76,6 +78,23 @@ export function Pic({ spec, className = "" }: { spec?: string; className?: strin
       <svg viewBox="0 0 100 120" width={100} className={box} role="img" aria-label="An arrow pointing straight up.">
         <line x1={50} y1={108} x2={50} y2={24} stroke={STROKE} strokeWidth={6} strokeLinecap="round" />
         <polygon points="50,6 28,38 72,38" fill={STROKE} />
+      </svg>
+    );
+  }
+  if (kind === "rect") {
+    return <svg viewBox="0 0 170 100" width={170} className={box} role="img" aria-label="A rectangle that is wider than it is tall."><rect x={8} y={14} width={154} height={72} fill="none" stroke={STROKE} strokeWidth={2.5} /></svg>;
+  }
+  if (kind === "net" && arg === "stairs") {
+    const s = 40, faces: [number, number, number][] = [[1, 0, 0], [2, 1, 0], [3, 1, 1], [4, 2, 1], [5, 2, 2], [6, 3, 2]];
+    return (
+      <svg viewBox={`0 0 ${s * 4 + 8} ${s * 3 + 8}`} width={s * 4 + 8} className={box} role="img"
+        aria-label="A staircase cube net: faces 1 and 2 side by side on the top row; 3 and 4 on the middle row, with 3 under 2; 5 and 6 on the bottom row, with 5 under 4.">
+        {faces.map(([n, cx, cy]) => (
+          <g key={n}>
+            <rect x={4 + cx * s} y={4 + cy * s} width={s} height={s} fill="none" stroke={STROKE} strokeWidth={2} />
+            <text x={4 + cx * s + s / 2} y={4 + cy * s + s / 2 + 7} textAnchor="middle" fontSize={20} fill={STROKE}>{n}</text>
+          </g>
+        ))}
       </svg>
     );
   }

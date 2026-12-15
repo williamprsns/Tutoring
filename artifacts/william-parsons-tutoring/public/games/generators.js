@@ -124,6 +124,49 @@
     },
     isoTrap() { const x = r(91, 140); return choice(`An isosceles triangle has an angle of ${x}°. Can ${x}° be one of its two EQUAL angles?`, "no", ["yes"], `${x} + ${x} = ${2 * x}, which is already more than 180°. So ${x}° must be the odd angle, and there's only one answer.`); },
 
+    // Shape Shifter: non-verbal reasoning (sequences of shapes, turns, symmetry, dice, painted cubes, moving stars).
+    shapeSeq() {
+      const alt = Math.random() < 0.4;
+      let seq;
+      if (alt) { const a = r(3, 5), up = r(2, 4), down = r(1, up - 1); seq = [a]; for (let i = 1; i < 5; i++) seq.push(seq[i - 1] + (i % 2 ? up : -down)); }
+      else { const a = r(3, 5), d0 = r(0, 1); seq = [a]; for (let i = 1; i < 4; i++) seq.push(seq[i - 1] + d0 + i); }
+      const nextV = alt ? seq[4] + up_(seq) : seq[3] + (seq[3] - seq[2]) + 1;
+      function up_(s) { return s[1] - s[0]; }
+      const shown = alt ? seq : seq;
+      return { q: `Count the sides: ${shown.join(", ")}, … How many sides does the next shape have?`, answer: String(nextV),
+        tip: alt ? "Two jumps take turns: write them under the gaps (+, −, +, −…)." : "The gaps grow by one each time.",
+        svg: svgWrap(shown.map((n, i) => { const cx = 30 + i * 52; const ps = Array.from({ length: Math.min(n, 12) }, (_, k) => { const t = -Math.PI / 2 + (k * 2 * Math.PI) / Math.min(n, 12); return [cx + 20 * Math.cos(t), 40 + 20 * Math.sin(t)]; }); return `<polygon points="${pts(ps)}" ${STROKE}/><text x="${cx}" y="80" text-anchor="middle">${n}</text>`; }).join("") + `<text x="${30 + shown.length * 52}" y="48" text-anchor="middle" font-size="26">?</text>`, `0 0 ${60 + shown.length * 52} 90`, "a row of shapes") };
+    },
+    arrowTurn() {
+      const D = ["up", "right", "down", "left"], start = r(0, 3), k = pick([1, 2, 3]), cw = pick([true, false]);
+      const end = (start + (cw ? k : -k) + 8) % 4, deg = k * 90;
+      const rot = start * 90;
+      const svg = svgWrap(`<g transform="rotate(${rot} 110 75)"><line x1="110" y1="125" x2="110" y2="40" stroke="#2f4a6b" stroke-width="7" stroke-linecap="round"/><polygon points="110,22 92,50 128,50" fill="#2f4a6b"/></g>`, "0 0 220 150", `an arrow pointing ${D[start]}`);
+      const o = choice(`This arrow is turned ${deg}° ${cw ? "clockwise" : "anticlockwise"}. Which way does it point now?`, D[end], D.filter((x) => x !== D[end]), `${deg}° is ${k} quarter turn${k > 1 ? "s" : ""}. Clockwise goes up → right → down → left.`);
+      o.svg = svg; return o;
+    },
+    symmetryLines() {
+      const t = pick([["a square", 4], ["a rectangle (not a square)", 2], ["a rhombus (not a square)", 2], ["a kite", 1], ["an isosceles triangle", 1], ["an equilateral triangle", 3], ["a parallelogram (not a rectangle)", 0], ["a regular pentagon", 5], ["a regular hexagon", 6], ["a regular octagon", 8]]);
+      return { q: `How many lines of symmetry does ${t[0]} have?`, answer: String(t[1]), tip: "Fold it in your head: both halves must match exactly. Diagonals only work when all the sides are equal (and a parallelogram never folds onto itself)." };
+    },
+    diceHidden() {
+      if (Math.random() < 0.5) { const top = r(1, 6); return { q: `Opposite faces of a dice add to 7. The top shows ${top}. What's on the bottom?`, answer: String(7 - top), tip: "Opposite faces always make 7." }; }
+      const n = r(2, 4), top = r(1, 6);
+      return { q: `${n} dice are stacked in a tower on a table. The top face shows ${top}. What do all the faces you can't see, where the dice touch each other and the table, add up to?`, answer: String(7 * n - top), tip: `Every dice hides a top-and-bottom pair (7), except the top dice, which only hides its bottom (7 − ${top}). So ${n} × 7 − ${top}.` };
+    },
+    paintedCube() {
+      const n = r(3, 5), k = pick([3, 2, 1, 0]);
+      const ans = k === 3 ? 8 : k === 2 ? 12 * (n - 2) : k === 1 ? 6 * (n - 2) ** 2 : (n - 2) ** 3;
+      const where = { 3: "the corners (8 of them)", 2: `the edges, not the corners: ${n - 2} on each of 12 edges`, 1: `the middle of each face: ${n - 2} × ${n - 2} on each of 6 faces`, 0: `the hidden inside: a ${n - 2} × ${n - 2} × ${n - 2} cube` }[k];
+      return { q: `A ${n} × ${n} × ${n} cube is painted on the outside, then cut into small cubes. How many small cubes have paint on exactly ${k} face${k === 1 ? "" : "s"}?`, answer: String(ans), tip: `Look at ${where}.` };
+    },
+    starGrid() {
+      const P = ["top left", "top right", "bottom right", "bottom left"], jump = pick([1, 1, 2, 3]), steps = r(3, 23);
+      const end = (jump * steps) % 4;
+      return choice(`A star starts in the top-left square of a 2 × 2 grid and moves ${jump} square${jump > 1 ? "s" : ""} clockwise each step. Where is it after ${steps} steps?`, P[end], P.filter((x) => x !== P[end]),
+        `It moves ${jump * steps} squares altogether. Every 4 squares it's back at the start, so look at the remainder when you divide by 4.`);
+    },
+
     // Lesson 3: forces
     resultant() { const L = r(10, 90), R = r(10, 90); if (L === R) return { q: `A hockey ball is pushed ${L} N left and ${R} N right. Resultant force in N?`, answer: "0", tip: "Equal and opposite forces are balanced." }; const big = L > R ? "left" : "right"; return { q: `A sledge is pulled ${L} N to the left and ${R} N to the right. What's the resultant force in N (towards the ${big})?`, answer: String(Math.abs(L - R)), tip: "Opposite forces: take the smaller from the bigger." }; },
     weight() { const m = r(1, 60); return { q: `On Earth gravity is about 10 N per kg. Weight of a ${m} kg object in N?`, answer: String(m * 10), tip: "Weight (N) = mass (kg) × 10." }; },
@@ -224,7 +267,7 @@
   const T = {
     splitsAdd: "maths.decimals", splitsMinSec: "maths.time", splitsAverage: "maths.mean", splitsSpeed: "maths.speed", rounding: "maths.place-value",
     mentalAddSub: "maths.mental", mentalTimes: "maths.mental",
-    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", triangleFromAngles: "maths.triangles", isoBase: "maths.triangles", isoApex: "maths.triangles", isoTwoWays: "maths.triangles", isoTrap: "maths.triangles", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
+    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", triangleFromAngles: "maths.triangles", isoBase: "maths.triangles", isoApex: "maths.triangles", isoTwoWays: "maths.triangles", isoTrap: "maths.triangles", shapeSeq: "reasoning.spatial", arrowTurn: "reasoning.spatial", symmetryLines: "reasoning.spatial", diceHidden: "reasoning.spatial", paintedCube: "reasoning.spatial", starGrid: "reasoning.spatial", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
     resultant: "science.forces", balanced: "science.forces", weight: "science.weight",
     fractionOf: "maths.fractions-of", equivFrac: "maths.equivalent", fdp: "maths.fdp", percentOf: "maths.percentages", biggest: "maths.ordering",
     isPrimeQ: "maths.primes", nextPrime: "maths.primes", primeCheck: "maths.primes", countPrimes: "maths.primes", whichDivides: "maths.primes", factorTree: "maths.primes", treeMissing: "maths.primes", hcf: "maths.hcf-lcm", lcm: "maths.hcf-lcm", squareNum: "maths.powers",
@@ -245,6 +288,7 @@
     "swim-splits": ["splitsAdd", "splitsMinSec", "splitsAverage", "splitsSpeed", "rounding", "mentalAddSub", "mentalTimes"],
     "polygon-hunter": ["polygonName", "triangleType", "missingAngle", "rectArea", "lShapeArea", "perimeter", "regular"],
     "triangle-trek": ["triangleType", "triangleFromAngles", "isoBase", "isoApex", "isoTwoWays", "isoTrap", "missingAngle"],
+    "shape-shifter": ["shapeSeq", "arrowTurn", "symmetryLines", "diceHidden", "paintedCube", "starGrid"],
     "hockey-forces": ["resultant", "weight", "balanced"],
     "fraction-cricket": ["fractionOf", "equivFrac", "fdp", "percentOf", "biggest"],
     "prime-time": ["primeCheck", "countPrimes", "whichDivides", "factorTree", "treeMissing", "isPrimeQ", "hcf", "lcm", "nextPrime", "squareNum"],

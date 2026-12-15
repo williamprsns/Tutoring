@@ -142,6 +142,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
           const shown = lessons.filter((l) => l.status !== "draft" && l.status !== "cancelled");
           if (!shown.length) return <p className={`${card} text-sm text-muted-foreground`}>Nothing booked yet.</p>;
           const lessonHref = (sid: string) => (preview ? `/tutor/${uid}/as/lesson/${sid}` : `/lesson/${sid}`);
+          const previewHref = (lid: string) => (preview ? `/tutor/${uid}/as/preview/${lid}` : `/preview/${lid}`);
           return (
             <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((l) => {
@@ -160,6 +161,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
                         {nextTopics.map((t) => <li key={t} className="rounded-full border border-emerald-300 bg-white px-2.5 py-0.5 text-xs">{t}</li>)}
                       </ul>
                     )}
+                    <Link href={previewHref(l.id)} className="mt-3 inline-flex min-h-[44px] items-center rounded-md border border-emerald-600 bg-white px-4 text-sm font-medium !text-emerald-800 !no-underline hover:bg-emerald-100">See what's coming →</Link>
                     {l.mode === "in_person" && l.location && <p className="mt-3 text-sm"><span className="font-medium">Where:</span> {l.location}</p>}
                     {l.mode !== "in_person" && l.meet_url && <a href={l.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-emerald-700 px-4 text-sm font-medium !text-white !no-underline">{/meet\.google\.com/.test(l.meet_url) ? "Join on Google Meet" : "Join the lesson"}</a>}
                   </li>
@@ -173,8 +175,17 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
                     </Link>
                   </li>
                 );
+                if (!past) return (
+                  <li key={l.id}>
+                    <Link href={previewHref(l.id)} className="flex h-full min-h-[88px] flex-col rounded-lg border border-dashed border-border bg-background p-4 !no-underline hover:border-ring">
+                      <span className="font-medium text-foreground">{l.title}</span>
+                      <span className="text-sm text-muted-foreground">{when}</span>
+                      <span className="mt-auto pt-2 text-sm text-primary">See what's coming →</span>
+                    </Link>
+                  </li>
+                );
                 return (
-                  <li key={l.id} className={`rounded-lg border p-4 ${past ? "border-border bg-card text-muted-foreground" : "border-dashed border-border bg-background"}`}>
+                  <li key={l.id} className="rounded-lg border border-border bg-card p-4 text-muted-foreground">
                     <p className="font-medium">{l.title}</p>
                     <p className="text-sm text-muted-foreground">{when}</p>
                   </li>
