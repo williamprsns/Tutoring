@@ -44,7 +44,7 @@ export type QuestionNote = { assignment_id: string; question_id: string; rag: "r
 
 /** One version of a question: the core one, or its easier "steps" or harder "challenge" version. */
 /** An answer widget instead of a box or options: tap numbers on a grid, build a factor tree, or build trees side by side and then type the answer (HCF, LCM). */
-export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"; root: number } | { kind: "trees"; roots: number[] } | { kind: "primetest"; n: number };
+export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"; root: number } | { kind: "trees"; roots: number[]; ask?: string[] } | { kind: "primetest"; n: number };
 export type QVersion = { prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; marks?: number; image?: string; topic?: string;

@@ -32,6 +32,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "venn", label: "Factor Venn diagram (HCF, simplifying)", fields: [{ key: "a", label: "First number", kind: "number" }, { key: "b", label: "Second number", kind: "number" }] },
   { kind: "wall", label: "Fraction wall (equivalent fractions)", fields: [{ key: "num", label: "Top", kind: "number" }, { key: "den", label: "Bottom", kind: "number" }, { key: "group", label: "Group in", kind: "number" }] },
   { kind: "factortree", label: "Factor tree (he fills it in)", fields: [{ key: "n", label: "Number", kind: "number" }] },
+  { kind: "bricks", label: "Prime bricks: HCF and LCM step by step", fields: [{ key: "a", label: "First number", kind: "number" }, { key: "b", label: "Second number", kind: "number" }] },
   { kind: "rainbow", label: "Factor-pair rainbow (why you only test up to the square root)", fields: [{ key: "n", label: "Number", kind: "number" }] },
   { kind: "hundred", label: "Hundred square (percentages)", fields: [{ key: "percent", label: "Shade", kind: "number" }] },
   { kind: "lists", label: "Lists of multiples (LCM)", fields: [{ key: "a", label: "First number", kind: "number" }, { key: "b", label: "Second number", kind: "number" }, { key: "count", label: "How many", kind: "number" }] },
@@ -255,6 +256,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     }
     case "factortree": return <FactorTree n={num(p.n, 24)} onTool={onTool} tool={tool} readOnly={readOnly} />;
     case "rainbow": return <Rainbow n={num(p.n, 36)} />;
+    case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
       const pc = num(p.percent);
       return (
@@ -639,5 +641,58 @@ function Rainbow({ n }: { n: number }) {
       </svg>
       <figcaption className="text-sm text-muted-foreground">Every factor pair of {n} has one number on the left of the line. So to check if a number is prime, you only need to test up to its square root.</figcaption>
     </figure>
+  );
+}
+
+
+/** Prime "LEGO bricks" for HCF and LCM. Step 1: each number as its bricks. Step 2: bricks they share slide into the
+ *  middle. Step 3: the middle builds the HCF. Step 4: shared once plus the leftovers builds the LCM. */
+function Bricks({ a, b }: { a: number; b: number }) {
+  const primesOf = (n: number) => { const out: number[] = []; let m = n; for (let d = 2; d * d <= m; d++) while (m % d === 0) { out.push(d); m /= d; } if (m > 1) out.push(m); return out; };
+  const pa = primesOf(a), pb = primesOf(b);
+  const shared: number[] = []; const restB = [...pb]; const restA: number[] = [];
+  for (const p of pa) { const i = restB.indexOf(p); if (i >= 0) { shared.push(p); restB.splice(i, 1); } else restA.push(p); }
+  const hcf = shared.reduce((x, y) => x * y, 1), lcm = [...shared, ...restA, ...restB].reduce((x, y) => x * y, 1);
+  const [step, setStep] = useState(0);
+  const col: Record<number, string> = { 2: "#ef4444", 3: "#3b82f6", 5: "#eab308", 7: "#22c55e", 11: "#a855f7", 13: "#f97316" };
+  const Brick = ({ p, faded = false }: { p: number; faded?: boolean }) => (
+    <span className="relative inline-flex h-11 w-12 items-center justify-center rounded-md text-lg font-bold text-white shadow transition-all duration-500"
+      style={{ background: col[p] ?? "#64748b", opacity: faded ? 0.25 : 1 }}>
+      <span className="absolute -top-1.5 left-2 h-2 w-3 rounded-sm" style={{ background: col[p] ?? "#64748b" }} />
+      <span className="absolute -top-1.5 right-2 h-2 w-3 rounded-sm" style={{ background: col[p] ?? "#64748b" }} />{p}
+    </span>
+  );
+  const row = (label: string, list: number[], tone: string) => (
+    <div className={`flex min-h-[64px] flex-wrap items-center gap-2 rounded-lg border-2 border-dashed p-2 ${tone}`}>
+      <span className="w-24 text-sm font-semibold">{label}</span>{list.map((p, i) => <Brick key={i} p={p} />)}{!list.length && <span className="text-sm text-muted-foreground">nothing left</span>}
+    </div>
+  );
+  const STEPS = [
+    `Every number is built from prime bricks. ${a} = ${pa.join(" × ")} and ${b} = ${pb.join(" × ")}.`,
+    `Find the bricks they both have and slide them into the middle: ${shared.join(", ")}.`,
+    `HCF: the biggest number that fits inside both. Build it from only the shared bricks: ${shared.join(" × ")} = ${hcf}.`,
+    `LCM: the smallest number with both inside it. Use the shared bricks once, plus the leftovers: ${[...shared, ...restA, ...restB].join(" × ")} = ${lcm}. Check: ${lcm} ÷ ${a} = ${lcm / a} and ${lcm} ÷ ${b} = ${lcm / b}.`,
+  ];
+  return (
+    <div className="space-y-2">
+      {step === 0 ? (
+        <>{row(`${a}`, pa, "border-sky-300")}{row(`${b}`, pb, "border-amber-300")}</>
+      ) : (
+        <>
+          {row(`Only ${a}`, restA, "border-sky-300")}
+          <div className={`flex min-h-[64px] flex-wrap items-center gap-2 rounded-lg border-2 p-2 ${step >= 2 ? "border-emerald-500 bg-emerald-50" : "border-slate-400"}`}>
+            <span className="w-24 text-sm font-semibold">Both</span>{shared.map((p, i) => <Brick key={i} p={p} />)}
+            {step >= 2 && <span className="ml-2 text-lg font-bold text-emerald-800">= {hcf} (HCF)</span>}
+          </div>
+          {row(`Only ${b}`, restB, "border-amber-300")}
+          {step >= 3 && <p className="rounded-md bg-violet-50 px-3 py-2 text-lg font-bold text-violet-900">Everything on screen: {[...shared, ...restA, ...restB].join(" × ")} = {lcm} (LCM)</p>}
+        </>
+      )}
+      <p className="text-sm">{STEPS[step]}</p>
+      <div className="flex gap-2">
+        {step > 0 && <button type="button" className="min-h-[40px] rounded-md border border-border bg-card px-3 text-sm" onClick={() => setStep(step - 1)}>Back</button>}
+        {step < 3 && <button type="button" className="min-h-[40px] rounded-md bg-primary px-3 text-sm text-primary-foreground" onClick={() => setStep(step + 1)}>{["Pair them up", "Build the HCF", "Build the LCM"][step]}</button>}
+      </div>
+    </div>
   );
 }

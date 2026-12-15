@@ -21,10 +21,27 @@ export function WidgetInput({ widget, value, onChange, disabled = false }: { wid
           {widget.roots.map((r) => <FactorTree key={r} root={r} value="" onChange={() => {}} disabled={false} compact />)}
         </div>
       )}
-      <label className="mt-3 block text-sm font-medium">Your answer
-        <input inputMode="numeric" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))}
-          className="mt-1 block min-h-[48px] w-40 rounded-md border border-input bg-card px-3 text-base outline-none focus:border-ring" placeholder="?" />
-      </label>
+      {widget.ask?.length ? (
+        // Several answers (HCF and LCM): one box each, joined into "HCF 12, LCM 180".
+        <div className="mt-3 flex flex-wrap gap-3">
+          {widget.ask.map((label, i) => {
+            const parts = Object.fromEntries(value.split(",").map((x) => x.trim().split(/\s+/)).filter((x) => x.length === 2).map(([k, v]) => [k.toUpperCase(), v]));
+            return (
+              <label key={label} className="block text-sm font-medium">{label}
+                <input inputMode="numeric" value={parts[label.toUpperCase()] ?? ""} disabled={disabled}
+                  onChange={(e) => { const next = { ...parts, [label.toUpperCase()]: e.target.value.replace(/[^\d.]/g, "") };
+                    onChange(widget.ask!.map((l) => `${l} ${next[l.toUpperCase()] ?? ""}`.trim()).join(", ")); }}
+                  className="mt-1 block min-h-[48px] w-32 rounded-md border border-input bg-card px-3 text-base outline-none focus:border-ring" placeholder="?" aria-describedby={i === 0 ? undefined : undefined} />
+              </label>
+            );
+          })}
+        </div>
+      ) : (
+        <label className="mt-3 block text-sm font-medium">Your answer
+          <input inputMode="numeric" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ""))}
+            className="mt-1 block min-h-[48px] w-40 rounded-md border border-input bg-card px-3 text-base outline-none focus:border-ring" placeholder="?" />
+        </label>
+      )}
     </div>
   );
 }
