@@ -53,7 +53,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
 ];
 
 /** Kinds whose numbers he can change himself during a lesson (everything drawn from numbers). */
-const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["note", "factortree", "triangletypes"].includes(k)));
+const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["note", "factortree", "triangletypes", "lifecycle"].includes(k)));
 const TEXT_LISTS = new Set(["items", "lines", "numbers", "steps"]);
 
 /** The editable fields of a visual, as text, from its params. */
@@ -531,16 +531,16 @@ function Balloon({ mass, r }: { mass: number; r: boolean }) {
 
 /** Stages round a circle with arrows, so the cycle starts again. The last stage stays hidden until revealed. */
 function LifeCycle({ animal, stages, r }: { animal: string; stages: string[]; r: boolean }) {
-  const n = Math.max(stages.length, 1), R = 108, cx = 170, cy = 140;
+  const n = Math.max(stages.length, 1), R = 122, cx = 190, cy = 150;
   const at = (i: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [cx + R * Math.cos(a), cy + R * Math.sin(a)] as const; };
   return (
     <div>
-      <svg viewBox="0 0 340 290" className="h-auto w-full max-w-[380px]" role="img" aria-label={`Life cycle of a ${animal}: ${stages.join(", then ")}, then back to the start.`}>
+      <svg viewBox="0 0 380 310" className="h-auto w-full max-w-[400px]" role="img" aria-label={`Life cycle of a ${animal}: ${stages.join(", then ")}, then back to the start.`}>
         <circle cx={cx} cy={cy} r={R} fill="none" stroke="#cbd5e1" strokeWidth={3} strokeDasharray="6 6" />
-        {stages.map((_, i) => { const [x1, y1] = at(i + 0.5); return <text key={`a${i}`} x={x1} y={y1 + 6} textAnchor="middle" fontSize={20} fill="#64748b">➜</text>; })}
+        {stages.map((_, i) => { const [x1, y1] = at(i + 0.5); const deg = ((i + 0.5) * 360) / n; return <text key={`a${i}`} x={x1} y={y1 + 6} textAnchor="middle" fontSize={20} fill="#64748b" transform={`rotate(${deg} ${x1} ${y1})`}>➜</text>; })}
         {stages.map((s, i) => {
           const [x, y] = at(i); const hide = i === n - 1 && !r;
-          return <g key={i}><rect x={x - 62} y={y - 17} width={124} height={34} rx={17} fill={hide ? "#f1f5f9" : "#dcfce7"} stroke={hide ? "#94a3b8" : "#15803d"} strokeWidth={2} strokeDasharray={hide ? "4 3" : undefined} />
+          return <g key={i}><rect x={x - 56} y={y - 17} width={112} height={34} rx={17} fill={hide ? "#f1f5f9" : "#dcfce7"} stroke={hide ? "#94a3b8" : "#15803d"} strokeWidth={2} strokeDasharray={hide ? "4 3" : undefined} />
             <text x={x} y={y + 5} textAnchor="middle" fontSize={13} fontWeight={600} fill="currentColor">{hide ? "?" : s}</text></g>;
         })}
         <text x={cx} y={cy + 5} textAnchor="middle" fontSize={16} fontWeight={700} fill="currentColor">{animal}</text>
