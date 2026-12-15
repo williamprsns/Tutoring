@@ -45,6 +45,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "mean", label: "Total, then share (mean)", fields: [{ key: "numbers", label: "Numbers (comma separated)", kind: "list" }, { key: "total", label: "Or a total to share", kind: "number" }, { key: "count", label: "Shared between", kind: "number" }] },
   { kind: "sequence", label: "Sequence with its gaps", fields: [{ key: "terms", label: "Terms (comma separated)", kind: "list" }] },
   { kind: "triangletypes", label: "Types of triangle (notes card: names, equal sides and equal angles)", fields: [{ key: "angle", label: "Two-answer example: an isosceles angle (blank to hide)", kind: "number" }] },
+  { kind: "dissolve", label: "Dissolving on a scale (mass stays the same)", fields: [{ key: "solute", label: "Grams of solid", kind: "number" }, { key: "water", label: "Grams of water", kind: "number" }, { key: "what", label: "Solid (salt, sugar…)", kind: "text" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
 
@@ -257,6 +258,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     }
     case "factortree": return <FactorTree n={num(p.n, 24)} onTool={onTool} tool={tool} readOnly={readOnly} />;
     case "rainbow": return <Rainbow n={num(p.n, 36)} />;
+    case "dissolve": return <Dissolve solute={num(p.solute, 20)} water={num(p.water, 200)} what={str(p.what) || "salt"} r={r} />;
     case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
@@ -465,6 +467,32 @@ function Triangle({ a, b, r }: { a: number; b: number; r: boolean }) {
       </svg>
       <p className="text-lg">{fmt(a)}° + {fmt(b)}° + <Blank show={r}>{fmt(c)}°</Blank> = 180°</p>
       <p className="text-sm text-muted-foreground">The three angles in any triangle add up to 180°.</p>
+    </div>
+  );
+}
+
+/** Before and after on a scale: the solid disappears into the water, but the reading doesn't change. */
+function Dissolve({ solute, water, what, r }: { solute: number; water: number; what: string; r: boolean }) {
+  const dots = Array.from({ length: 26 }, (_, i) => [24 + ((i * 37) % 92), 52 + ((i * 53) % 58)] as const);
+  const Beaker = ({ after }: { after: boolean }) => (
+    <svg viewBox="0 0 160 170" className="h-auto w-full max-w-[170px]" role="img" aria-label={after ? `${what} dissolved in the water` : `${what} next to a beaker of water`}>
+      <rect x="18" y="40" width="104" height="76" rx="4" fill="#bae6fd" opacity={0.7} />
+      <path d="M14,20 L14,118 Q14,124 20,124 L120,124 Q126,124 126,118 L126,20" fill="none" stroke="currentColor" strokeWidth={2.5} />
+      {after ? dots.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={2.2} fill="#f8fafc" stroke="#64748b" strokeWidth={0.8} />)
+        : <path d="M132,124 L146,104 L158,124 Z" fill="#f8fafc" stroke="#64748b" strokeWidth={1.5} />}
+      <rect x="4" y="128" width="154" height="10" rx="3" fill="#94a3b8" />
+      <rect x="40" y="142" width="80" height="24" rx="4" fill="#0f172a" />
+      <text x="80" y="159" textAnchor="middle" fontSize={14} fontWeight={700} fill="#4ade80">{after && !r ? "? g" : `${fmt(solute + water)} g`}</text>
+    </svg>
+  );
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3 text-center">
+        <div><Beaker after={false} /><p className="text-sm">Before: {fmt(water)} g water + {fmt(solute)} g {what}</p></div>
+        <div><Beaker after /><p className="text-sm">After stirring: the {what} has vanished…</p></div>
+      </div>
+      <p className="mt-2 text-lg">{fmt(water)} g + {fmt(solute)} g = <Blank show={r}>{fmt(water + solute)} g</Blank></p>
+      <p className="text-sm text-muted-foreground">Dissolved means broken into bits too small to see, spread between the water particles. Nothing is lost, so the mass stays the same. Evaporate the water and the {what} comes back.</p>
     </div>
   );
 }

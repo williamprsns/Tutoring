@@ -8,6 +8,123 @@ const isPrime = (n: number) => { if (n < 2) return false; for (let d = 2; d * d 
 export const pickAnswer = (nums: number[]) => [...nums].sort((a, b) => a - b).join(", ");
 export const treeAnswer = (primes: number[]) => [...primes].sort((a, b) => a - b).join(" × ");
 
+const chip = (on: boolean) => `min-h-[44px] rounded-full border px-3 text-base ${on ? "border-primary bg-primary font-semibold text-primary-foreground" : "border-border bg-card hover:border-ring"}`;
+
+/** Answer format for fill: "208; dissolved, spread out" (prediction first when there is one). */
+export const fillAnswer = (predict: string | null, words: string[]) => (predict !== null ? `${predict}; ` : "") + words.join(", ");
+export const orderAnswer = (items: string[]) => items.join(" → ");
+/** Answer format for sort: "Group: a, b; Other: c" with items in alphabetical order inside each group. */
+export const sortAnswer = (groups: string[], placed: Record<string, string>) =>
+  groups.map((g) => `${g}: ${Object.keys(placed).filter((k) => placed[k] === g).sort((a, b) => a.localeCompare(b)).join(", ")}`).join("; ");
+
+/** Predict, then explain: an optional number box, then a sentence whose gaps he fills by tapping words. */
+function FillIn({ w, value, onChange, disabled }: { w: Extract<Widget, { kind: "fill" }>; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const [pPart, wPart] = w.predict ? (value.includes(";") ? [value.split(";")[0].trim(), value.split(";").slice(1).join(";")] : [value.trim(), ""]) : [null, value];
+  const words = w.choices.map((_, i) => (wPart.split(",")[i] ?? "").trim());
+  const emit = (p: string | null, ws: string[]) => onChange(fillAnswer(p, ws));
+  const parts = w.text.split(/(\{\d+\})/);
+  return (
+    <div className="space-y-3">
+      {w.predict && (
+        <label className="block text-sm font-medium">1. Predict: {w.predict.label}
+          <span className="mt-1 flex items-center gap-2">
+            <input inputMode="decimal" value={pPart ?? ""} disabled={disabled} onChange={(e) => emit(e.target.value.replace(/[^\d.]/g, ""), words)}
+              className="block min-h-[48px] w-32 rounded-md border border-input bg-card px-3 text-base outline-none focus:border-ring" placeholder="?" />
+            {w.predict.unit && <span className="text-base">{w.predict.unit}</span>}
+          </span>
+        </label>
+      )}
+      <div>
+        {w.predict && <p className="mb-1 text-sm font-medium">2. Explain: tap a word for each gap.</p>}
+        <p className="text-lg leading-loose">
+          {parts.map((part, i) => {
+            const m = part.match(/^\{(\d+)\}$/);
+            if (!m) return <span key={i}>{part}</span>;
+            const k = Number(m[1]);
+            return <span key={i} className={`mx-1 inline-block min-w-[5rem] border-b-2 px-1 text-center font-semibold ${words[k] ? "border-primary text-primary" : "border-dashed border-muted-foreground text-muted-foreground"}`}>{words[k] || `gap ${k + 1}`}</span>;
+          })}
+        </p>
+      </div>
+      {!disabled && w.choices.map((opts, k) => (
+        <div key={k} className="flex flex-wrap items-center gap-2" role="group" aria-label={`Words for gap ${k + 1}`}>
+          <span className="w-14 text-sm text-muted-foreground">Gap {k + 1}</span>
+          {opts.map((o) => (
+            <button key={o} type="button" aria-pressed={words[k] === o} className={chip(words[k] === o)}
+              onClick={() => { const next = [...words]; next[k] = words[k] === o ? "" : o; emit(pPart, next); }}>{o}</button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Put the steps in order: tap them in the order they happen; tap a placed step to take it back. */
+function OrderSteps({ items, value, onChange, disabled }: { items: string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const chosen = value.split("→").map((x) => x.trim()).filter((x) => items.includes(x));
+  const left = items.filter((x) => !chosen.includes(x));
+  const set = (xs: string[]) => onChange(orderAnswer(xs));
+  return (
+    <div className="space-y-3">
+      <ol className="space-y-1.5" aria-label="Your order">
+        {items.map((_, i) => (
+          <li key={i} className="flex items-center gap-2">
+            <span className="w-6 text-right font-semibold tabular-nums">{i + 1}.</span>
+            {chosen[i]
+              ? <button type="button" disabled={disabled} onClick={() => set(chosen.filter((_, j) => j !== i))} className="min-h-[44px] flex-1 rounded-md border border-primary bg-primary/10 px-3 text-left text-base">{chosen[i]}</button>
+              : <span className="min-h-[44px] flex-1 rounded-md border border-dashed border-muted-foreground/50" />}
+          </li>
+        ))}
+      </ol>
+      {!disabled && left.length > 0 && (
+        <div>
+          <p className="mb-1 text-sm text-muted-foreground">Tap what happens next. Tap a step above to take it back.</p>
+          <div className="flex flex-wrap gap-2">{left.map((x) => <button key={x} type="button" className={chip(false)} onClick={() => set([...chosen, x])}>{x}</button>)}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Sort into groups: tap a group under each item; tap a sorted item to send it back. */
+function SortGroups({ groups, items, value, onChange, disabled }: { groups: string[]; items: string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const placed: Record<string, string> = {};
+  for (const seg of value.split(";")) {
+    const i = seg.indexOf(":"); if (i < 0) continue;
+    const g = seg.slice(0, i).trim(); if (!groups.includes(g)) continue;
+    for (const it of seg.slice(i + 1).split(",").map((x) => x.trim())) if (items.includes(it)) placed[it] = g;
+  }
+  const set = (p: Record<string, string>) => onChange(sortAnswer(groups, p));
+  const left = items.filter((x) => !placed[x]);
+  return (
+    <div className="space-y-3">
+      <div className={`grid gap-2 ${groups.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"}`}>
+        {groups.map((g) => (
+          <div key={g} className="min-h-[96px] rounded-lg border bg-muted/40 p-2">
+            <p className="mb-1 text-sm font-semibold">{g}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {items.filter((x) => placed[x] === g).map((x) => (
+                <button key={x} type="button" disabled={disabled} className="min-h-[40px] rounded-full border border-primary bg-card px-3 text-sm"
+                  onClick={() => { const p = { ...placed }; delete p[x]; set(p); }}>{x}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {!disabled && left.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">Where does each one go?</p>
+          {left.map((x) => (
+            <div key={x} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-[8rem] text-base font-medium">{x}</span>
+              {groups.map((g) => <button key={g} type="button" className={chip(false)} onClick={() => set({ ...placed, [x]: g })}>{g}</button>)}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Two or more labelled number boxes, for questions with more than one answer. Joined in order: "58, 52". */
 function Boxes({ ask, value, onChange, disabled }: { ask: string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
   const vals = ask.map((_, i) => (value.split(",")[i] ?? "").trim());
@@ -28,6 +145,9 @@ export function WidgetInput({ widget, value, onChange, disabled = false }: { wid
   if (widget.kind === "pick") return <NumberPick from={widget.from} to={widget.to} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "primetest") return <PrimeTest key={widget.n} n={widget.n} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "tree") return <FactorTree key={widget.root} root={widget.root} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "fill") return <FillIn w={widget} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "order") return <OrderSteps items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "sort") return <SortGroups groups={widget.groups} items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "boxes") return <Boxes ask={widget.ask} value={value} onChange={onChange} disabled={disabled} />;
   // Trees side by side as working; the answer is the number he types underneath.
   return (

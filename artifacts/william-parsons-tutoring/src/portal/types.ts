@@ -44,7 +44,13 @@ export type QuestionNote = { assignment_id: string; question_id: string; rag: "r
 
 /** One version of a question: the core one, or its easier "steps" or harder "challenge" version. */
 /** An answer widget instead of a box or options: tap numbers on a grid, build a factor tree, or build trees side by side and then type the answer (HCF, LCM). */
-export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"; root: number } | { kind: "trees"; roots: number[]; ask?: string[] } | { kind: "primetest"; n: number } | { kind: "boxes"; ask: string[] };
+export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"; root: number } | { kind: "trees"; roots: number[]; ask?: string[] } | { kind: "primetest"; n: number } | { kind: "boxes"; ask: string[] }
+  /** Predict a number (optional), then finish a sentence by tapping a word for each {0}, {1}… gap. */
+  | { kind: "fill"; text: string; choices: string[][]; predict?: { label: string; unit?: string } }
+  /** Put steps in order (items are stored jumbled; the key holds the right order). */
+  | { kind: "order"; items: string[] }
+  /** Sort items into groups (items stored jumbled). */
+  | { kind: "sort"; groups: string[]; items: string[] };
 export type QVersion = { prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; marks?: number; image?: string; topic?: string;
