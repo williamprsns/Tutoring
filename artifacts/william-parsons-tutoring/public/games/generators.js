@@ -102,6 +102,28 @@
     perimeter() { const l = r(3, 20), w = r(2, 15); return { q: `Perimeter of a ${l} m by ${w} m rectangle?`, answer: String(2 * (l + w)), tip: "Add all four sides: 2 × (length + width).", svg: rectSvg(l, w, "m") }; },
     regular() { const t = pick([["a square", "regular"], ["a rectangle that isn't a square", "irregular"], ["an equilateral triangle", "regular"], ["a kite", "irregular"], ["a stop-sign octagon", "regular"]]); const o = choice(`Is ${t[0]} a regular or irregular polygon?`, t[1], ["regular", "irregular"].filter((x) => x !== t[1]), "Regular = all sides AND all angles equal."); o.svg = namedShapeSvg(t[0]); return o; },
 
+    // Triangle Trek: names, equal sides and equal angles, and the isosceles "two answers" trap.
+    triangleFromAngles() {
+      const kind = pick(["isosceles", "isosceles", "scalene", "right-angled", "equilateral"]);
+      let a;
+      if (kind === "equilateral") a = [60, 60, 60];
+      else if (kind === "isosceles") { let x = r(23, 79); if (x === 60) x = 61; a = [x, x, 180 - 2 * x]; }
+      else if (kind === "right-angled") { let x = r(17, 73); if (x === 45) x = 46; a = [90, x, 90 - x]; }
+      else { let x, y; do { x = r(21, 109); y = r(21, 159 - x); } while (new Set([x, y, 180 - x - y, 90, 60]).size < 5); a = [x, y, 180 - x - y]; }
+      const sh = shuffle(a);
+      return choice(`A triangle has angles of ${sh[0]}°, ${sh[1]}° and ${sh[2]}°. What type of triangle is it?`, kind, uniq(kind, ["equilateral", "isosceles", "scalene", "right-angled"]),
+        "Two equal angles means two equal sides: isosceles. All 60° is equilateral. A 90° angle is right-angled. All different is scalene.");
+    },
+    isoBase() { let top = r(24, 148); if (top % 2) top++; return { q: `An isosceles triangle has a top angle of ${top}°. The other two angles are equal. What is each of them?`, answer: String((180 - top) / 2), tip: `180 − ${top} = ${180 - top}, shared equally between the two equal angles.`, svg: angleSvg((180 - top) / 2, (180 - top) / 2) }; },
+    isoApex() { const b = r(23, 87); return { q: `An isosceles triangle has two equal angles of ${b}°. What is the third angle?`, answer: String(180 - 2 * b), tip: `${b} + ${b} = ${2 * b}, and the three angles make 180°.`, svg: angleSvg(b, b) }; },
+    isoTwoWays() {
+      let x = 2 * r(16, 44); if (x === 60) x = 62; const odd = pick([true, false]);
+      return odd
+        ? { q: `An isosceles triangle has an angle of ${x}°. There are two possible triangles. In the one where ${x}° is the ODD angle, what is each of the equal angles?`, answer: String((180 - x) / 2), tip: `Two answers! If ${x}° is the odd one, the others share ${180 - x}°. If it's one of the pair, the odd one is ${180 - 2 * x}°.` }
+        : { q: `An isosceles triangle has an angle of ${x}°. There are two possible triangles. In the one where ${x}° is one of the EQUAL PAIR, what is the odd angle?`, answer: String(180 - 2 * x), tip: `Two answers! If ${x}° is one of the pair, ${x} + ${x} = ${2 * x}, so the odd one is ${180 - 2 * x}°. If it's the odd one, each other angle is ${(180 - x) / 2}°.` };
+    },
+    isoTrap() { const x = r(91, 140); return choice(`An isosceles triangle has an angle of ${x}°. Can ${x}° be one of its two EQUAL angles?`, "no", ["yes"], `${x} + ${x} = ${2 * x}, which is already more than 180°. So ${x}° must be the odd angle, and there's only one answer.`); },
+
     // Lesson 3: forces
     resultant() { const L = r(10, 90), R = r(10, 90); if (L === R) return { q: `A hockey ball is pushed ${L} N left and ${R} N right. Resultant force in N?`, answer: "0", tip: "Equal and opposite forces are balanced." }; const big = L > R ? "left" : "right"; return { q: `A sledge is pulled ${L} N to the left and ${R} N to the right. What's the resultant force in N (towards the ${big})?`, answer: String(Math.abs(L - R)), tip: "Opposite forces: take the smaller from the bigger." }; },
     weight() { const m = r(1, 60); return { q: `On Earth gravity is about 10 N per kg. Weight of a ${m} kg object in N?`, answer: String(m * 10), tip: "Weight (N) = mass (kg) × 10." }; },
@@ -202,7 +224,7 @@
   const T = {
     splitsAdd: "maths.decimals", splitsMinSec: "maths.time", splitsAverage: "maths.mean", splitsSpeed: "maths.speed", rounding: "maths.place-value",
     mentalAddSub: "maths.mental", mentalTimes: "maths.mental",
-    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
+    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", triangleFromAngles: "maths.triangles", isoBase: "maths.triangles", isoApex: "maths.triangles", isoTwoWays: "maths.triangles", isoTrap: "maths.triangles", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
     resultant: "science.forces", balanced: "science.forces", weight: "science.weight",
     fractionOf: "maths.fractions-of", equivFrac: "maths.equivalent", fdp: "maths.fdp", percentOf: "maths.percentages", biggest: "maths.ordering",
     isPrimeQ: "maths.primes", nextPrime: "maths.primes", primeCheck: "maths.primes", countPrimes: "maths.primes", whichDivides: "maths.primes", factorTree: "maths.primes", treeMissing: "maths.primes", hcf: "maths.hcf-lcm", lcm: "maths.hcf-lcm", squareNum: "maths.powers",
@@ -222,6 +244,7 @@
   window.TutorQuestionSets = {
     "swim-splits": ["splitsAdd", "splitsMinSec", "splitsAverage", "splitsSpeed", "rounding", "mentalAddSub", "mentalTimes"],
     "polygon-hunter": ["polygonName", "triangleType", "missingAngle", "rectArea", "lShapeArea", "perimeter", "regular"],
+    "triangle-trek": ["triangleType", "triangleFromAngles", "isoBase", "isoApex", "isoTwoWays", "isoTrap", "missingAngle"],
     "hockey-forces": ["resultant", "weight", "balanced"],
     "fraction-cricket": ["fractionOf", "equivFrac", "fdp", "percentOf", "biggest"],
     "prime-time": ["primeCheck", "countPrimes", "whichDivides", "factorTree", "treeMissing", "isPrimeQ", "hcf", "lcm", "nextPrime", "squareNum"],

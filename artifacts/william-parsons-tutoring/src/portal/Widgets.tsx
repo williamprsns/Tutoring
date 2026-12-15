@@ -8,10 +8,27 @@ const isPrime = (n: number) => { if (n < 2) return false; for (let d = 2; d * d 
 export const pickAnswer = (nums: number[]) => [...nums].sort((a, b) => a - b).join(", ");
 export const treeAnswer = (primes: number[]) => [...primes].sort((a, b) => a - b).join(" × ");
 
+/** Two or more labelled number boxes, for questions with more than one answer. Joined in order: "58, 52". */
+function Boxes({ ask, value, onChange, disabled }: { ask: string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const vals = ask.map((_, i) => (value.split(",")[i] ?? "").trim());
+  return (
+    <div className="mt-1 space-y-3">
+      {ask.map((label, i) => (
+        <label key={label} className="block text-sm font-medium">{label}
+          <input inputMode="numeric" value={vals[i]} disabled={disabled}
+            onChange={(e) => { const next = [...vals]; next[i] = e.target.value.replace(/[^\d.]/g, ""); onChange(next.join(", ")); }}
+            className="mt-1 block min-h-[48px] w-32 rounded-md border border-input bg-card px-3 text-base outline-none focus:border-ring" placeholder="?" />
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function WidgetInput({ widget, value, onChange, disabled = false }: { widget: Widget; value: string; onChange: (v: string) => void; disabled?: boolean }) {
   if (widget.kind === "pick") return <NumberPick from={widget.from} to={widget.to} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "primetest") return <PrimeTest key={widget.n} n={widget.n} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "tree") return <FactorTree key={widget.root} root={widget.root} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "boxes") return <Boxes ask={widget.ask} value={value} onChange={onChange} disabled={disabled} />;
   // Trees side by side as working; the answer is the number he types underneath.
   return (
     <div>

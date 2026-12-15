@@ -44,11 +44,12 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "scale", label: "Ratio table (recipes, speed, weight, scaling)", fields: [{ key: "known", label: "What you know (left, right)", kind: "list" }, { key: "ask", label: "Asked about (left)", kind: "number" }, { key: "left", label: "Left unit", kind: "text" }, { key: "right", label: "Right unit", kind: "text" }] },
   { kind: "mean", label: "Total, then share (mean)", fields: [{ key: "numbers", label: "Numbers (comma separated)", kind: "list" }, { key: "total", label: "Or a total to share", kind: "number" }, { key: "count", label: "Shared between", kind: "number" }] },
   { kind: "sequence", label: "Sequence with its gaps", fields: [{ key: "terms", label: "Terms (comma separated)", kind: "list" }] },
+  { kind: "triangletypes", label: "Types of triangle (notes card: names, equal sides and equal angles)", fields: [{ key: "angle", label: "Two-answer example: an isosceles angle (blank to hide)", kind: "number" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
 
 /** Kinds whose numbers he can change himself during a lesson (everything drawn from numbers). */
-const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["note", "factortree"].includes(k)));
+const TUNABLE = new Set(VISUAL_KINDS.map((k) => k.kind).filter((k) => !["note", "factortree", "triangletypes"].includes(k)));
 const TEXT_LISTS = new Set(["items", "lines", "numbers", "steps"]);
 
 /** The editable fields of a visual, as text, from its params. */
@@ -256,6 +257,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     }
     case "factortree": return <FactorTree n={num(p.n, 24)} onTool={onTool} tool={tool} readOnly={readOnly} />;
     case "rainbow": return <Rainbow n={num(p.n, 36)} />;
+    case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
       const pc = num(p.percent);
@@ -463,6 +465,60 @@ function Triangle({ a, b, r }: { a: number; b: number; r: boolean }) {
       </svg>
       <p className="text-lg">{fmt(a)}° + {fmt(b)}° + <Blank show={r}>{fmt(c)}°</Blank> = 180°</p>
       <p className="text-sm text-muted-foreground">The three angles in any triangle add up to 180°.</p>
+    </div>
+  );
+}
+
+type Pt = readonly [number, number];
+/** Little red marks across a side, for "these sides are equal". */
+function Ticks({ a, b }: { a: Pt; b: Pt }) {
+  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, L = Math.hypot(b[0] - a[0], b[1] - a[1]), px = (-(b[1] - a[1]) / L) * 6, py = ((b[0] - a[0]) / L) * 6;
+  return <line x1={mx - px} y1={my - py} x2={mx + px} y2={my + py} stroke="#b91c1c" strokeWidth={2.5} />;
+}
+/** An arc inside a corner, for "these angles are equal". */
+function Arc({ v, a, b, rad = 16 }: { v: Pt; a: Pt; b: Pt; rad?: number }) {
+  const u = (p: Pt) => { const L = Math.hypot(p[0] - v[0], p[1] - v[1]); return [v[0] + ((p[0] - v[0]) / L) * rad, v[1] + ((p[1] - v[1]) / L) * rad] as const; };
+  const [s, e] = [u(a), u(b)];
+  const cross = (a[0] - v[0]) * (b[1] - v[1]) - (a[1] - v[1]) * (b[0] - v[0]);
+  return <path d={`M${s[0]},${s[1]} A${rad},${rad} 0 0 ${cross > 0 ? 1 : 0} ${e[0]},${e[1]}`} fill="none" stroke="#1d4ed8" strokeWidth={2.5} />;
+}
+
+/** Notes card: the four kinds of triangle, with equal sides (red ticks) and equal angles (blue arcs) always in pairs. */
+function TriangleTypes({ angle, r }: { angle: number; r: boolean }) {
+  const kinds: { name: string; p: [Pt, Pt, Pt]; sides: [number, number][]; arcs: number[]; right?: boolean; rule: string; hook: string }[] = [
+    { name: "Equilateral", p: [[15, 100], [115, 100], [65, 13.4]], sides: [[0, 1], [1, 2], [2, 0]], arcs: [0, 1, 2], rule: "3 equal sides, 3 equal angles (all 60°)", hook: "equi = equal" },
+    { name: "Isosceles", p: [[30, 100], [100, 100], [65, 10]], sides: [[1, 2], [2, 0]], arcs: [0, 1], rule: "2 equal sides, 2 equal angles", hook: "iso = same" },
+    { name: "Scalene", p: [[10, 100], [120, 100], [40, 30]], sides: [], arcs: [], rule: "no equal sides, no equal angles", hook: "all different" },
+    { name: "Right-angled", p: [[20, 100], [115, 100], [20, 25]], sides: [], arcs: [], right: true, rule: "one angle is exactly 90°", hook: "square corner" },
+  ];
+  const base = angle > 0 && angle < 180 ? angle : 0;
+  const odd = base ? (180 - base) / 2 : 0, other = base ? 180 - 2 * base : 0;
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {kinds.map((k) => (
+          <div key={k.name} className="rounded-lg border bg-card p-2 text-center">
+            <svg viewBox="0 0 130 112" className="mx-auto h-auto w-full max-w-[150px]" role="img" aria-label={`${k.name} triangle`}>
+              <polygon points={k.p.map((q) => q.join(",")).join(" ")} fill="#e0f2fe" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" />
+              {k.sides.map(([i, j]) => <Ticks key={`${i}${j}`} a={k.p[i]} b={k.p[j]} />)}
+              {k.arcs.map((i) => <Arc key={i} v={k.p[i]} a={k.p[(i + 1) % 3]} b={k.p[(i + 2) % 3]} />)}
+              {k.right && <polyline points="20,86 34,86 34,100" fill="none" stroke="#b91c1c" strokeWidth={2.5} />}
+            </svg>
+            <p className="font-semibold">{k.name}</p>
+            <p className="text-sm">{k.rule}</p>
+            <p className="text-xs text-muted-foreground">{k.hook}</p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-lg"><span className="text-red-700">Equal sides</span> and <span className="text-blue-700">equal angles</span> come in pairs: the equal angles sit at the ends of the side that isn't marked.</p>
+      <p className="text-sm text-muted-foreground">A right-angled triangle can also be isosceles (90°, 45°, 45°) or scalene.</p>
+      {base > 0 && (
+        <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-lg">
+          <p className="font-semibold">An isosceles triangle has an angle of {fmt(base)}°. Two answers!</p>
+          <p>1. {fmt(base)}° is the odd one out: the equal pair share {fmt(180 - base)}°, so each is <Blank show={r}>{fmt(odd)}°</Blank>.</p>
+          <p>2. {fmt(base)}° is one of the equal pair: {fmt(base)}° + {fmt(base)}° = {fmt(2 * base)}°, so the odd one is <Blank show={r}>{other > 0 ? `${fmt(other)}°` : "impossible (over 180°)"}</Blank>.</p>
+        </div>
+      )}
     </div>
   );
 }

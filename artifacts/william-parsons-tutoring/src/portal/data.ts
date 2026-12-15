@@ -166,7 +166,7 @@ export const TOPICS: TopicDef[] = [
   { key: "maths.algebra-two", subject: "Maths", strand: "Algebra", title: "Two-step equations and word puzzles", game: "balance-scales" },
   { key: "maths.sequences", subject: "Maths", strand: "Algebra", title: "Sequences and patterns", game: "pattern-breaker" },
   { key: "maths.polygons", subject: "Maths", strand: "Geometry", title: "Polygons and their properties", game: "polygon-hunter" },
-  { key: "maths.triangles", subject: "Maths", strand: "Geometry", title: "Types of triangle", game: "polygon-hunter" },
+  { key: "maths.triangles", subject: "Maths", strand: "Geometry", title: "Types of triangle", game: "triangle-trek" },
   { key: "maths.angles", subject: "Maths", strand: "Geometry", title: "Angles", game: "polygon-hunter" },
   { key: "maths.area", subject: "Maths", strand: "Geometry", title: "Area and perimeter", game: "polygon-hunter" },
   { key: "maths.time", subject: "Maths", strand: "Measures", title: "Time and units", game: "swim-splits" },
@@ -243,6 +243,7 @@ export type ArcadeGame = { slug: string; title: string; emoji: string; topics: s
 export const ARCADE: ArcadeGame[] = [
   { slug: "swim-splits", title: "Swim Splits", emoji: "🏊", topics: "Mental maths, rounding, decimals, time, averages, speed", blurb: "Add up split times, find averages and speeds, and do quick mental maths, all at swimming pace.", tint: "bg-sky-100" },
   { slug: "polygon-hunter", title: "Polygon Hunter", emoji: "🔺", topics: "Shapes, triangles, angles, area", blurb: "Name shapes, sort triangles, find missing angles and work out areas, with a picture for most questions.", tint: "bg-rose-100" },
+  { slug: "triangle-trek", title: "Triangle Trek", emoji: "📐", topics: "Types of triangle, isosceles angles", blurb: "Name triangles from their angles, find missing isosceles angles, and catch the triangles with two answers.", tint: "bg-green-100" },
   { slug: "fraction-cricket", title: "Fraction Cricket", emoji: "🏏", topics: "Fractions, decimals, percentages", blurb: "Score runs with fractions, decimals and percentages. Every right answer is a run.", tint: "bg-emerald-100" },
   { slug: "prime-time", title: "Prime Time", emoji: "⏱️", topics: "Primes, HCF, LCM, squares", blurb: "Is it prime? Count the primes in a range, fill in factor trees, and find common factors and multiples.", tint: "bg-amber-100" },
   { slug: "balance-scales", title: "Balance Scales", emoji: "⚖️", topics: "Equations", blurb: "Solve equations and \"I think of a number\" puzzles by keeping both sides equal.", tint: "bg-violet-100" },
@@ -250,7 +251,7 @@ export const ARCADE: ArcadeGame[] = [
   { slug: "pattern-breaker", title: "Pattern Breaker", emoji: "🧩", topics: "Sequences and codes", blurb: "Crack number sequences and letter codes, like the ISEB reasoning questions.", tint: "bg-fuchsia-100" },
   { slug: "hockey-forces", title: "Hockey Forces", emoji: "🏑", topics: "Forces and weight", blurb: "Work out which way the puck goes: resultant forces, weight, and balanced forces.", tint: "bg-lime-100" },
   { slug: "pitch-perfect", title: "Pitch Perfect", emoji: "🎵", topics: "Sound", blurb: "How far away is the thunder? Sound, speed and frequency questions.", tint: "bg-indigo-100" },
-  { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up", blurb: "Everything from the other nine games, mixed up. 30 right answers in 30 minutes to reach the castle.", tint: "bg-yellow-100" },
+  { slug: "boss-level", title: "Boss Level", emoji: "👑", topics: "Everything, mixed up", blurb: "Everything from the other ten games, mixed up. 30 right answers in 30 minutes to reach the castle.", tint: "bg-yellow-100" },
 ];
 /**
  * Exactly which topics each game practises. Taken from the question makers in public/games/generators.js
@@ -260,6 +261,7 @@ export const ARCADE: ArcadeGame[] = [
 export const GAME_TOPICS: Record<string, string[]> = {
   "swim-splits": ["maths.decimals", "maths.time", "maths.mean", "maths.speed", "maths.place-value", "maths.mental"],
   "polygon-hunter": ["maths.polygons", "maths.triangles", "maths.angles", "maths.area"],
+  "triangle-trek": ["maths.triangles", "maths.angles"],
   "hockey-forces": ["science.forces", "science.weight"],
   "fraction-cricket": ["maths.fractions-of", "maths.equivalent", "maths.fdp", "maths.percentages", "maths.ordering"],
   "prime-time": ["maths.primes", "maths.hcf-lcm", "maths.powers"],
