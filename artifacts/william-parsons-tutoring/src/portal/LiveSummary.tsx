@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
-import type { Assignment, LiveAnswer, LiveMark, LiveNote, LiveSession, Variant } from "./types";
+import type { Assignment, LiveAnswer, LiveMark, LiveNote, LiveSession, SummaryItem, Variant } from "./types";
 import { btnGhost, card, Loading, Shell } from "./ui";
 import type { Question } from "./types";
 import { topicByKey } from "./data";
@@ -9,7 +9,7 @@ import { Maths } from "./Maths";
 import { clock, stamp, useSessionNotes, VARIANT_LABEL, versionOf } from "./live";
 import { ReportButton } from "./LessonReport";
 
-type Row = { qid: string; n: number; subject: string; rag: LiveMark["rag"]; keys: string[] };
+type Row = { qid: string; n: number; subject: string; rag: LiveMark["rag"]; keys: string[]; added: boolean };
 const RAG_CHIP: Record<string, string> = { red: "bg-red-700 text-white", amber: "bg-amber-400 text-amber-950", green: "bg-emerald-700 text-white" };
 
 /** Everything from one live lesson, organised by question: marks, every answer with its time, notes, and the general notes. */
@@ -19,6 +19,9 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
   const [log, setLog] = useState<LiveAnswer[]>([]);
   const [notes, setNotes] = useState<LiveNote[]>([]);
   const [marks, setMarks] = useState<LiveMark[]>([]);
+  const [shownKeys, setShownKeys] = useState<string[]>([]);
+  const [items, setItems] = useState<SummaryItem[]>([]);
+  const [showHidden, setShowHidden] = useState(false);
   const [filter, setFilter] = useState<"all" | "attention">("all");
   const [copied, setCopied] = useState(false);
   const [saveState, setSaveState] = useState<"" | "saving" | "saved" | "error">("");
@@ -50,14 +53,25 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
     }, 0);
   }
 
+  /** Take a question off this summary, put it back, or add one he didn't reach. Never deletes his answers. */
+  function setItem(qid: string, state: SummaryItem["state"]) {
+    setItems((list) => [...list.filter((x) => x.question_id !== qid), { session_id: sessionId, question_id: qid, state, updated_at: new Date().toISOString() }]);
+    later(`i:${qid}`, () => supabase.from("live_summary_items").upsert({ session_id: sessionId, question_id: qid, state, updated_at: new Date().toISOString() }), 0);
+  }
+  const stateOf = (qid: string) => items.find((x) => x.question_id === qid)?.state ?? "none";
+
   useEffect(() => {
     (async () => {
-      const [ss, l, n, m] = await Promise.all([
+      const [ss, l, n, m, rsp, it] = await Promise.all([
         supabase.from("live_sessions").select("*").eq("id", sessionId).maybeSingle(),
         supabase.from("live_answer_log").select("*").eq("session_id", sessionId).order("at"),
         supabase.from("live_notes").select("*").eq("session_id", sessionId),
         supabase.from("live_marks").select("*").eq("session_id", sessionId),
+        supabase.from("live_responses").select("question_key").eq("session_id", sessionId),
+        supabase.from("live_summary_items").select("*").eq("session_id", sessionId),
       ]);
+      setShownKeys(((rsp.data as { question_key: string }[] | null) ?? []).map((r) => r.question_key));
+      setItems((it.data as SummaryItem[] | null) ?? []);
       setS(ss.data as LiveSession | null);
       setLog((l.data as LiveAnswer[] | null) ?? []);
       setNotes((n.data as LiveNote[] | null) ?? []);
@@ -71,13 +85,17 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
 
   const rows = useMemo<Row[]>(() => {
     if (!w) return [];
-    const touched = new Set([...log.map((a) => a.question_key), ...notes.filter((x) => x.body.trim()).map((x) => x.question_key)].map((k) => k.split(".")[0]).concat(marks.filter((m) => m.rag).map((m) => m.question_id)));
-    return w.questions.map((q, i) => ({ q, i })).filter(({ q }) => touched.has(q.id)).map(({ q, i }) => {
-      const keys = [...new Set([...log, ...notes].map((x) => x.question_key).filter((k) => k.split(".")[0] === q.id))]
+    // A question is on the summary if it was on his screen in the lesson, answered, noted or marked, or you added it.
+    // Clearing a note never takes a question off: only the bin does.
+    const touched = new Set([...log.map((a) => a.question_key), ...shownKeys, ...notes.filter((x) => x.body.trim()).map((x) => x.question_key)].map((k) => k.split(".")[0])
+      .concat(marks.filter((m) => m.rag).map((m) => m.question_id), items.filter((x) => x.state === "added").map((x) => x.question_id)));
+    return w.questions.map((q, i) => ({ q, i })).filter(({ q }) => touched.has(q.id) && stateOf(q.id) !== "hidden").map(({ q, i }) => {
+      const keys = [...new Set([...log.map((x) => x.question_key), ...notes.map((x) => x.question_key), ...shownKeys].filter((k) => k.split(".")[0] === q.id))]
         .sort((a, b) => ["", "steps", "challenge"].indexOf(a.split(".")[1] ?? "") - ["", "steps", "challenge"].indexOf(b.split(".")[1] ?? ""));
-      return { qid: q.id, n: i + 1, subject: (q.topic && topicByKey.get(q.topic)?.subject) || "Other", rag: marks.find((m) => m.question_id === q.id)?.rag ?? null, keys };
+      const done = [...log.map((x) => x.question_key), ...shownKeys].some((k) => k.split(".")[0] === q.id);
+      return { qid: q.id, n: i + 1, subject: (q.topic && topicByKey.get(q.topic)?.subject) || "Other", rag: marks.find((m) => m.question_id === q.id)?.rag ?? null, keys, added: !done && stateOf(q.id) === "added" };
     });
-  }, [w, log, notes, marks]);
+  }, [w, log, notes, marks, shownKeys, items]);
 
   const back = { href: `/tutor/${studentId}`, label: "Back" };
   if (!s || !w) return <Shell back={back}><Loading /></Shell>;
@@ -155,6 +173,9 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">Q{r.n}</span>
                 <span className="text-xs text-muted-foreground">{r.subject}</span>
+                {r.added && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-900">Added for him to look over</span>}
+                <button type="button" className="min-h-[36px] rounded-md border border-border px-2 text-xs hover:border-red-400 hover:text-red-800" title={r.added ? "Take it off his list" : "Take it off this summary (his answers are kept, and you can put it back)"}
+                  aria-label={`Remove Q${r.n} from this summary`} onClick={() => setItem(r.qid, r.added ? "none" : "hidden")}>🗑 Remove</button>
                 <span className="ml-auto flex gap-1" role="group" aria-label={`Mark Q${r.n}`}>
                   {(["red", "amber", "green"] as const).map((x) => (
                     <button key={x} type="button" aria-pressed={r.rag === x} onClick={() => editMark(r.qid, r.rag === x ? null : x)}
@@ -191,13 +212,32 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
       {shown.length === 0 && <p className={`${card} mt-4 text-sm text-muted-foreground`}>Nothing here yet.</p>}
       {(() => {
         const reached = new Set(rows.map((r) => r.qid));
-        const rest = w.questions.map((q, i) => ({ q, n: i + 1 })).filter(({ q }) => !reached.has(q.id));
-        if (!rest.length || filter !== "all") return null;
+        const hidden = w.questions.map((q, i) => ({ q, n: i + 1 })).filter(({ q }) => stateOf(q.id) === "hidden");
+        const rest = w.questions.map((q, i) => ({ q, n: i + 1 })).filter(({ q }) => !reached.has(q.id) && stateOf(q.id) !== "hidden");
+        if (filter !== "all") return null;
         return (
-          <section className={`${card} mt-3`}>
-            <button type="button" className="min-h-[40px] text-sm font-medium" aria-expanded={showUntouched} onClick={() => setShowUntouched(!showUntouched)}>{rest.length} question{rest.length === 1 ? "" : "s"} not reached in this lesson {showUntouched ? "▲" : "▼"}</button>
-            {showUntouched && <ol className="mt-1 space-y-1 text-sm">{rest.map(({ q, n }: { q: Question; n: number }) => <li key={q.id}><span className="font-medium">Q{n}</span> <Maths text={q.prompt.split("\n")[0]} /></li>)}</ol>}
-          </section>
+          <>
+            {hidden.length > 0 && (
+              <section className={`${card} mt-3 border-dashed`}>
+                <button type="button" className="min-h-[40px] text-sm font-medium" aria-expanded={showHidden} onClick={() => setShowHidden(!showHidden)}>🗑 {hidden.length} removed from this summary {showHidden ? "▲" : "▼"}</button>
+                {showHidden && <ol className="mt-1 space-y-1 text-sm">{hidden.map(({ q, n }) => (
+                  <li key={q.id} className="flex flex-wrap items-center gap-2"><span className="font-medium">Q{n}</span> <span className="min-w-0 flex-1"><Maths text={q.prompt.split("\n")[0]} /></span>
+                    <button type="button" className={`${btnGhost} min-h-[36px] text-xs`} onClick={() => setItem(q.id, "none")}>↩ Put back</button></li>))}</ol>}
+                <p className="mt-1 text-xs text-muted-foreground">Removed questions keep all his answers. They're hidden from this summary and from his lesson page until you put them back.</p>
+              </section>
+            )}
+            {rest.length > 0 && (
+              <section className={`${card} mt-3`}>
+                <button type="button" className="min-h-[40px] text-sm font-medium" aria-expanded={showUntouched} onClick={() => setShowUntouched(!showUntouched)}>{rest.length} question{rest.length === 1 ? "" : "s"} not reached in this lesson {showUntouched ? "▲" : "▼"}</button>
+                {showUntouched && <>
+                  <p className="mt-1 text-xs text-muted-foreground">Add any of these to his lesson page for him to look over and try.</p>
+                  <ol className="mt-1 space-y-1 text-sm">{rest.map(({ q, n }: { q: Question; n: number }) => (
+                    <li key={q.id} className="flex flex-wrap items-center gap-2"><span className="font-medium">Q{n}</span> <span className="min-w-0 flex-1"><Maths text={q.prompt.split("\n")[0]} /></span>
+                      <button type="button" className={`${btnGhost} min-h-[36px] text-xs`} onClick={() => setItem(q.id, "added")}>+ Add for {pupil} to try</button></li>))}</ol>
+                </>}
+              </section>
+            )}
+          </>
         );
       })()}
     </Shell>

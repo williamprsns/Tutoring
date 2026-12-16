@@ -18,15 +18,17 @@ const keyOf = (qid: string, v: Variant) => (v === "core" ? qid : `${qid}.${v}`);
 const secs = (ms: number | null | undefined) => (ms == null ? "" : ms < 60000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60000)} min ${Math.round((ms % 60000) / 1000)} s`);
 const ord = (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : `${n}th`);
 
-type Status = "first" | "later" | "wrong" | "written" | "none";
+type Status = "first" | "later" | "wrong" | "written" | "together" | "review" | "none";
 const TILE: Record<Status, string> = {
   first: "border-emerald-300 bg-emerald-50",
   later: "border-sky-300 bg-sky-50",
   wrong: "border-amber-300 bg-amber-50",
   written: "border-slate-300 bg-slate-50",
+  together: "border-slate-300 bg-slate-50",
+  review: "border-violet-300 bg-violet-50",
   none: "border-dashed border-slate-300 bg-background",
 };
-const LABEL: Record<Status, string> = { first: "✓ right first time", later: "✓ got there", wrong: "✗ have another go", written: "✍️ written answer", none: "not reached yet" };
+const LABEL: Record<Status, string> = { first: "✓ right first time", later: "✓ got there", wrong: "✗ have another go", written: "✍️ written answer", together: "💬 we did this together", review: "👀 have a look and try it", none: "not reached yet" };
 
 type Sheet = { q: Question; n: number; mode: "view" | "redo"; variant: Variant };
 
@@ -41,6 +43,8 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
   const [visuals, setVisuals] = useState<Record<string, ShownVisual[]>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [missing, setMissing] = useState(false);
+  const [shown, setShown] = useState<Set<string>>(new Set());
+  const [items, setItems] = useState<Record<string, string>>({});
   const { items: hw } = useHomework(s?.student_id ?? null, w?.lesson_id ?? null);
 
   useEffect(() => {
@@ -49,14 +53,18 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
       const sess = ss.data as LiveSession | null;
       if (!sess) { setMissing(true); return; }
       setS(sess);
-      const [a, l, g, n, k, links] = await Promise.all([
+      const [a, l, g, n, k, links, rsp, it] = await Promise.all([
         supabase.from("assignments").select("*").eq("id", sess.assignment_id).maybeSingle(),
         supabase.from("live_answer_log").select("*").eq("session_id", sessionId).order("at"),
         supabase.from("session_notes").select("body, shared").eq("session_id", sessionId).maybeSingle(),
         supabase.from("live_notes").select("*").eq("session_id", sessionId),
         supabase.rpc("lesson_answers", { p_session: sessionId }),
         supabase.from("visual_links").select("question_id, sort_order, visuals(id, title, kind, params)").eq("assignment_id", sess.assignment_id).order("sort_order"),
+        supabase.from("live_responses").select("question_key").eq("session_id", sessionId),
+        supabase.from("live_summary_items").select("question_id, state").eq("session_id", sessionId),
       ]);
+      setShown(new Set(((rsp.data as { question_key: string }[] | null) ?? []).map((r) => r.question_key.split(".")[0])));
+      setItems(Object.fromEntries(((it.data as { question_id: string; state: string }[] | null) ?? []).map((r) => [r.question_id, r.state])));
       const work = a.data as Assignment | null;
       setW(work);
       if (work?.lesson_id) supabase.from("lessons").select("title").eq("id", work.lesson_id).maybeSingle().then(({ data }) => setLessonTitle((data?.title as string | undefined) ?? ""));
@@ -84,7 +92,8 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
   /** How a question went, looking at every version he answered. */
   function statusOf(q: Question): { status: Status; tries: number; ms: number | null; variants: Variant[] } {
     const variants = VARIANTS.filter((v) => byKey.has(keyOf(q.id, v)));
-    if (!variants.length) return { status: "none", tries: 0, ms: null, variants };
+    if (items[q.id] === "hidden") return { status: "none", tries: 0, ms: null, variants: [] };
+    if (!variants.length) return { status: shown.has(q.id) ? "together" : items[q.id] === "added" ? "review" : "none", tries: 0, ms: null, variants };
     const main = variants.includes("core") ? "core" : variants[variants.length - 1];
     const sends = byKey.get(keyOf(q.id, main))!;
     const firstRight = sends.findIndex((a) => a.correct);
@@ -105,7 +114,7 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
       {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">This is the lesson page exactly as he sees it. Redo here saves nothing.</p>}
       <p className="text-sm text-muted-foreground">{date}</p>
       <h1 className="text-2xl font-semibold">{lessonTitle || w.title}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{reached.length} questions we did together · {rows.filter((r) => r.status === "first").length} right first time</p>
+      <p className="mt-1 text-sm text-muted-foreground">{reached.filter((r) => r.status !== "review").length} questions we did together{reached.some((r) => r.status === "review") ? ` · ${reached.filter((r) => r.status === "review").length} to look over` : ""} · {rows.filter((r) => r.status === "first").length} right first time</p>
 
       <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto]">
         {general.trim() ? (
@@ -133,13 +142,13 @@ export function PupilLesson({ sessionId, studentId, preview = false }: { session
             <span className="mt-1 line-clamp-2 text-sm leading-snug"><Maths text={r.q.prompt.split("\n")[0]} /></span>
             <span className="mt-1 text-xs font-medium">{LABEL[r.status]}{r.status === "later" ? ` on the ${ord(r.tries)} try` : ""}</span>
             <span className="mt-auto flex gap-1.5 pt-2">
-              {r.status !== "none" && <button type="button" className="min-h-[40px] flex-1 rounded-md border border-border bg-card px-2 text-sm font-medium" onClick={() => setSheet({ q: r.q, n: r.n, mode: "view", variant: r.variants.includes("core") ? "core" : r.variants[r.variants.length - 1] })}>View</button>}
+              {r.variants.length > 0 && <button type="button" className="min-h-[40px] flex-1 rounded-md border border-border bg-card px-2 text-sm font-medium" onClick={() => setSheet({ q: r.q, n: r.n, mode: "view", variant: r.variants.includes("core") ? "core" : r.variants[r.variants.length - 1] })}>View</button>}
               <button type="button" className="min-h-[40px] flex-1 rounded-md bg-primary px-2 text-sm font-medium text-primary-foreground" onClick={() => setSheet({ q: r.q, n: r.n, mode: "redo", variant: r.variants.includes("core") || !r.variants.length ? "core" : r.variants[r.variants.length - 1] })}>Redo</button>
             </span>
           </li>
         ))}
       </ol>
-      <p className="mt-3 text-xs text-muted-foreground">Green: right first time. Blue: right after another go. Amber: one to try again. Grey: a written answer.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Green: right first time. Blue: right after another go. Amber: one to try again. Grey: a written answer, or one we talked through. Purple: one to look over and try.</p>
 
       {sheet && (
         <QuestionSheet sheet={sheet} setSheet={setSheet} assignmentId={w.id} sends={(v) => byKey.get(keyOf(sheet.q.id, v)) ?? []}

@@ -97,6 +97,8 @@ export type LiveResponse = {
   session_id: string; question_key: string; topic_key: string | null; draft: string; answer: string | null;
   correct: boolean | null; ms: number | null; submitted_at: string | null; updated_at: string;
 };
+/** What a lesson summary shows: a question taken off it (hidden) or added for him to look over (added). */
+export type SummaryItem = { session_id: string; question_id: string; state: "hidden" | "added" | "none"; updated_at: string };
 export type LiveNote = { session_id: string; question_key: string; body: string; shared: boolean; updated_at: string };
 
 /** One piece of a lesson's homework pack: a question pack (an assignment), a game or a simulation. */
