@@ -54,7 +54,7 @@ export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"
 export type QVersion = { prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; marks?: number; image?: string; topic?: string;
-  hints?: string[]; pic?: string; pen?: boolean; steps?: QVersion; challenge?: QVersion; added_live?: boolean;
+  hints?: string[]; pic?: string; pen?: boolean; label?: string; steps?: QVersion; challenge?: QVersion; added_live?: boolean;
   /** School year the core version is pitched at (3-9). */
   year?: number;
   /** Core version is ISEB Pre-Test style and level. */

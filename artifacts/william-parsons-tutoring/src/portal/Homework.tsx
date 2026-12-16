@@ -91,6 +91,7 @@ export function HomeworkSetter({ studentId, lessons, renderPackForm }: { student
               <span className="text-xs text-muted-foreground">{KIND_NAME[it.kind]} · {it.kind === "sim" ? (it.done ? "he's marked it done" : "not done yet") : `${it.tries} ${it.tries === 1 ? "go" : "goes"}${it.done ? "" : " so far"}`}</span>
               <span className="mt-2 flex gap-2">
                 {it.kind === "questions" && <Link href={`/tutor/${studentId}/teach/${it.ref}`} className={`${btnGhost} min-h-[36px] px-3 text-xs`}>See his answers</Link>}
+                {it.kind === "questions" && <Link href={`/tutor/${studentId}/edit/${it.ref}`} className={`${btnGhost} min-h-[36px] px-3 text-xs`}>Edit questions</Link>}
                 {it.kind === "game" && <a href={gameUrl(it.ref, { back: `/portal/tutor/${studentId}`, preview: true })} className={`${btnGhost} min-h-[36px] px-3 text-xs`}>Try it</a>}
                 <button type="button" className="min-h-[36px] text-xs text-red-700 underline" onClick={() => void remove(it)}>Take off</button>
               </span>

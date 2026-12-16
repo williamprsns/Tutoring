@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Redirect, Route, Switch, useLocation } from "wouter";
 import { PupilLesson } from "./PupilLesson";
 import { PupilHomework } from "./Homework";
+import { PackEditor } from "./PackEditor";
 import { useAuth as useAuthHW } from "./ui";
 function HomeHomework({ lessonId }: { lessonId: string }) { const { profile } = useAuthHW(); return profile ? <PupilHomework key={lessonId} lessonId={lessonId} studentId={profile.id} /> : null; }
 import { VisualAudit } from "./VisualAudit";
@@ -53,6 +54,7 @@ function Routes() {
             <Route path="/tutor/:id/live/:wid">{(p) => <LiveTutor key={p.wid} studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id/lesson/:sid">{(p) => <LiveSummary key={p.sid} studentId={p.id} sessionId={p.sid} />}</Route>
             <Route path="/tutor/visuals-check/:wid">{(p) => <VisualAudit assignmentId={p.wid} />}</Route>
+            <Route path="/tutor/:id/edit/:wid">{(p) => <PackEditor key={p.wid} studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id/teach/:wid">{(p) => <Teach studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id">{(p) => <TutorStudent id={p.id} />}</Route>
             <Route path="/tutor" component={TutorHome} />
