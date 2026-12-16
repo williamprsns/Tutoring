@@ -19,13 +19,14 @@ Deno.serve(async (req) => {
     s.lesson_id ? db.from("lessons").select("title").eq("id", s.lesson_id).maybeSingle() : Promise.resolve({ data: null }),
     db.from("assignments").select("title").eq("id", s.assignment_id).maybeSingle(),
   ]);
+  const { count: hw } = s.lesson_id ? await db.from("homework_items").select("id", { count: "exact", head: true }).eq("lesson_id", s.lesson_id) : { count: 0 };
   const to = (st?.parent_email as string | null) ?? null;
   if (!to) return json({ error: "There's no parent email on his profile." }, 400);
   const site = await setting(db, "site_url", "https://tutor.williamparsons.me");
   const student = ((st?.profiles as { display_name: string } | null)?.display_name ?? "Your child").split(" ")[0];
   const date = new Date(s.created_at).toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long" });
   const mail = notesEmail({ student, parent: (st?.parent_nickname as string | null) ?? (st?.parent_name as string | null) ?? null,
-    title: (lesson?.title as string | undefined) ?? (work?.title as string | undefined) ?? "his lesson", date, link: `${site}/portal/lesson/${s.id}` });
+    title: (lesson?.title as string | undefined) ?? (work?.title as string | undefined) ?? "his lesson", date, link: `${site}/portal/lesson/${s.id}`, homework: (hw ?? 0) > 0 });
   if (preview) return json({ to, ...mail });
   try {
     await sendMail(db, { to: [to], ...mail });

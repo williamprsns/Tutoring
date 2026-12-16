@@ -118,12 +118,12 @@ export function lessonEmail(opts: { kind: "scheduled" | "updated" | "cancelled" 
 }
 
 /** "Notes are ready" email to the parent: short, by nickname, with a link to the lesson page. */
-export function notesEmail(opts: { student: string; parent: string | null; title: string; date: string; link: string }) {
-  const { student, parent, title, date, link } = opts;
+export function notesEmail(opts: { student: string; parent: string | null; title: string; date: string; link: string; homework?: boolean }) {
+  const { student, parent, title, date, link, homework } = opts;
   const subject = `${student}'s lesson notes are ready: ${title}`;
   const lines = [
     `<p>Dear ${h(parent ?? "Sir or Madam")},</p>`,
-    `<p>I hope you're well! ${h(student)}'s notes from his lesson on ${h(date)} are ready. You can see them, and every question he did, here:</p>`,
+    `<p>I hope you're well! ${h(student)}'s notes from his lesson on ${h(date)} are ready. ${h(student)} can see them${homework ? ", and some simple, fun games and questions to try for homework," : ""} here:</p>`,
     `<p><a href="${h(link)}">${h(link)}</a></p>`,
     `<p>Many thanks,<br>William</p>`,
   ].join("\n");
