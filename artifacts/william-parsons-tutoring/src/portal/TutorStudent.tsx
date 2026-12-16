@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
+
+/** Meet links open as the host account (the calendar's owner), not whichever Google account the browser picks first. */
+const HOST_ACCOUNT = "studio@williamparsons.me";
+const hostMeetUrl = (url: string) => (/meet\.google\.com/.test(url) ? `${url}${url.includes("?") ? "&" : "?"}authuser=${encodeURIComponent(HOST_ACCOUNT)}` : url);
 import { callFunction, supabase } from "./supabase";
 import { HomeworkSetter } from "./Homework";
 import type { Assignment, AssignmentKind, Attempt, Lesson, LessonTopic, Profile, Skill, SkillStatus, Student, TopicStat, VisualRow } from "./types";
@@ -179,7 +183,7 @@ function LessonRow({ lesson, n, onEdit, highlight, folded, onUnfold, notifyEmail
         </div>
         <span className="flex shrink-0 flex-wrap gap-1">
           {lesson.status === "draft" && !booking && <button type="button" className={btn} onClick={() => setBooking(true)}>Book</button>}
-          {lesson.meet_url && lesson.status !== "draft" && <a href={lesson.meet_url} target="_blank" rel="noopener noreferrer" className={`${btn} whitespace-nowrap !no-underline`}>Join Meet</a>}
+          {lesson.meet_url && lesson.status !== "draft" && <a href={hostMeetUrl(lesson.meet_url)} target="_blank" rel="noopener noreferrer" className={`${btn} whitespace-nowrap !no-underline`} title="Opens as studio@williamparsons.me, the host, so you can let him in">Join Meet</a>}
           {lesson.status !== "cancelled" && lesson.status !== "done" && <Link href={`/tutor/${lesson.student_id}/as/preview/${lesson.id}`} className={`${btnGhost} whitespace-nowrap !no-underline`} title="What he sees before the lesson: topics and labels, not the questions">His preview</Link>}
           <button type="button" className={btnGhost} onClick={() => setPicking(!picking)} aria-expanded={picking}>{picking ? "Done" : "Topics"}</button>
           <button type="button" className={btnGhost} onClick={onEdit}>Edit</button>
