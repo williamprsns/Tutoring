@@ -110,7 +110,7 @@
   }
   const TOPIC_NAMES = {
     "maths.mental": "mental arithmetic", "maths.place-value": "rounding", "maths.decimals": "decimals", "maths.time": "time", "maths.speed": "speed",
-    "maths.mean": "averages", "maths.polygons": "polygons", "maths.triangles": "triangles", "reasoning.spatial": "shapes, nets and rotations", "maths.angles": "angles", "maths.area": "area and perimeter",
+    "maths.mean": "averages", "maths.polygons": "polygons", "maths.triangles": "triangles", "reasoning.spatial": "shapes, nets and rotations", "science.mixtures": "separating mixtures", "science.light": "light", "maths.angles": "angles", "maths.area": "area and perimeter",
     "maths.fractions-of": "fractions of amounts", "maths.equivalent": "equivalent fractions", "maths.fdp": "fractions, decimals and percentages",
     "maths.percentages": "percentages", "maths.ordering": "ordering numbers", "maths.primes": "primes", "maths.hcf-lcm": "HCF and LCM",
     "maths.powers": "squares", "maths.algebra-one": "one-step equations", "maths.algebra-two": "two-step equations", "maths.sequences": "sequences",

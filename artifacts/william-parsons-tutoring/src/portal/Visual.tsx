@@ -49,6 +49,8 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "balloon", label: "Sealed reaction on a scale (balloon fills, mass stays the same)", fields: [{ key: "mass", label: "Starting mass (g)", kind: "number" }] },
   { kind: "lifecycle", label: "Life cycle circle", fields: [{ key: "animal", label: "Animal", kind: "text" }, { key: "stages", label: "Stages in order (comma separated)", kind: "list" }] },
   { kind: "shadow", label: "Torch, puppet and shadow (move the puppet)", fields: [{ key: "d", label: "Torch to puppet (cm)", kind: "number" }, { key: "wall", label: "Torch to wall (cm)", kind: "number" }, { key: "h", label: "Puppet height (cm)", kind: "number" }] },
+  { kind: "ladder", label: "Prime ladder: divide by the smallest prime, step by step", fields: [{ key: "n", label: "Number", kind: "number" }] },
+  { kind: "border", label: "Path round a pool (area of a border)", fields: [{ key: "L", label: "Pool length (m)", kind: "number" }, { key: "W", label: "Pool width (m)", kind: "number" }, { key: "p", label: "Path width (m)", kind: "number" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
 ];
 
@@ -265,6 +267,8 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     case "balloon": return <Balloon mass={num(p.mass, 312)} r={r} />;
     case "lifecycle": return <LifeCycle animal={str(p.animal) || "frog"} stages={arr<string>(p.stages).map(str)} r={r} />;
     case "shadow": return <Shadow d={num(p.d, 20)} wall={num(p.wall, 100)} h={num(p.h, 10)} r={r} />;
+    case "ladder": return <PrimeLadder n={num(p.n, 60)} r={r} />;
+    case "border": return <Border L={num(p.L, 25)} W={num(p.W, 10)} p={num(p.p, 2)} r={r} />;
     case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
@@ -600,6 +604,67 @@ function Shadow({ d, wall, h, r }: { d: number; wall: number; h: number; r: bool
       </svg>
       <p className="text-lg">Shadow height: <Blank show={r}>{fmt(Math.round(sh * 10) / 10)} cm</Blank> (puppet {fmt(h)} cm)</p>
       <p className="text-sm text-muted-foreground">Light travels in straight lines. The closer the puppet is to the torch, the more light it blocks, so the shadow is bigger. Use "Change the numbers" to move it.</p>
+    </div>
+  );
+}
+
+/** Short-division ladder: keep dividing by the smallest prime that goes in. The primes down the side multiply back to the number. */
+function PrimeLadder({ n, r }: { n: number; r: boolean }) {
+  const steps = useMemo(() => {
+    const out: { p: number; v: number }[] = []; let v = Math.max(2, Math.floor(n));
+    for (let p = 2; v > 1 && out.length < 20;) { if (v % p === 0) { out.push({ p, v }); v /= p; } else p = p === 2 ? 3 : p + 2; }
+    return out;
+  }, [n]);
+  const [k, setK] = useState(0);
+  const shown = r ? steps.length : k;
+  const primes = steps.slice(0, shown).map((x) => x.p);
+  const tried = (v: number, p: number) => [2, 3, 5, 7, 11, 13].filter((q) => q < p && v % q !== 0);
+  return (
+    <div>
+      <div className="flex flex-wrap items-start gap-6">
+        <table className="text-2xl tabular-nums" aria-label={`Prime ladder for ${n}`}>
+          <tbody>
+            {steps.slice(0, shown).map((x, i) => (
+              <tr key={i}><td className="border-r-2 border-foreground pr-3 text-right font-semibold text-primary">{x.p}</td><td className="pl-3">{fmt(x.v)}</td>
+                <td className="pl-4 text-sm text-muted-foreground">{tried(x.v, x.p).length ? `${tried(x.v, x.p).join(", ")} ${tried(x.v, x.p).length === 1 ? "doesn't" : "don't"} go in, ` : ""}{fmt(x.v)} ÷ {x.p} = {fmt(x.v / x.p)}</td></tr>
+            ))}
+            <tr><td className="border-r-2 border-foreground pr-3" /><td className="pl-3">{shown === steps.length ? "1" : fmt(steps[shown]?.v ?? 1)}</td><td /></tr>
+          </tbody>
+        </table>
+        <div className="text-lg">
+          {shown < steps.length && !r && <button type="button" className="min-h-[44px] rounded-md bg-primary px-4 font-medium text-primary-foreground" onClick={() => setK(k + 1)}>Next: smallest prime that goes into {fmt(steps[shown].v)}?</button>}
+          {shown === steps.length && <p>{fmt(n)} = <span className="font-semibold">{primes.join(" × ")}</span></p>}
+          {k > 0 && !r && <button type="button" className="ml-2 mt-2 min-h-[44px] rounded-md border border-border px-3 text-sm" onClick={() => setK(0)}>Start again</button>}
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">Always try the smallest prime first: 2, then 3, then 5, then 7. When you reach 1, the primes down the left are the answer. The same primes come out every time, however you split the number.</p>
+    </div>
+  );
+}
+
+/** A path round a pool: the outside rectangle is the pool plus the path on BOTH sides. Path area = outside − pool. */
+function Border({ L, W, p, r }: { L: number; W: number; p: number; r: boolean }) {
+  const OL = L + 2 * p, OW = W + 2 * p;
+  const sc = Math.min(300 / OL, 170 / OW), ox = 30, oy = 20;
+  const X = (v: number) => ox + v * sc, Y = (v: number) => oy + v * sc;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${OL * sc + 70} ${OW * sc + 60}`} className="h-auto w-full max-w-[420px]" role="img" aria-label={`A ${L} by ${W} metre pool with a ${p} metre path all round, making a ${OL} by ${OW} metre rectangle`}>
+        <rect x={X(0)} y={Y(0)} width={OL * sc} height={OW * sc} fill="#e7e5e4" stroke="#57534e" strokeWidth={2} />
+        <rect x={X(p)} y={Y(p)} width={L * sc} height={W * sc} fill="#7dd3fc" stroke="#0369a1" strokeWidth={2} />
+        <text x={X(p + L / 2)} y={Y(p + W / 2) + 5} textAnchor="middle" fontSize={14} fill="#0c4a6e">pool {fmt(L)} × {fmt(W)}</text>
+        {/* path width on both ends */}
+        <text x={X(p / 2)} y={Y(OW / 2) + 4} textAnchor="middle" fontSize={12} fill="#b91c1c" fontWeight={700}>{fmt(p)}</text>
+        <text x={X(OL - p / 2)} y={Y(OW / 2) + 4} textAnchor="middle" fontSize={12} fill="#b91c1c" fontWeight={700}>{fmt(p)}</text>
+        <text x={X(OL / 2)} y={Y(p / 2) + 4} textAnchor="middle" fontSize={12} fill="#b91c1c" fontWeight={700}>{fmt(p)}</text>
+        <text x={X(OL / 2)} y={Y(OW - p / 2) + 4} textAnchor="middle" fontSize={12} fill="#b91c1c" fontWeight={700}>{fmt(p)}</text>
+        <text x={X(OL / 2)} y={Y(OW) + 22} textAnchor="middle" fontSize={13} fill="currentColor">{fmt(p)} + {fmt(L)} + {fmt(p)} = {r ? fmt(OL) : "?"}</text>
+        <text x={X(OL) + 8} y={Y(OW / 2)} fontSize={13} fill="currentColor" transform={`rotate(90 ${X(OL) + 8} ${Y(OW / 2)})`} textAnchor="middle">{fmt(p)} + {fmt(W)} + {fmt(p)} = {r ? fmt(OW) : "?"}</text>
+      </svg>
+      <p className="mt-2 text-lg">Whole thing: <Blank show={r}>{fmt(OL)} × {fmt(OW)} = {fmt(OL * OW)} m²</Blank></p>
+      <p className="text-lg">Pool: {fmt(L)} × {fmt(W)} = {fmt(L * W)} m²</p>
+      <p className="text-lg font-semibold">Path = whole − pool = <Blank show={r}>{fmt(OL * OW - L * W)} m²</Blank></p>
+      <p className="text-sm text-muted-foreground">The trap: the path is on BOTH ends, so add {fmt(p)} twice to each side ({fmt(2 * p)} in all), not once.</p>
     </div>
   );
 }

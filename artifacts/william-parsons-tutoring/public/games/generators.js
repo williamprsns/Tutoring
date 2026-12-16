@@ -167,6 +167,51 @@
         `It moves ${jump * steps} squares altogether. Every 4 squares it's back at the start, so look at the remainder when you divide by 4.`);
     },
 
+    // Letter Leap: letter positions fast (M = 13 is halfway; count back from Z = 26).
+    letterPos() {
+      const n = pick([r(1, 26), r(14, 26), r(14, 26)]), L = String.fromCharCode(64 + n);
+      return { q: `What number is the letter ${L} in the alphabet? (A = 1)`, answer: String(n), tip: n > 13 ? `Count back from Z = 26: ${L} is ${26 - n} before Z, so 26 − ${26 - n} = ${n}. (M = 13 is halfway.)` : `Count on from A = 1, or back from M = 13.` };
+    },
+    posLetter() {
+      const n = r(1, 26), L = String.fromCharCode(64 + n), w = uniq(L, [String.fromCharCode(64 + Math.min(26, n + 1)), String.fromCharCode(64 + Math.max(1, n - 1)), String.fromCharCode(64 + (27 - n)), String.fromCharCode(64 + Math.min(26, n + 2))]);
+      return choice(`Which letter is number ${n} in the alphabet?`, L, w, n > 13 ? `Start at Z = 26 and count back ${26 - n}.` : "Start at A = 1, or M = 13, and count.");
+    },
+    mirrorLetter() {
+      const n = r(1, 26), L = String.fromCharCode(64 + n), M = String.fromCharCode(64 + (27 - n));
+      return choice(`Write the alphabet backwards, so Z is the 1st letter. Which letter is in ${L}'s place?`, M, uniq(M, [String.fromCharCode(64 + Math.min(26, 28 - n)), String.fromCharCode(64 + Math.max(1, 26 - n)), L, String.fromCharCode(64 + ((n + 12) % 26) + 1)]), `A and Z swap, B and Y swap… The two letters' numbers always add up to 27: ${n} + ${27 - n}.`);
+    },
+    wordValue() {
+      const w = pick(["CAT", "DOG", "SWIM", "GOAL", "BAT", "FISH", "BALL", "KITE", "POOL", "LION"]);
+      return { q: `If A = 1, B = 2 … Z = 26, what is ${w} worth? Add the letters.`, answer: String([...w].reduce((t, c) => t + c.charCodeAt(0) - 64, 0)), tip: [...w].map((c) => `${c} = ${c.charCodeAt(0) - 64}`).join(", ") + ". Letters after M: count back from Z = 26." };
+    },
+    letterJump() {
+      const n = r(1, 22), k = r(2, 4), back = Math.random() < 0.4;
+      const from = back ? n + k : n, to = back ? n : n + k;
+      const A = String.fromCharCode(64 + from), B = String.fromCharCode(64 + to);
+      return choice(`Which letter is ${k} places ${back ? "before" : "after"} ${A}?`, B, uniq(B, [String.fromCharCode(64 + (back ? to - 1 : to + 1)), String.fromCharCode(64 + (back ? to + 1 : to - 1)), String.fromCharCode(64 + (back ? from + k > 26 ? 26 : from + k : Math.max(1, from - k)))]), `${A} is ${from}. ${from} ${back ? "−" : "+"} ${k} = ${to}, which is ${B}.`);
+    },
+
+    // Separation Station: how to separate mixtures, and transparent / translucent / opaque.
+    separateMethod() {
+      const m = pick([["sand and water", "filter it"], ["chalk dust and water", "filter it"], ["salt dissolved in water", "evaporate the water"], ["sugar dissolved in water", "evaporate the water"],
+        ["iron filings and sand", "use a magnet"], ["steel paperclips and rice", "use a magnet"], ["pebbles and sand", "use a sieve"], ["dried peas and flour", "use a sieve"]]);
+      return choice(`How would you get the solid back out of ${m[0]}?`, m[1], ["filter it", "evaporate the water", "use a magnet", "use a sieve"].filter((x) => x !== m[1]),
+        { "filter it": "It doesn't dissolve, and the bits are tiny, so a filter paper catches them.", "evaporate the water": "It has dissolved, so it goes straight through a filter. Evaporating the water leaves it behind.", "use a magnet": "Iron and steel are magnetic, so a magnet pulls them out.", "use a sieve": "The bits are much bigger than the rest, so they can't fit through the holes." }[m[1]]);
+    },
+    ttoMaterial() {
+      const m = pick([["clear glass", "transparent"], ["cling film", "transparent"], ["clean water", "transparent"], ["tracing paper", "translucent"], ["frosted glass", "translucent"], ["tissue paper", "translucent"], ["a wooden door", "opaque"], ["cardboard", "opaque"], ["a brick wall", "opaque"], ["aluminium foil", "opaque"]]);
+      return choice(`Is ${m[0]} transparent, translucent or opaque?`, m[1], ["transparent", "translucent", "opaque"].filter((x) => x !== m[1]),
+        "Transparent: you can see clearly through it. Translucent: some light gets through, but everything looks blurry. Opaque: no light gets through, so it makes a dark shadow.");
+    },
+    whatsLeft() {
+      const m = pick([["You evaporate all the water from salty water. What is left in the dish?", "salt crystals", ["nothing at all", "sand", "sugar water"]],
+        ["You pour muddy water through filter paper. What collects in the paper?", "the mud", ["the water", "nothing", "salt"]],
+        ["You stir sugar into water until you can't see it. What has the sugar done?", "dissolved", ["melted", "evaporated", "disappeared for good"]],
+        ["Which of these dissolves in water?", "salt", ["sand", "chalk", "pebbles"]],
+        ["Which of these can a magnet pull out of a mixture?", "iron filings", ["aluminium foil", "sand", "salt"]]]);
+      return choice(m[0], m[1], m[2], "Dissolved solids are still there, just in tiny particles. Filters catch big bits; evaporating leaves dissolved solids behind.");
+    },
+
     // Lesson 3: forces
     resultant() { const L = r(10, 90), R = r(10, 90); if (L === R) return { q: `A hockey ball is pushed ${L} N left and ${R} N right. Resultant force in N?`, answer: "0", tip: "Equal and opposite forces are balanced." }; const big = L > R ? "left" : "right"; return { q: `A sledge is pulled ${L} N to the left and ${R} N to the right. What's the resultant force in N (towards the ${big})?`, answer: String(Math.abs(L - R)), tip: "Opposite forces: take the smaller from the bigger." }; },
     weight() { const m = r(1, 60); return { q: `On Earth gravity is about 10 N per kg. Weight of a ${m} kg object in N?`, answer: String(m * 10), tip: "Weight (N) = mass (kg) × 10." }; },
@@ -267,7 +312,7 @@
   const T = {
     splitsAdd: "maths.decimals", splitsMinSec: "maths.time", splitsAverage: "maths.mean", splitsSpeed: "maths.speed", rounding: "maths.place-value",
     mentalAddSub: "maths.mental", mentalTimes: "maths.mental",
-    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", triangleFromAngles: "maths.triangles", isoBase: "maths.triangles", isoApex: "maths.triangles", isoTwoWays: "maths.triangles", isoTrap: "maths.triangles", shapeSeq: "reasoning.spatial", arrowTurn: "reasoning.spatial", symmetryLines: "reasoning.spatial", diceHidden: "reasoning.spatial", paintedCube: "reasoning.spatial", starGrid: "reasoning.spatial", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
+    polygonName: "maths.polygons", regular: "maths.polygons", triangleType: "maths.triangles", triangleFromAngles: "maths.triangles", isoBase: "maths.triangles", isoApex: "maths.triangles", isoTwoWays: "maths.triangles", isoTrap: "maths.triangles", letterPos: "reasoning.codes", posLetter: "reasoning.codes", mirrorLetter: "reasoning.codes", wordValue: "reasoning.codes", letterJump: "reasoning.codes", separateMethod: "science.mixtures", ttoMaterial: "science.light", whatsLeft: "science.mixtures", shapeSeq: "reasoning.spatial", arrowTurn: "reasoning.spatial", symmetryLines: "reasoning.spatial", diceHidden: "reasoning.spatial", paintedCube: "reasoning.spatial", starGrid: "reasoning.spatial", missingAngle: "maths.angles", rectArea: "maths.area", lShapeArea: "maths.area", perimeter: "maths.area",
     resultant: "science.forces", balanced: "science.forces", weight: "science.weight",
     fractionOf: "maths.fractions-of", equivFrac: "maths.equivalent", fdp: "maths.fdp", percentOf: "maths.percentages", biggest: "maths.ordering",
     isPrimeQ: "maths.primes", nextPrime: "maths.primes", primeCheck: "maths.primes", countPrimes: "maths.primes", whichDivides: "maths.primes", factorTree: "maths.primes", treeMissing: "maths.primes", hcf: "maths.hcf-lcm", lcm: "maths.hcf-lcm", squareNum: "maths.powers",
@@ -288,6 +333,8 @@
     "swim-splits": ["splitsAdd", "splitsMinSec", "splitsAverage", "splitsSpeed", "rounding", "mentalAddSub", "mentalTimes"],
     "polygon-hunter": ["polygonName", "triangleType", "missingAngle", "rectArea", "lShapeArea", "perimeter", "regular"],
     "triangle-trek": ["triangleType", "triangleFromAngles", "isoBase", "isoApex", "isoTwoWays", "isoTrap", "missingAngle"],
+    "letter-leap": ["letterPos", "posLetter", "mirrorLetter", "wordValue", "letterJump"],
+    "separation-station": ["separateMethod", "ttoMaterial", "whatsLeft"],
     "shape-shifter": ["shapeSeq", "arrowTurn", "symmetryLines", "diceHidden", "paintedCube", "starGrid"],
     "hockey-forces": ["resultant", "weight", "balanced"],
     "fraction-cricket": ["fractionOf", "equivFrac", "fdp", "percentOf", "biggest"],

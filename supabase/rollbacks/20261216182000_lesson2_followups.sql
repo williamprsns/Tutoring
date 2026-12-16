@@ -1,0 +1,2 @@
+update public.session_notes n set body = b.body, updated_at = b.updated_at from backup.session_notes_202612161820 b where b.session_id = n.session_id;
+delete from public.visual_links where assignment_id = 'e3a37cca-b200-4c56-8298-a9638ea69caa' and ((question_id = 'q5' and visual_id in (select id from public.visuals where kind = 'ladder' and title = 'Prime ladder: 60')) or (question_id = 'q20' and visual_id in (select id from public.visuals where kind = 'border' and title = 'Path round a pool')));
