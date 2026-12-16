@@ -97,7 +97,7 @@ function SortGroups({ groups, items, value, onChange, disabled }: { groups: stri
   const left = items.filter((x) => !placed[x]);
   return (
     <div className="space-y-3">
-      <div className={`grid gap-2 ${groups.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`grid gap-2 ${groups.length === 4 ? "grid-cols-2 sm:grid-cols-4" : groups.length > 2 ? "sm:grid-cols-3" : "grid-cols-2"}`}>
         {groups.map((g) => (
           <div key={g} className="min-h-[96px] rounded-lg border bg-muted/40 p-2">
             <p className="mb-1 text-sm font-semibold">{g}</p>

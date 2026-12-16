@@ -477,6 +477,31 @@ function Triangle({ a, b, r }: { a: number; b: number; r: boolean }) {
   );
 }
 
+/** Zoom slider: from the beaker you see, down to the particles you can't. The salt is still there, in the gaps. */
+function ZoomParticles({ what }: { what: string }) {
+  const [z, setZ] = useState(0);
+  const water = useMemo(() => { const out: [number, number][] = []; for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) out.push([18 + x * 26 + (y % 2) * 13, 18 + y * 24]); return out; }, []);
+  const salt = useMemo(() => [[44, 30], [109, 54], [174, 30], [70, 102], [148, 78], [200, 126], [31, 126], [122, 126]] as [number, number][], []);
+  const level = z < 34 ? 0 : z < 67 ? 1 : 2;
+  return (
+    <div className="mt-3 rounded-lg border bg-card p-3">
+      <label className="block text-sm font-medium">🔍 Zoom in on the salty water
+        <input type="range" min={0} max={100} value={z} onChange={(e) => setZ(Number(e.target.value))} className="mt-1 block w-full max-w-sm" aria-valuetext={["What you can see", "A drop, magnified", "The particles"][level]} />
+      </label>
+      <svg viewBox="0 0 250 150" className="mt-2 h-auto w-full max-w-[300px]" role="img" aria-label={["Clear water: the salt can't be seen", "Magnified: still nothing visible", `Particles: tiny ${what} particles sit in the gaps between the water particles`][level]}>
+        <rect x="0" y="0" width="250" height="150" rx="8" fill="#e0f2fe" />
+        {level === 0 && <text x="125" y="80" textAnchor="middle" fontSize={13} fill="#475569">Looks like plain water…</text>}
+        {level === 1 && <><circle cx="125" cy="75" r="55" fill="#bae6fd" stroke="#0369a1" strokeWidth={2} /><text x="125" y="80" textAnchor="middle" fontSize={12} fill="#475569">Still nothing to see…</text></>}
+        {level === 2 && <>
+          {water.map(([x, y], i) => <circle key={`w${i}`} cx={x} cy={y} r={10} fill="#38bdf8" opacity={0.75} />)}
+          {salt.map(([x, y], i) => <circle key={`s${i}`} cx={x} cy={y} r={5} fill="#fff" stroke="#334155" strokeWidth={1.5} />)}
+        </>}
+      </svg>
+      {level === 2 && <p className="text-sm"><span className="inline-block h-3 w-3 rounded-full bg-sky-400 align-middle" /> water particles · <span className="inline-block h-3 w-3 rounded-full border border-slate-700 bg-white align-middle" /> {what} particles, still there</p>}
+    </div>
+  );
+}
+
 /** Before and after on a scale: the solid disappears into the water, but the reading doesn't change. */
 function Dissolve({ solute, water, what, r }: { solute: number; water: number; what: string; r: boolean }) {
   const dots = Array.from({ length: 26 }, (_, i) => [24 + ((i * 37) % 92), 52 + ((i * 53) % 58)] as const);
@@ -497,6 +522,7 @@ function Dissolve({ solute, water, what, r }: { solute: number; water: number; w
         <div><Beaker after={false} /><p className="text-sm">Before: {fmt(water)} g water + {fmt(solute)} g {what}</p></div>
         <div><Beaker after /><p className="text-sm">After stirring: the {what} has vanished…</p></div>
       </div>
+      <ZoomParticles what={what} />
       <p className="mt-2 text-lg">{fmt(water)} g + {fmt(solute)} g = <Blank show={r}>{fmt(water + solute)} g</Blank></p>
       <p className="text-sm text-muted-foreground">Dissolved means broken into bits too small to see, spread between the water particles. Nothing is lost, so the mass stays the same. Evaporate the water and the {what} comes back.</p>
     </div>
