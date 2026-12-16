@@ -80,7 +80,7 @@ export type Variant = "core" | "steps" | "challenge";
 export type LiveSession = {
   id: string; student_id: string; assignment_id: string; lesson_id: string | null; question_id: string; variant: Variant;
   hints_shown: number; question_started_at: string; timer_visible: boolean; status: "live" | "ended"; practice: boolean;
-  created_at: string; updated_at: string; ended_at: string | null;
+  created_at: string; updated_at: string; ended_at: string | null; notes_emailed_at?: string | null;
   general_notes: string; visual: ShownVisual | null; game: string | null; pen: boolean;
   /** Order of the sections on his screen; null = the default order. */
   layout: string[] | null;

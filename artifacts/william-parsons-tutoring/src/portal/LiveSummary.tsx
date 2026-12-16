@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { supabase } from "./supabase";
+import { callFunction, supabase } from "./supabase";
 import type { Assignment, LiveAnswer, LiveMark, LiveNote, LiveSession, SummaryItem, Variant } from "./types";
 import { btnGhost, card, Loading, Shell } from "./ui";
 import type { Question } from "./types";
@@ -163,6 +163,7 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
             {general.shared ? `✓ Shared with ${pupil}: tap to take it back` : `Share with ${pupil}`}
           </button>
         )}
+        {!s.practice && <NotesEmail session={s} shared={general.shared} onSent={(at) => setS({ ...s, notes_emailed_at: at })} />}
       </section>
 
       <ol className="mt-4 space-y-3">
@@ -241,5 +242,46 @@ export function LiveSummary({ studentId, sessionId }: { studentId: string; sessi
         );
       })()}
     </Shell>
+  );
+}
+
+/** "Email the parent that the notes are ready": shows the email first, sends only when you confirm. */
+function NotesEmail({ session, shared, onSent }: { session: LiveSession; shared: boolean; onSent: (at: string) => void }) {
+  const [draft, setDraft] = useState<{ to: string; subject: string; text: string } | null>(null);
+  const [state, setState] = useState<"" | "loading" | "sending" | string>("");
+  async function preview() {
+    setState("loading");
+    const r = await callFunction<{ to: string; subject: string; text: string }>("notes-ready", { session_id: session.id, preview: true });
+    if (r.error) { setState(r.error); return; }
+    setDraft(r); setState("");
+  }
+  async function send() {
+    setState("sending");
+    const r = await callFunction<{ at: string }>("notes-ready", { session_id: session.id });
+    if (r.error) { setState(r.error); return; }
+    onSent(r.at); setDraft(null); setState("");
+  }
+  const sent = session.notes_emailed_at ? new Date(session.notes_emailed_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  return (
+    <div className="mt-2">
+      {!draft && (
+        <button type="button" className={`${btnGhost} min-h-[40px] text-sm`} onClick={preview} disabled={state === "loading"}>
+          {state === "loading" ? "Getting the email…" : sent ? `✉️ Email the parent again (last sent ${sent})` : "✉️ Email the parent: notes are ready"}
+        </button>
+      )}
+      {draft && (
+        <div className="mt-2 rounded-md border border-border bg-muted/40 p-3 text-sm" role="region" aria-label="Email preview">
+          {!shared && <p className="mb-2 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">Your general notes aren't shared yet, so the link won't show them. Share them first.</p>}
+          <p><span className="font-medium">To:</span> {draft.to}</p>
+          <p><span className="font-medium">Subject:</span> {draft.subject}</p>
+          <p className="mt-2 whitespace-pre-line">{draft.text.trim()}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="min-h-[40px] rounded-md bg-primary px-4 font-medium text-primary-foreground" onClick={send} disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Send it"}</button>
+            <button type="button" className={`${btnGhost} min-h-[40px]`} onClick={() => setDraft(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {state && !["loading", "sending"].includes(state) && <p className="mt-1 text-sm text-red-700" role="alert">{state}</p>}
+    </div>
   );
 }
