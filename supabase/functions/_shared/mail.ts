@@ -117,6 +117,21 @@ export function lessonEmail(opts: { kind: "scheduled" | "updated" | "cancelled" 
   return { subject, html, text };
 }
 
+/** "Notes are ready" email to the parent: short, by nickname, with a link to the lesson page. */
+export function notesEmail(opts: { student: string; parent: string | null; title: string; date: string; link: string }) {
+  const { student, parent, title, date, link } = opts;
+  const subject = `${student}'s lesson notes are ready: ${title}`;
+  const lines = [
+    `<p>Dear ${h(parent ?? "Sir or Madam")},</p>`,
+    `<p>I hope you're well! ${h(student)}'s notes from his lesson on ${h(date)} are ready. You can see them, and every question he did, here:</p>`,
+    `<p><a href="${h(link)}">${h(link)}</a></p>`,
+    `<p>Many thanks,<br>William</p>`,
+  ].join("\n");
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1f2937">${lines}</div>`;
+  const text = lines.replace(/<br>/g, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&#39;/g, "'");
+  return { subject, html, text };
+}
+
 export async function sendMail(db: SupabaseClient, msg: { to: string[]; subject: string; html: string; text: string; ics?: string; replyTo?: string }) {
   const key = await secret(db, "resend_api_key");
   if (!key) throw new Error("Resend key missing");
