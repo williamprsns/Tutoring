@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { supabase } from "./supabase";
-import { WidgetInput } from "./Widgets";
+import { WidgetInput, type TreeNode } from "./Widgets";
 import type { Assignment, LiveAnswer, LiveNote, LivePresence, LiveResponse, LiveSession } from "./types";
 import { btn, card, input, Loading, Shell, useAuth } from "./ui";
 import { Pic } from "./Pic";
@@ -208,7 +208,9 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
         answer: <>
       <form className="mt-5" onSubmit={(e) => { e.preventDefault(); if (!mirror) void submit(); }}>
         {v.widget ? (
-          <WidgetInput key={`${session.question_id}.${session.variant}`} widget={v.widget} value={shown} onChange={type} disabled={mirror} />
+          <WidgetInput key={`${session.question_id}.${session.variant}`} widget={v.widget} value={shown} onChange={type} disabled={mirror}
+            onWork={mirror ? undefined : (t) => { beacon.tool = { kind: "tree", key: qkey, tree: t }; beacon.bump(); }}
+            work={mirror && presence?.tool?.kind === "tree" && presence.tool.key === qkey ? (presence.tool.tree as TreeNode) : null} />
         ) : v.type === "choice" && v.options ? (
           <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Choose an answer">
             {v.options.map((o) => (

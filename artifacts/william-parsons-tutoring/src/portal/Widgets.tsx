@@ -141,10 +141,12 @@ function Boxes({ ask, value, onChange, disabled }: { ask: string[]; value: strin
   );
 }
 
-export function WidgetInput({ widget, value, onChange, disabled = false }: { widget: Widget; value: string; onChange: (v: string) => void; disabled?: boolean }) {
+export type TreeNode = { n: number; kids?: [TreeNode, TreeNode] };
+/** onWork: his factor tree as he builds it (so William's screen can mirror it). work: a tree to show read-only, from his screen. */
+export function WidgetInput({ widget, value, onChange, disabled = false, onWork, work }: { widget: Widget; value: string; onChange: (v: string) => void; disabled?: boolean; onWork?: (t: TreeNode) => void; work?: TreeNode | null }) {
   if (widget.kind === "pick") return <NumberPick from={widget.from} to={widget.to} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "primetest") return <PrimeTest key={widget.n} n={widget.n} value={value} onChange={onChange} disabled={disabled} />;
-  if (widget.kind === "tree") return <FactorTree key={widget.root} root={widget.root} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "tree") return <FactorTree key={widget.root} root={widget.root} value={value} onChange={onChange} disabled={disabled} onWork={onWork} work={work} />;
   if (widget.kind === "fill") return <FillIn w={widget} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "order") return <OrderSteps items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "sort") return <SortGroups groups={widget.groups} items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
@@ -206,11 +208,21 @@ type Node = { n: number; kids?: [Node, Node] };
 const leaves = (t: Node): number[] => (t.kids ? [...leaves(t.kids[0]), ...leaves(t.kids[1])] : [t.n]);
 
 /** Split the number into two factors, then keep splitting until every branch ends in a prime (which turns green). */
-function FactorTree({ root, value, onChange, disabled, compact = false }: { root: number; value: string; onChange: (v: string) => void; disabled: boolean; compact?: boolean }) {
+function FactorTree({ root, value, onChange, disabled, compact = false, onWork, work }: { root: number; value: string; onChange: (v: string) => void; disabled: boolean; compact?: boolean; onWork?: (t: Node) => void; work?: Node | null }) {
   const [tree, setTree] = useState<Node>({ n: root });
   const [history, setHistory] = useState<Node[]>([]);
   const done = leaves(tree).every(isPrime);
-  useEffect(() => { onChange(done ? treeAnswer(leaves(tree)) : ""); }, [tree]);
+  useEffect(() => { onChange(done ? treeAnswer(leaves(tree)) : ""); onWork?.(tree); }, [tree]);
+  if (disabled && work && work.n === root) {
+    // William's mirror of his screen: the same tree, split for split, without the boxes.
+    const finished = leaves(work).every(isPrime);
+    return (
+      <div>
+        <div className="overflow-x-auto rounded-md border border-border bg-background p-3"><Branch node={work} path={[]} split={() => {}} readOnly /></div>
+        <p className="mt-2 text-sm">{finished ? <span className="font-medium text-emerald-800">{root} = {treeAnswer(leaves(work))}</span> : <span className="text-muted-foreground">Still splitting: {leaves(work).filter((x) => !isPrime(x)).join(", ")} to go.</span>}</p>
+      </div>
+    );
+  }
   if (disabled) return <p className="text-sm">His factor tree: <span className="font-medium">{value || "still building…"}</span></p>;
 
   function split(path: number[], a: number, b: number) {
@@ -231,7 +243,7 @@ function FactorTree({ root, value, onChange, disabled, compact = false }: { root
   );
 }
 
-function Branch({ node, path, split }: { node: Node; path: number[]; split: (path: number[], a: number, b: number) => void }) {
+function Branch({ node, path, split, readOnly = false }: { node: Node; path: number[]; split: (path: number[], a: number, b: number) => void; readOnly?: boolean }) {
   const prime = isPrime(node.n);
   const [a, setA] = useState("");
   const [err, setErr] = useState("");
@@ -246,8 +258,10 @@ function Branch({ node, path, split }: { node: Node; path: number[]; split: (pat
       {node.kids ? (
         <>
           <span className="flex w-24 justify-between" aria-hidden><span className="h-4 w-px origin-top rotate-[35deg] bg-slate-400" /><span className="h-4 w-px origin-top -rotate-[35deg] bg-slate-400" /></span>
-          <div className="flex gap-4"><Branch node={node.kids[0]} path={[...path, 0]} split={split} /><Branch node={node.kids[1]} path={[...path, 1]} split={split} /></div>
+          <div className="flex gap-4"><Branch node={node.kids[0]} path={[...path, 0]} split={split} readOnly={readOnly} /><Branch node={node.kids[1]} path={[...path, 1]} split={split} readOnly={readOnly} /></div>
         </>
+      ) : !prime && readOnly ? (
+        <span className="mt-1 text-xs text-muted-foreground">not split yet</span>
       ) : !prime && (
         <div className="mt-1 flex flex-col items-center">
           <span className="flex items-center gap-1 text-sm">
