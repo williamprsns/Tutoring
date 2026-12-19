@@ -49,6 +49,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "balloon", label: "Sealed reaction on a scale (balloon fills, mass stays the same)", fields: [{ key: "mass", label: "Starting mass (g)", kind: "number" }] },
   { kind: "lifecycle", label: "Life cycle circle", fields: [{ key: "animal", label: "Animal", kind: "text" }, { key: "stages", label: "Stages in order (comma separated)", kind: "list" }] },
   { kind: "shadow", label: "Torch, puppet and shadow (move the puppet)", fields: [{ key: "d", label: "Torch to puppet (cm)", kind: "number" }, { key: "wall", label: "Torch to wall (cm)", kind: "number" }, { key: "h", label: "Puppet height (cm)", kind: "number" }] },
+  { kind: "twotrees", label: "Two factor trees, same primes (split one step at a time)", fields: [{ key: "n", label: "Number", kind: "number" }] },
   { kind: "ladder", label: "Prime ladder: divide by the smallest prime, step by step", fields: [{ key: "n", label: "Number", kind: "number" }] },
   { kind: "border", label: "Path round a pool (area of a border)", fields: [{ key: "L", label: "Pool length (m)", kind: "number" }, { key: "W", label: "Pool width (m)", kind: "number" }, { key: "p", label: "Path width (m)", kind: "number" }] },
   { kind: "note", label: "Key-idea card", fields: [{ key: "lines", label: "Lines (comma separated)", kind: "list" }] },
@@ -268,6 +269,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     case "lifecycle": return <LifeCycle animal={str(p.animal) || "frog"} stages={arr<string>(p.stages).map(str)} r={r} />;
     case "shadow": return <Shadow d={num(p.d, 20)} wall={num(p.wall, 100)} h={num(p.h, 10)} r={r} />;
     case "ladder": return <PrimeLadder n={num(p.n, 60)} r={r} />;
+    case "twotrees": return <TwoTrees n={num(p.n, 36)} r={r} />;
     case "border": return <Border L={num(p.L, 25)} W={num(p.W, 10)} p={num(p.p, 2)} r={r} />;
     case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
@@ -638,6 +640,68 @@ function PrimeLadder({ n, r }: { n: number; r: boolean }) {
         </div>
       </div>
       <p className="mt-3 text-sm text-muted-foreground">Always try the smallest prime first: 2, then 3, then 5, then 7. When you reach 1, the primes down the left are the answer. The same primes come out every time, however you split the number.</p>
+    </div>
+  );
+}
+
+/** Two different factor trees for the same number, drawn as real trees and split one step at a time:
+ *  the left one always splits off the smallest prime, the right one splits into the closest pair.
+ *  The point he should see: however you start, every tree ends with the same green primes. */
+type TT = { n: number; kids?: [TT, TT] };
+function growTree(n: number, how: "small" | "pair"): TT {
+  if (n < 4 || primeFactors(n).length === 1) return { n };
+  let a = 2;
+  if (how === "small") { while (n % a) a++; }
+  else { for (let d = Math.floor(Math.sqrt(n)); d >= 2; d--) if (n % d === 0) { a = d; break; } }
+  return { n, kids: [growTree(a, how), growTree(n / a, how)] };
+}
+function TwoTrees({ n, r }: { n: number; r: boolean }) {
+  const N = Math.max(4, Math.floor(n));
+  const trees = useMemo(() => [growTree(N, "small"), growTree(N, "pair")], [N]);
+  const same = JSON.stringify(trees[0]) === JSON.stringify(trees[1]);
+  const depth = (t: TT): number => (t.kids ? 1 + Math.max(depth(t.kids[0]), depth(t.kids[1])) : 0);
+  const maxD = Math.max(depth(trees[0]), depth(trees[1]));
+  const [k, setK] = useState(0);
+  const shown = r ? maxD : k;
+  const primes = primeFactors(N);
+  function draw(t: TT, title: string) {
+    const nodes: { x: number; y: number; n: number; d: number }[] = []; const lines: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    let leaf = 0;
+    const place = (u: TT, d: number): number => {
+      if (!u.kids || d >= shown) { const x = leaf++ * 54 + 30; nodes.push({ x, y: d * 70 + 30, n: u.n, d }); return x; }
+      const xa = place(u.kids[0], d + 1), xb = place(u.kids[1], d + 1), x = (xa + xb) / 2;
+      nodes.push({ x, y: d * 70 + 30, n: u.n, d });
+      lines.push({ x1: x, y1: d * 70 + 48, x2: xa, y2: d * 70 + 82 }, { x1: x, y1: d * 70 + 48, x2: xb, y2: d * 70 + 82 });
+      return x;
+    };
+    place(t, 0);
+    const w = Math.max(leaf * 54 + 6, 120), h = Math.min(shown, depth(t)) * 70 + 62;
+    return (
+      <figure className="min-w-0">
+        <figcaption className="mb-1 text-sm font-medium">{title}</figcaption>
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} className="h-auto max-w-full" role="img" aria-label={`${title}: a factor tree for ${N}`}>
+          {lines.map((l, i) => <line key={i} {...l} stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" />)}
+          {nodes.map((u, i) => { const p = isPrime(u.n); return (
+            <g key={i}>
+              <circle cx={u.x} cy={u.y} r={20} fill={p ? "#d1fae5" : "#fff"} stroke={p ? "#059669" : "#94a3b8"} strokeWidth={2.5} />
+              <text x={u.x} y={u.y + 6} textAnchor="middle" fontSize={u.n > 99 ? 14 : 17} fontWeight={700} fill={p ? "#064e3b" : "currentColor"}>{u.n}</text>
+            </g>); })}
+        </svg>
+      </figure>
+    );
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap items-start gap-8 overflow-x-auto">
+        {draw(trees[0], same ? `Factor tree for ${N}` : "Start with the smallest prime")}
+        {!same && draw(trees[1], "Start with any pair")}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-lg">
+        {shown < maxD && !r && <button type="button" className="min-h-[44px] rounded-md bg-primary px-4 font-medium text-primary-foreground" onClick={() => setK(k + 1)}>Split the next layer</button>}
+        {k > 0 && !r && <button type="button" className="min-h-[44px] rounded-md border border-border px-3 text-sm" onClick={() => setK(0)}>Start again</button>}
+        {shown >= maxD && <p>{same ? "" : "Both trees end the same: "}{N} = <span className="font-semibold text-emerald-800">{primes.join(" × ")}</span></p>}
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">Split a number into two that multiply to make it. A prime can't be split, so it turns green and stops. Keep going until every branch ends in green. However you start, you always end with the same green primes.</p>
     </div>
   );
 }

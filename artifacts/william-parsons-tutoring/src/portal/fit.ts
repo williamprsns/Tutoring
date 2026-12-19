@@ -223,6 +223,7 @@ export function fitVisual(kind: string, base: P, q: QText): Fit {
       const ns = operands(text).filter((n) => Number.isInteger(n) && n > 1);
       return ns.length >= 2 ? { params: { a: ns[0], b: ns[1] } } : none("No two numbers to compare factors of.");
     }
+    case "twotrees":
     case "factortree": {
       if (!/prime|factor/i.test(text)) return none("Not a question about factors or primes.");
       if (/between/i.test(text)) return none("Counts primes in a range; a single factor tree doesn't fit.");
