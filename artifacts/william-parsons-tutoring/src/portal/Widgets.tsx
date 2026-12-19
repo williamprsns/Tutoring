@@ -75,6 +75,7 @@ function OrderSteps({ items, value, onChange, disabled }: { items: string[]; val
           </li>
         ))}
       </ol>
+      {disabled && left.length > 0 && <p className="text-sm text-muted-foreground">Still to place: {left.join(", ")}</p>}
       {!disabled && left.length > 0 && (
         <div>
           <p className="mb-1 text-sm text-muted-foreground">Tap what happens next. Tap a step above to take it back.</p>
@@ -110,6 +111,7 @@ function SortGroups({ groups, items, value, onChange, disabled }: { groups: stri
           </div>
         ))}
       </div>
+      {disabled && left.length > 0 && <p className="text-sm text-muted-foreground">Still to place: {left.join(", ")}</p>}
       {!disabled && left.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">Where does each one go?</p>
