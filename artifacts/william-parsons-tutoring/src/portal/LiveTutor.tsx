@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { supabase } from "./supabase";
-import type { Assignment, LiveMark, LiveNote, LiveSession, Question, ShownVisual, Variant, VisualRow } from "./types";
+import type { Assignment, Choice, LiveMark, LiveNote, LiveSession, Question, ShownVisual, Variant, VisualRow } from "./types";
 import { btn, btnGhost, card, ErrorNote, input, Loading, Shell } from "./ui";
 import { ARCADE, gameTopics, topicByKey, topicTitle } from "./data";
 import { GameTopics } from "./GameTopics";
@@ -11,7 +11,7 @@ import { Maths } from "./Maths";
 import { fieldsFromParams, paramsFromFields, Visual, VISUAL_KINDS } from "./Visual";
 import { fitVisual, type QText } from "./fit";
 import { PupilScreen } from "./LivePupil";
-import { clock, keyOf, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf, useSessionNotes } from "./live";
+import { clock, keyOf, nextStep, orderOf, SECTIONS, stamp, useLive, useNow, VARIANT_LABEL, versionOf, useSessionNotes } from "./live";
 
 type Rag = "red" | "amber" | "green";
 /** The words, options and picture of the version on screen, for fitting a visual's numbers to it. */
@@ -100,7 +100,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
     setError(null);
     const q = w.questions[0];
     const { data, error: e } = await supabase.from("live_sessions")
-      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, practice, pen: !!q.pen, lesson_id: w.lesson_id ?? null }).select("*").single();
+      .insert({ student_id: studentId, assignment_id: assignmentId, question_id: q.id, stage: "ready", practice, pen: !!q.pen, lesson_id: w.lesson_id ?? null }).select("*").single();
     if (e || !data) { setError("Couldn't start the lesson. Try again."); return; }
     setSession(data as LiveSession);
     setSessionId((data as LiveSession).id);
@@ -123,8 +123,14 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
       const f = fitVisual(cur.kind, base, qText(q, variant));
       visual = f.params ? { ...cur, params: f.params, reveal: false } : null;
     }
-    return update({ question_id, variant, hints_shown: 0, question_started_at: new Date().toISOString(), visual, pen: !!(q && versionOf(q, variant).pen) });
+    // A game that had the screen to itself makes way for the question; one placed under a question stays.
+    const game = session?.stage === "game" ? { game: null } : {};
+    return update({ stage: "question", choices: null, explain: false, ...game, question_id, variant, hints_shown: 0, question_started_at: new Date().toISOString(), visual, pen: !!(q && versionOf(q, variant).pen) });
   };
+
+  const offer = (choices: Choice[]) => update({ stage: "choice", choices, explain: false, visual: null, game: null });
+  const playGame = (slug: string) => update({ stage: "game", game: slug, choices: null, explain: false, visual: null });
+  const clearScreen = () => update({ stage: "ready", game: null, choices: null, explain: false, visual: null });
 
   async function saveRag(qid: string, rag: Rag | null) {
     if (!session) return;
@@ -160,11 +166,11 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   }
 
   const groups = useMemo(() => {
-    const g: { subject: string; items: { id: string; n: number }[] }[] = [];
+    const g: { subject: string; items: { id: string; n: number; label?: string }[] }[] = [];
     w?.questions.forEach((q, i) => {
-      const s = subjectOf(q.topic);
+      const s = q.loop ? `Round ${q.loop}` : w.questions.some((x) => x.loop) ? (i ? "Extra" : "Warm-up") : subjectOf(q.topic);
       const last = g[g.length - 1];
-      if (last?.subject === s) last.items.push({ id: q.id, n: i + 1 }); else g.push({ subject: s, items: [{ id: q.id, n: i + 1 }] });
+      if (last?.subject === s) last.items.push({ id: q.id, n: i + 1, label: q.label }); else g.push({ subject: s, items: [{ id: q.id, n: i + 1, label: q.label }] });
     });
     return g;
   }, [w]);
@@ -182,7 +188,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
           <button type="button" className={btn} onClick={() => void start(draft || practiceRun)}>{draft || practiceRun ? "Start practice run" : `Start live lesson with ${name}`}</button>
           {!draft && <label className="flex min-h-[44px] items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" checked={practiceRun} onChange={(e) => setPracticeRun(e.target.checked)} />Practice run</label>}
         </div>
-        <p className="mt-2 text-sm text-muted-foreground">{w.questions.length} questions.{practiceRun ? ` Practice run: you answer as ${name} in "View as ${name}" (second tab, press Join). It's labelled "Practice run" in his Work tab, counts like a real lesson, and you can remove its data there.` : ""}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{name} doesn't press anything: the lesson opens on his dashboard, and his screen stays clear until you put something on it. {w.questions.length} questions.{practiceRun ? ` Practice run: you answer as ${name} in "View as ${name}" (second tab). It's labelled "Practice run" in his Work tab, counts like a real lesson, and you can remove its data there.` : ""}</p>
         <ErrorNote text={error} />
         {past.length > 0 && (
           <section className="mt-6">
@@ -212,12 +218,17 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const note = notes[qkey];
   const elapsed = Math.max(0, now - new Date(session.question_started_at).getTime());
   const hints = v.hints ?? [];
-  const nextQ = w.questions[idx + 1];
+  const stage = session.stage;
+  const next = nextStep(w.questions, session);
+  const nextQ = next?.kind === "question" ? next.q : null;
   const prevQ = w.questions[idx - 1];
   const sends = log.filter((a) => a.question_key === qkey);
   const lastSend = sends[sends.length - 1];
   const suggested: Variant = lastSend?.correct === true ? (lastSend.ms != null && lastSend.ms < QUICK_MS ? "challenge" : "core") : lastSend?.correct === false ? "steps" : "core";
   const why = lastSend?.correct === true ? (suggested === "challenge" ? "right and quick" : "right, took a while") : lastSend?.correct === false ? "not right this time" : "no answer marked yet";
+  /** The first question of a lesson, or one after a game or a choice, starts on Core. */
+  const suggestedNext: Variant = stage === "question" && nextQ && (suggested === "core" || nextQ[suggested]) ? suggested : "core";
+  const afterGame = next?.kind === "game" ? nextStep(w.questions, { ...session, stage: "game" }) : null;
   const lastPerKey = Object.values(Object.fromEntries(log.map((a) => [a.question_key, a])));
   const right = lastPerKey.filter((x) => x.correct).length;
   const rag = marks[q.id]?.rag ?? null;
@@ -229,15 +240,56 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
   const status: { dot: string; text: string; value?: string } = game ? { dot: "🎮", text: `${name} is playing ${game.title}` }
     : seen > STALE_MS
     ? { dot: "🔴", text: `His screen isn't connected${presence ? ` (last seen ${stamp(presence.seen_at)}${presence.page ? `, on ${presence.page}` : ""})` : ""}` }
-    : presence!.page !== "live lesson" ? { dot: "🟠", text: `He's on ${presence!.page}, not the lesson` }
+    : presence!.page !== "live lesson" ? { dot: "🟠", text: presence!.page.startsWith("live lesson") ? `${name} has switched to another tab or app` : `He's on ${presence!.page}, not the lesson` }
+    : stage === "ready" ? { dot: "🟢", text: `${name} is here. Nothing is on his screen yet.` }
+    : stage === "choice" ? { dot: "🟢", text: `${name} is choosing between two questions` }
+    : stage === "game" ? { dot: "🟢", text: `${name}'s game is loading` }
     : presence!.question_key !== qkey ? { dot: "🟡", text: "His screen is loading this question" }
     : r?.draft?.trim() && r.draft !== r.answer ? { dot: "🟢", text: v.type === "choice" ? `${name} has selected: ` : `${name} is typing: `, value: r.draft }
     : sends.length ? { dot: "🟢", text: `${name} has sent an answer. Your move.` }
     : { dot: "🟢", text: `${name} is looking at the question` };
 
+  const nextCard = (
+    <section className={card} aria-label="Next">
+      <p className="text-sm font-medium">{!next ? "That was the last one" : next.kind === "game" ? "Next: finish the round with a game" : next.kind === "choice" ? "Next: he picks one of two" : `${stage === "ready" ? "Put up" : "Next:"} Q${w.questions.indexOf(next.q) + 1}${next.q.label ? `, ${next.q.label}` : ""}`}</p>
+      {nextQ && (
+        <>
+          <p className="mt-1 text-xs text-muted-foreground">Suggested: {VARIANT_LABEL[suggestedNext]}{stage === "question" ? ` (${why})` : ""}</p>
+          <div className="mt-2 grid grid-cols-3 gap-1">
+            {VARIANTS.map((x) => {
+              const has = x === "core" || !!nextQ[x];
+              return (
+                <button key={x} type="button" disabled={!has} onClick={() => void goTo(w.questions, nextQ.id, x)}
+                  className={`min-h-[44px] rounded-md border text-sm ${x === suggestedNext ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>{VARIANT_LABEL[x]}</button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {next?.kind === "choice" && <OfferRow questions={w.questions} start={next.choices} onOffer={(c) => void offer(c)} />}
+      {next?.kind === "game" && (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" className={btn} onClick={() => void playGame(next.slug)}>{ARCADE.find((g) => g.slug === next.slug)?.emoji} Put {ARCADE.find((g) => g.slug === next.slug)?.title ?? "the game"} on his screen</button>
+          {afterGame && <button type="button" className="min-h-[44px] px-2 text-sm underline" onClick={() => void (afterGame.kind === "choice" ? offer(afterGame.choices) : afterGame.kind === "question" ? goTo(w.questions, afterGame.q.id, "core") : clearScreen())}>Skip the game</button>}
+        </div>
+      )}
+      {stage === "question" && prevQ && <button type="button" className="mt-2 min-h-[44px] text-sm underline" onClick={() => void goTo(w.questions, prevQ.id, "core")}>← Back to Q{idx}</button>}
+      {stage !== "question" && <button type="button" className="mt-2 min-h-[44px] text-sm underline" onClick={() => void goTo(w.questions, q.id, session.variant)}>← {stage === "ready" ? "Put" : "Back to"} Q{idx + 1}{stage === "ready" ? " on his screen" : ""}</button>}
+    </section>
+  );
+
   const panel = (
     <div className="space-y-4">
       {game && !split && <GameMirror g={game} name={name} />}
+      {stage !== "question" && (
+        <section className={card} aria-label="On his screen">
+          <p className="text-sm" aria-live="polite"><span aria-hidden>{status.dot} </span>{status.text}</p>
+          {stage === "choice" && <p className="mt-2 text-sm text-muted-foreground">On offer: {(session.choices ?? []).map((c) => w.questions.find((x) => x.id === c.q)?.label ?? c.q).join(" or ")}. The one he taps opens by itself.</p>}
+          {stage === "game" && session.game && <GameLive studentId={session.student_id} game={session.game} since={session.created_at} practice={session.practice} />}
+        </section>
+      )}
+      {stage !== "question" && nextCard}
+      {stage === "question" && <>
       <section className={card} aria-label="Current question">
         <div className="mb-3 flex flex-wrap gap-1" role="group" aria-label="Version on his screen">
           {VARIANTS.map((x) => {
@@ -304,24 +356,10 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
           save={(body, shared) => saveNote(qkey, { body, shared })} />
       </section>
 
-      <section className={card} aria-label="Next question">
-        <p className="text-sm font-medium">{nextQ ? `Next: Q${idx + 2}` : "That was the last question"}</p>
-        {nextQ && (
-          <>
-            <p className="mt-1 text-xs text-muted-foreground">Suggested: {VARIANT_LABEL[suggested]} ({why})</p>
-            <div className="mt-2 grid grid-cols-3 gap-1">
-              {VARIANTS.map((x) => {
-                const has = x === "core" || !!nextQ[x];
-                return (
-                  <button key={x} type="button" disabled={!has} onClick={() => void goTo(w.questions, nextQ.id, x)}
-                    className={`min-h-[44px] rounded-md border text-sm ${x === suggested ? "border-primary bg-primary font-medium text-primary-foreground" : "border-border bg-card"} disabled:opacity-40`}>{VARIANT_LABEL[x]}</button>
-                );
-              })}
-            </div>
-          </>
-        )}
-        {prevQ && <button type="button" className="mt-2 min-h-[44px] text-sm underline" onClick={() => void goTo(w.questions, prevQ.id, "core")}>← Back to Q{idx}</button>}
-      </section>
+      {nextCard}
+      </>}
+
+      <OfferTwo key={session.question_id} questions={w.questions} done={lastPerKey.map((a) => a.question_key.split(".")[0])} onOffer={(c) => void offer(c)} />
 
       <section className={card} aria-label="Lesson notes">
         <label className="block text-sm font-medium">General lesson notes (only you see these)
@@ -331,22 +369,23 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         <p className="mt-1 text-xs text-muted-foreground" aria-live="polite">{general.state === "saving" ? "Saving…" : general.state === "saved" ? "Saved" : general.state === "error" ? "Didn't save" : ""}</p>
       </section>
 
-      <ScreenOrder layout={session.layout} visualOn={!!session.visual} gameOn={!!session.game} save={(layout) => update({ layout })} />
+      {stage === "question" && <ScreenOrder layout={session.layout} visualOn={!!session.visual} gameOn={!!session.game} save={(layout) => update({ layout })} />}
 
       <AddQuestion w={w} assignmentId={assignmentId} keyMap={key} onAdded={async (id) => { const fresh = await loadAssignment(); void goTo(fresh?.questions ?? w.questions, id, "core"); }} />
 
       <section className={card} aria-label="Game on his screen">
         <p className="mb-2 text-sm font-medium">Put a game on his screen</p>
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Game" className={`${input} mt-0 w-auto`} value={session.game ?? ""} onChange={(e) => void update({ game: e.target.value || null })}>
+          <select aria-label="Game" className={`${input} mt-0 w-auto`} value={session.game ?? ""} onChange={(e) => void (!e.target.value ? (stage === "game" ? clearScreen() : update({ game: null })) : stage === "question" ? update({ game: e.target.value }) : playGame(e.target.value))}>
             <option value="">No game</option>
             {ARCADE.map((g) => <option key={g.slug} value={g.slug}>{g.emoji} {g.title} ({gameTopics(g.slug).map((t) => t.title).join(", ")})</option>)}
           </select>
-          {session.game && <button type="button" className={btnGhost} onClick={() => void update({ game: null })}>Take it off his screen</button>}
+          {session.game && <button type="button" className={btnGhost} onClick={() => void (stage === "game" ? clearScreen() : update({ game: null }))}>Take it off his screen</button>}
+          {session.game && stage === "question" && <button type="button" className={btnGhost} onClick={() => void playGame(session.game!)}>Show only the game</button>}
         </div>
         {session.game && <GameTopics slug={session.game} label="This game practises" className="mt-2" />}
         {session.game && <GameLive studentId={session.student_id} game={session.game} since={session.created_at} practice={session.practice} />}
-        <p className="mt-1 text-xs text-muted-foreground">It plays inside his lesson page. Move it up or down with "His screen" above.</p>
+        <p className="mt-1 text-xs text-muted-foreground">With a question up, it plays underneath; drag it to the top in "His screen" above, or show only the game.</p>
       </section>
 
     </div>
@@ -357,11 +396,13 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
       {/* Top bar: where we are, his status, the thinking clock, and the controls that affect his screen. */}
       <div className="sticky top-0 z-30 -mx-4 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-background px-4 py-2 text-sm">
         <span className="font-medium">{session.practice ? "Practice run" : <><span className="mr-1 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-500" aria-hidden />Live with {name}</>}</span>
-        <span>Q{idx + 1}/{w.questions.length} · {VARIANT_LABEL[session.variant]}</span>
-        <span className="rounded-md bg-card px-2 font-mono text-xl tabular-nums" role="timer" aria-label={`Thinking time ${clock(elapsed)}`}>⏱ {clock(elapsed)}</span>
+        <span>{stage === "ready" ? "Screen clear" : stage === "choice" ? "He's choosing" : stage === "game" ? "Game" : `Q${idx + 1}/${w.questions.length} · ${VARIANT_LABEL[session.variant]}`}</span>
+        {stage === "question" && <><span className="rounded-md bg-card px-2 font-mono text-xl tabular-nums" role="timer" aria-label={`Thinking time ${clock(elapsed)}`}>⏱ {clock(elapsed)}</span>
         <button type="button" className="min-h-[40px] rounded-md border border-border px-3" aria-pressed={session.timer_visible} onClick={() => void update({ timer_visible: !session.timer_visible })}>
           {session.timer_visible ? "Hide clock from him" : "Show clock to him"}
-        </button>
+        </button></>}
+        {(stage === "question" || stage === "game") && <button type="button" className={`min-h-[40px] rounded-md border px-3 ${session.explain ? "border-amber-400 bg-amber-100 font-medium text-amber-950" : "border-border"}`} aria-pressed={session.explain} onClick={() => void update({ explain: !session.explain })}>{session.explain ? "Stop asking him to explain" : "🗣 Ask him to explain"}</button>}
+        {stage !== "ready" && <button type="button" className="min-h-[40px] rounded-md border border-border px-3" onClick={() => void clearScreen()}>Clear his screen</button>}
         <button type="button" className="hidden min-h-[40px] rounded-md border border-border px-3 lg:inline-block" aria-pressed={split} onClick={() => setSplit(!split)}>{split ? "Hide his screen" : "Show his screen"}</button>
         <span className="text-muted-foreground"><span aria-hidden>{status.dot}</span> {right}/{lastPerKey.length} right</span>
         <button type="button" className="ml-auto min-h-[40px] rounded-md border border-red-300 px-3 text-red-800" onClick={() => void end()}>End {session.practice ? "practice" : "lesson"}</button>
@@ -372,14 +413,14 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         {groups.map((g) => (
           <div key={`${g.subject}-${g.items[0].n}`} className="flex flex-wrap items-center gap-1">
             <span className="w-20 shrink-0 text-xs text-muted-foreground">{g.subject}</span>
-            {g.items.map(({ id, n }) => {
+            {g.items.map(({ id, n, label }) => {
               const mk = marks[id]?.rag;
               const answered = VARIANTS.map((x) => lastPerKey.find((a) => a.question_key === keyOf(id, x))).filter(Boolean);
               const ok = answered.some((x) => x!.correct) ? "✓" : answered.length ? "✗" : "";
               return (
-                <button key={id} type="button" onClick={() => void goTo(w.questions, id, "core")} aria-current={id === q.id ? "true" : undefined}
-                  aria-label={`Question ${n}${mk ? `, marked ${mk}` : ""}${ok === "✓" ? ", right" : ok === "✗" ? ", not right" : ""}`}
-                  className={`relative min-h-[36px] min-w-[36px] rounded border px-1 text-xs ${id === q.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-ring"}`}>
+                <button key={id} type="button" onClick={() => void goTo(w.questions, id, "core")} aria-current={id === q.id && stage === "question" ? "true" : undefined}
+                  title={label} aria-label={`Question ${n}${label ? `, ${label}` : ""}${mk ? `, marked ${mk}` : ""}${ok === "✓" ? ", right" : ok === "✗" ? ", not right" : ""}`}
+                  className={`relative min-h-[36px] min-w-[36px] rounded border px-1 text-xs ${id === q.id && stage === "question" ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-ring"}`}>
                   {n}{ok && <span aria-hidden className="ml-0.5">{ok}</span>}
                   {mk && <span aria-hidden className={`absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full ${RAG_DOT[mk]}`} />}
                 </button>
@@ -389,7 +430,7 @@ export function LiveTutor({ studentId, assignmentId }: { studentId: string; assi
         ))}
       </nav>
 
-      <PlanNotes lessonId={w.lesson_id ?? null} />
+      <PlanNotes lessonId={w.lesson_id ?? null} folded />
 
       {split ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -579,21 +620,81 @@ function AddQuestion({ w, assignmentId, keyMap, onAdded }: { w: Assignment; assi
 }
 
 
+/** Two questions, each with the version to offer, and the button that puts them on his screen. */
+function OfferRow({ questions, start, onOffer }: { questions: Question[]; start: Choice[]; onOffer: (c: Choice[]) => void }) {
+  const [vs, setVs] = useState<Record<string, Variant>>({});
+  const list = start.map((c) => ({ q: c.q, v: vs[c.q] ?? c.v }));
+  return (
+    <div className="mt-2 space-y-2">
+      {list.map((c) => {
+        const q = questions.find((x) => x.id === c.q);
+        if (!q) return null;
+        return (
+          <div key={c.q} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>Q{questions.indexOf(q) + 1} <span className="font-medium">{q.label ?? ""}</span></span>
+            <select aria-label={`Version of ${q.label ?? c.q}`} className={`${input} mt-0 w-auto`} value={c.v} onChange={(e) => setVs({ ...vs, [c.q]: e.target.value as Variant })}>
+              {VARIANTS.filter((x) => x === "core" || q[x]).map((x) => <option key={x} value={x}>{VARIANT_LABEL[x]}</option>)}
+            </select>
+          </div>
+        );
+      })}
+      <button type="button" className={btn} disabled={list.length !== 2 || list[0].q === list[1].q} onClick={() => onOffer(list)}>Let him choose</button>
+    </div>
+  );
+}
+
+/** Offer any two questions, whatever the plan says. Starts with the next two he hasn't answered. */
+function OfferTwo({ questions, done, onOffer }: { questions: Question[]; done: string[]; onOffer: (c: Choice[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const [ids, setIds] = useState<string[] | null>(null);
+  const left = questions.filter((q) => !done.includes(q.id)).map((q) => q.id);
+  const two = ids ?? [...left, ...questions.map((q) => q.id)].filter((x, i, a) => a.indexOf(x) === i).slice(0, 2);
+  if (questions.length < 2) return null;
+  return (
+    <section className={card} aria-label="Offer a choice of two">
+      <button type="button" className="min-h-[44px] text-sm font-medium" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "− " : "+ "}Offer him any two questions</button>
+      {open && (
+        <div className="mt-1">
+          {two.map((id, i) => (
+            <select key={i} aria-label={i ? "Second question" : "First question"} className={input} value={id} onChange={(e) => setIds(two.map((x, j) => (j === i ? e.target.value : x)))}>
+              {questions.map((q, n) => <option key={q.id} value={q.id}>Q{n + 1} {q.label ?? q.prompt.slice(0, 50)}{done.includes(q.id) ? " (done)" : ""}</option>)}
+            </select>
+          ))}
+          <OfferRow questions={questions} start={two.map((q) => ({ q, v: "core" as Variant }))} onOffer={onOffer} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** William reorders what ZiChen sees under the question header. Changes reach his screen within a few seconds. */
 function ScreenOrder({ layout, visualOn, gameOn, save }: { layout: string[] | null; visualOn: boolean; gameOn: boolean; save: (layout: string[] | null) => Promise<unknown> }) {
   const order = orderOf(layout);
   const label = (k: string) => SECTIONS.find((x) => x.key === k)?.label ?? k;
   const empty = (k: string) => (k === "visual" && !visualOn) || (k === "game" && !gameOn);
   const move = (i: number, d: -1 | 1) => { const o = [...order]; [o[i], o[i + d]] = [o[i + d], o[i]]; void save(o); };
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const drop = (k: string) => {
+    if (drag && drag !== k) {
+      const o = order.filter((x) => x !== drag);
+      // Dragging down lands below the row you drop on; dragging up lands above it.
+      o.splice(o.indexOf(k) + (order.indexOf(drag) < order.indexOf(k) ? 1 : 0), 0, drag);
+      void save(o);
+    }
+    setDrag(null); setOver(null);
+  };
   const toTop = (k: string) => void save([k, ...order.filter((x) => x !== k)]);
   return (
     <section className={card} aria-label="His screen order">
       <p className="text-sm font-medium">His screen, top to bottom</p>
-      <p className="mb-2 text-xs text-muted-foreground">The question number, clock and pen label always stay at the top.</p>
+      <p className="mb-2 text-xs text-muted-foreground">Drag to reorder, or use the arrows. The question number, clock and pen label always stay at the top.</p>
       <ol className="space-y-1">
         {order.map((k, i) => (
-          <li key={k} className="flex items-center gap-1 text-sm">
-            <span className="w-5 text-right tabular-nums text-muted-foreground">{i + 1}.</span>
+          <li key={k} draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", k); setDrag(k); }} onDragEnd={() => { setDrag(null); setOver(null); }}
+            onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(k); } }} onDrop={(e) => { e.preventDefault(); drop(k); }}
+            className={`flex cursor-grab items-center gap-1 rounded text-sm ${over === k && drag !== k ? "bg-primary/10 ring-1 ring-primary" : ""} ${drag === k ? "opacity-50" : ""}`}>
+            <span aria-hidden className="text-muted-foreground">⠿</span><span className="w-5 text-right tabular-nums text-muted-foreground">{i + 1}.</span>
             <span className={`flex-1 ${empty(k) ? "text-muted-foreground" : ""}`}>{label(k)}{empty(k) && " (nothing showing)"}</span>
             <button type="button" className="h-9 w-9 rounded-md border border-border disabled:opacity-30" disabled={i === 0} aria-label={`Move ${label(k)} up`} onClick={() => move(i, -1)}>↑</button>
             <button type="button" className="h-9 w-9 rounded-md border border-border disabled:opacity-30" disabled={i === order.length - 1} aria-label={`Move ${label(k)} down`} onClick={() => move(i, 1)}>↓</button>
@@ -725,9 +826,9 @@ function DraftCheck({ lessonId, onDraft }: { lessonId: string | null; onDraft: (
   return null;
 }
 
-function PlanNotes({ lessonId }: { lessonId: string | null }) {
+function PlanNotes({ lessonId, folded = false }: { lessonId: string | null; folded?: boolean }) {
   const [notes, setNotes] = useState<string | null>(null);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!folded);
   useEffect(() => {
     if (!lessonId) { setNotes(null); return; }
     supabase.from("lesson_notes").select("notes").eq("lesson_id", lessonId).maybeSingle()

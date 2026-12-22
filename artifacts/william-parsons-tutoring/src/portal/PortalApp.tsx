@@ -9,6 +9,7 @@ import { VisualAudit } from "./VisualAudit";
 import { LessonPreview } from "./LessonPreview";
 import { supabase } from "./supabase";
 import { beacon, pageName } from "./live";
+import { LiveFollow } from "./LiveFollow";
 import { AuthProvider, Loading, Shell, useAuth } from "./ui";
 import { SignIn, TutorPassword } from "./SignIn";
 import { TutorHome } from "./TutorHome";
@@ -17,7 +18,6 @@ import { StudentHome } from "./StudentHome";
 import { Task } from "./Task";
 import { Teach } from "./Teach";
 import { LiveTutor } from "./LiveTutor";
-import { LivePupil } from "./LivePupil";
 import { LiveSummary } from "./LiveSummary";
 import { QuestionBankPage } from "./QuestionBank";
 
@@ -36,6 +36,7 @@ function Routes() {
   return (
     <>
     {profile && <PresenceBeacon role={profile.role} />}
+    {profile && <LiveFollow uid={profile.id} role={profile.role} />}
     <Switch>
       <Route path="/password" component={TutorPassword} />
       <Route path="/login">{session && profile ? <Redirect to="/" /> : <SignIn />}</Route>
@@ -49,7 +50,7 @@ function Routes() {
             <Route path="/tutor/:id/as/homework/:lid">{(p) => <PupilHomework key={p.lid} lessonId={p.lid} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/as/preview/:lid">{(p) => <LessonPreview key={p.lid} lessonId={p.lid} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/as/lesson/:sid">{(p) => <PupilLesson key={p.sid} sessionId={p.sid} studentId={p.id} preview />}</Route>
-            <Route path="/tutor/:id/as/live">{(p) => <LivePupil key={p.id} studentId={p.id} preview />}</Route>
+            <Route path="/tutor/:id/as/live">{(p) => <Redirect to={`/tutor/${p.id}/as`} />}</Route>
             <Route path="/tutor/:id/as/task/:wid">{(p) => <Task key={p.wid} id={p.wid} studentId={p.id} preview />}</Route>
             <Route path="/tutor/:id/live/:wid">{(p) => <LiveTutor key={p.wid} studentId={p.id} assignmentId={p.wid} />}</Route>
             <Route path="/tutor/:id/lesson/:sid">{(p) => <LiveSummary key={p.sid} studentId={p.id} sessionId={p.sid} />}</Route>
@@ -62,7 +63,7 @@ function Routes() {
           </Switch>
         ) : (
           <Switch>
-            <Route path="/live">{() => <LivePupil />}</Route>
+            <Route path="/live"><Redirect to="/" /></Route>
             <Route path="/homework/:lid">{(p) => <HomeHomework lessonId={p.lid} />}</Route>
             <Route path="/lesson/:sid">{(p) => <PupilLesson key={p.sid} sessionId={p.sid} />}</Route>
             <Route path="/preview/:lid">{(p) => <LessonPreview key={p.lid} lessonId={p.lid} />}</Route>

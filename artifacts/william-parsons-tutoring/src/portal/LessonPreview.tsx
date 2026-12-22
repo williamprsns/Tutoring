@@ -99,7 +99,7 @@ export function LessonPreview({ lessonId, studentId, preview = false }: { lesson
       <p className="text-sm text-muted-foreground">{when}</p>
       <h1 className="text-3xl font-semibold">{lesson.title}</h1>
       {liveNow ? (
-        <p className={`${card} mt-3 border-emerald-400 bg-emerald-50`}>The lesson has started! {preview ? "" : <Link href="/live" className="font-medium">Join it now →</Link>}</p>
+        <p className={`${card} mt-3 border-emerald-400 bg-emerald-50`}>The lesson has started! {preview ? "" : <Link href="/" className="font-medium">Go to it →</Link>}</p>
       ) : reviewHref ? (
         <p className={`${card} mt-3`}>This lesson has happened. <Link href={reviewHref} className="font-medium">See every question and your answers →</Link></p>
       ) : (

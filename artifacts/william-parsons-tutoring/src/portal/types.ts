@@ -59,6 +59,9 @@ export type Question = {
   year?: number;
   /** Core version is ISEB Pre-Test style and level. */
   iseb?: boolean;
+  /** Lesson plan: which round it's in, the question it's offered beside (two neighbours with the same pair = he picks one),
+   *  and the game that rounds it off. */
+  loop?: number; pair?: string; then_game?: string;
   /** The question bank entry it came from (Q0001…), if any. */
   bank_id?: string;
 };
@@ -77,11 +80,18 @@ export type Attempt = {
 
 export type Variant = "core" | "steps" | "challenge";
 
+export type Stage = "ready" | "question" | "choice" | "game";
+export type Choice = { q: string; v: Variant };
+
 export type LiveSession = {
   id: string; student_id: string; assignment_id: string; lesson_id: string | null; question_id: string; variant: Variant;
   hints_shown: number; question_started_at: string; timer_visible: boolean; status: "live" | "ended"; practice: boolean;
   created_at: string; updated_at: string; ended_at: string | null; notes_emailed_at?: string | null;
   general_notes: string; visual: ShownVisual | null; game: string | null; pen: boolean;
+  /** What William has put on his screen: nothing yet, a question, two to pick from, or a game on its own. */
+  stage: Stage; choices: Choice[] | null;
+  /** William has asked him to explain his thinking. */
+  explain: boolean;
   /** Order of the sections on his screen; null = the default order. */
   layout: string[] | null;
   /** A practice run William took back off the record (kept, not deleted). */

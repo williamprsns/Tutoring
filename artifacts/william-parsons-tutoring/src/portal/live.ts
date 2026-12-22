@@ -2,7 +2,7 @@
 // and a hook that keeps a session, its answers, history, marks, notes and the pupil's presence in step on both screens.
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabase";
-import type { LiveAnswer, LiveMark, LiveNote, LivePresence, LiveResponse, LiveSession, QVersion, Question, Variant } from "./types";
+import type { Choice, LiveAnswer, LiveMark, LiveNote, LivePresence, LiveResponse, LiveSession, QVersion, Question, Variant } from "./types";
 
 export const VARIANT_LABEL: Record<Variant, string> = { steps: "Steps", core: "Core", challenge: "Challenge" };
 
@@ -118,15 +118,37 @@ export function markLocal(type: QVersion["type"], given: string, correct: string
 
 // ---- Presence: what the pupil's screen is doing right now --------------------------------------------------------
 // The live screen fills these in; the beacon in PortalApp sends them with the page every few seconds.
-export const beacon: { key: string | null; tool: Record<string, unknown> | null; bump: () => void } = { key: null, tool: null, bump: () => {} };
+export const beacon: { key: string | null; tool: Record<string, unknown> | null; bump: () => void; /** The lesson at the top of his dashboard: in view, scrolled past, or not there. */ stage: "in" | "past" | null } = { key: null, tool: null, bump: () => {}, stage: null };
 
 /** Plain-English name for a pupil page, from its path inside /portal. */
 export function pageName(path: string) {
   const p = path.replace(/^\/tutor\/[^/]+\/as/, "") || "/";
-  if (p === "/" || p === "") return "dashboard";
+  if (p === "/" || p === "") return beacon.stage === "in" ? "live lesson" : beacon.stage === "past" ? "his dashboard, below the lesson" : "dashboard";
   if (p.startsWith("/live")) return "live lesson";
   if (p.startsWith("/task")) return "a task";
   return p.replace(/^\//, "");
+}
+
+/** What William's "Next" button does: the round's game, two questions to pick from, or the next question. */
+export type NextStep = { kind: "game"; slug: string } | { kind: "choice"; choices: Choice[] } | { kind: "question"; q: Question } | null;
+export function nextStep(qs: Question[], s: Pick<LiveSession, "question_id" | "stage" | "choices"> & { created_at?: string; question_started_at?: string }): NextStep {
+  const at = (i: number): NextStep => {
+    const q = qs[i];
+    if (!q) return null;
+    const mate = qs[i + 1];
+    return q.pair && mate?.pair === q.pair ? { kind: "choice", choices: [{ q: q.id, v: "core" }, { q: mate.id, v: "core" }] } : { kind: "question", q };
+  };
+  // While he's choosing, "next" is what follows the two on offer.
+  const here = s.stage === "choice" && s.choices?.length ? s.choices[s.choices.length - 1].q : s.question_id;
+  const i = Math.max(0, qs.findIndex((q) => q.id === here));
+  const cur = qs[i];
+  if (!cur) return null;
+  // Nothing has been up yet (the lesson has only just started), so begin at the beginning.
+  if (s.stage === "ready" && s.question_started_at === s.created_at) return at(i);
+  if ((s.stage === "question" || s.stage === "choice") && cur.then_game) return { kind: "game", slug: cur.then_game };
+  let j = i + 1;
+  while (cur.pair && qs[j]?.pair === cur.pair) j++; // the one he didn't pick
+  return at(j);
 }
 
 /** The parts of his live screen William can reorder, in their default order. */

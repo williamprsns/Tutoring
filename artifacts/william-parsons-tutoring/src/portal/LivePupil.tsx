@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link } from "wouter";
 import { supabase } from "./supabase";
 import { WidgetInput, type TreeNode } from "./Widgets";
 import type { Assignment, LiveAnswer, LiveNote, LivePresence, LiveResponse, LiveSession } from "./types";
-import { btn, card, input, Loading, Shell, useAuth } from "./ui";
+import { btn, card, input, Loading } from "./ui";
 import { Pic } from "./Pic";
 import { Visual } from "./Visual";
 import { AnswerInput, Maths } from "./Maths";
@@ -12,18 +11,18 @@ import { ARCADE, gameUrl } from "./data";
 import { GameTopics } from "./GameTopics";
 
 /**
- * The pupil's side of a live lesson. William chooses the question and its version; this page follows him.
+ * The pupil's side of a live lesson, at the top of his dashboard. There's nothing to join or start: when William starts the
+ * lesson this appears, and it shows only what William puts there (a question, two to pick from, or a game).
  * Typing reaches William as it happens, "Send" hands the answer in, and notes William shares appear here at once.
  * In preview (William's "View as" tab) it follows a practice run instead, and nothing reaches the pupil's record.
  */
-export function LivePupil({ studentId, preview = false }: { studentId?: string; preview?: boolean }) {
-  const { profile } = useAuth();
-  const uid = studentId ?? profile?.id ?? "";
+export function LiveStage({ uid, preview = false, onLive }: { uid: string; preview?: boolean; onLive: (live: boolean) => void }) {
   const [sessionId, setSessionId] = useState<string | null>(null);
-  const [looked, setLooked] = useState(false);
   const [w, setW] = useState<Assignment | null>(null);
   const [key, setKey] = useState<Record<string, string>>({});
-  const { session, responses, setResponses, notes, log, setLog } = useLive(sessionId);
+  const [closed, setClosed] = useState<string | null>(null);
+  const box = useRef<HTMLElement>(null);
+  const { session, setSession, responses, setResponses, notes, log, setLog } = useLive(sessionId);
 
   // Find the lesson that's running (and notice when a new one starts).
   useEffect(() => {
@@ -36,7 +35,6 @@ export function LivePupil({ studentId, preview = false }: { studentId?: string; 
       const id = ((data as { id: string }[] | null) ?? [])[0]?.id ?? null;
       // Keep showing a lesson that has just ended (its "finished" screen) until a new one starts.
       setSessionId((cur) => id ?? cur);
-      setLooked(true);
     };
     void find();
     const t = setInterval(() => { if (!document.hidden) void find(); }, 4000);
@@ -54,45 +52,52 @@ export function LivePupil({ studentId, preview = false }: { studentId?: string; 
 
   useEffect(() => () => { beacon.key = null; beacon.tool = null; }, []);
 
-  const back = preview ? { href: `/tutor/${uid}/as`, label: "His dashboard" } : { href: "/", label: "My dashboard" };
-  const banner = preview ? (
-    <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      Practice run: this is his live-lesson screen. Your answers here go to your tutor tab but never to his record.
-    </p>
-  ) : null;
+  const live = session?.status === "live";
+  const showing = !!session && closed !== session.id;
+  useEffect(() => { onLive(live); }, [live]);
+  // Tell William whether the lesson is on his screen or he has scrolled down past it.
+  useEffect(() => {
+    if (!live || !box.current) return;
+    beacon.stage = "in"; beacon.bump();
+    const io = new IntersectionObserver(([e]) => { beacon.stage = e.isIntersecting ? "in" : "past"; beacon.bump(); });
+    io.observe(box.current);
+    return () => { io.disconnect(); beacon.stage = null; beacon.bump(); };
+  }, [live]);
+  // Something new from William comes into view by itself, wherever he had scrolled to.
+  const push = session ? pushOf(session) : "";
+  useEffect(() => { if (live && push && box.current && box.current.getBoundingClientRect().top < 0) box.current.scrollIntoView({ block: "start" }); }, [push, live]);
 
-  if (!looked) return <Shell back={back}><Loading /></Shell>;
-  if (!session) {
-    return (
-      <Shell title="Live lesson" back={back}>
-        {banner}
-        <div className={card}>
-          <p className="font-medium">Waiting for William to start…</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {preview ? "Start a practice run from the tutor tab (Live lesson → Practice run) and this page will follow it." : "Keep this page open. It will change by itself when the lesson begins."}
-          </p>
-        </div>
-      </Shell>
-    );
-  }
-  if (session.status === "ended") return <Shell back={back}>{banner}<Finished log={log} notes={notes} w={w} back={back} /></Shell>;
-  if (!w) return <Shell back={back}>{banner}<Loading /></Shell>;
-
+  if (!showing) return null;
+  if (!live) return (
+    <section className="mt-4" aria-label="Lesson finished"><Finished log={log} notes={notes} w={w} onClose={() => setClosed(session!.id)} /></section>
+  );
   return (
-    <Shell back={back}>
-      {banner}
-      <PupilScreen w={w} session={session} responses={responses} notes={notes} preview={preview} answerKey={key}
-        onLocal={(r, entry) => { setResponses((m) => ({ ...m, [r.question_key]: r })); if (entry) setLog((l) => [...l, entry]); }} />
-    </Shell>
+    <section ref={box} aria-label="Live lesson" className="mt-4 scroll-mt-2 rounded-lg border-2 border-emerald-500 bg-background p-4">
+      <p className="text-sm font-medium text-emerald-800" role="status"><span className="mr-2 inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" aria-hidden />William is here</p>
+      {!w ? <Loading /> : (
+        <PupilScreen w={w} session={session!} responses={responses} notes={notes} preview={preview} answerKey={key}
+          onSession={(p) => setSession({ ...session!, ...p })}
+          onLocal={(r, entry) => { setResponses((m) => ({ ...m, [r.question_key]: r })); if (entry) setLog((l) => [...l, entry]); }} />
+      )}
+    </section>
   );
 }
 
+/** Changes whenever William puts something new on his screen. */
+export const pushOf = (s: Pick<LiveSession, "id" | "stage" | "question_id" | "variant" | "game" | "choices" | "explain">) =>
+  [s.explain ? "explain" : "", s.id, s.stage, s.stage === "question" ? `${s.question_id}.${s.variant}` : "", s.game ?? "", s.stage === "choice" ? JSON.stringify(s.choices) : ""].join("|");
+
 /** What the pupil sees during the lesson. With `mirror`, the same picture read-only, for William's split view. */
-export function PupilScreen({ w, session, responses, notes, preview = false, answerKey = {}, onLocal, mirror, presence }: {
+export function PupilScreen({ w, session, responses, notes, preview = false, answerKey = {}, onLocal, onSession, mirror, presence }: {
   w: Assignment; session: LiveSession; responses: Record<string, LiveResponse>; notes: Record<string, LiveNote>;
   preview?: boolean; answerKey?: Record<string, string>; onLocal?: (r: LiveResponse, entry?: LiveAnswer) => void;
-  mirror?: boolean; presence?: LivePresence | null;
+  mirror?: boolean; presence?: LivePresence | null; onSession?: (patch: Partial<LiveSession>) => void;
 }) {
+  const stage = session.stage ?? "question";
+  useEffect(() => { if (!mirror && stage !== "question") { beacon.key = null; beacon.tool = null; beacon.bump(); } }, [stage, mirror]);
+  if (stage === "ready") return <Ready mirror={mirror} />;
+  if (stage === "choice") return <Choose w={w} session={session} mirror={mirror} onPicked={onSession} />;
+  if (stage === "game") return <>{session.explain && <Explain />}<GameOnScreen session={session} preview={preview} mirror={mirror} /></>;
   const qkey = keyOf(session.question_id, session.variant);
   return (
     <>
@@ -163,26 +168,13 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
   }
   useEffect(() => () => clearTimeout(draftTimer.current), []);
 
-  const game = session.game ? ARCADE.find((g) => g.slug === session.game) : null;
-  // The game in the box reports each move; pass it on to William's console with the lesson's presence.
-  useEffect(() => {
-    if (!game || mirror) return;
-    const on = (e: MessageEvent) => {
-      if (e.origin !== location.origin || (e.data as { type?: string })?.type !== "tutor-game") return;
-      beacon.tool = { kind: "game", ...((e.data as { state: Record<string, unknown> }).state) };
-      beacon.bump();
-    };
-    window.addEventListener("message", on);
-    return () => { window.removeEventListener("message", on); beacon.tool = null; beacon.bump(); };
-  }, [game?.slug, mirror]);
-
   if (!q || !v) return <p className={card}>William is choosing the next question…</p>;
   const tag = session.variant === "steps" ? "🪜 Steps" : session.variant === "challenge" ? "🔥 Challenge" : null;
 
   return (
     <>
       <div className={`${mirror ? "" : "sticky top-0 -mx-4 px-4 backdrop-blur"} z-20 flex min-h-[52px] items-center justify-between gap-2 bg-background/95 py-2`}>
-        <p className="text-sm text-muted-foreground">Question {idx + 1} of {w.questions.length}{tag && <span className="ml-2 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{tag}</span>}</p>
+        <p className="text-sm text-muted-foreground">{q.loop ? `Round ${q.loop}` : w.questions.some((x) => x.loop) ? (q.label ?? "Extra question") : `Question ${idx + 1} of ${w.questions.length}`}{tag && <span className="ml-2 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">{tag}</span>}</p>
         {session.timer_visible && (
           <div className="shrink-0 rounded-full border border-border bg-card px-4 py-1.5 font-mono text-lg tabular-nums shadow-sm" role="timer" aria-label={`Thinking time ${clock(elapsed)}`}>
             ⏱ {clock(elapsed)}
@@ -190,11 +182,12 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
         )}
       </div>
       {session.pen && <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-sm font-medium text-white">✏️ Pen and paper allowed</p>}
+      {(session.explain || state === "sent" || (mirror && !!response?.answer && response.draft === response.answer)) && <Explain sent={!session.explain} />}
       {orderOf(session.layout).map((k) => <Fragment key={k}>{({
         question: <>
       {mirror
         ? <p className="mt-2 whitespace-pre-line text-lg font-semibold leading-snug"><Maths text={v.prompt} /></p>
-        : <h1 className="mt-2 whitespace-pre-line text-2xl font-semibold !leading-snug"><Maths text={v.prompt} /></h1>}
+        : <h2 className="mt-2 whitespace-pre-line text-2xl font-semibold !leading-snug"><Maths text={v.prompt} /></h2>}
       <Pic spec={v.pic} />
       {!mirror && <p className="mt-2 text-sm text-muted-foreground">Take your time and say what you're thinking out loud.</p>}
       </>,
@@ -231,7 +224,7 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
           <div className="mt-3 flex items-center gap-3">
             <button type="submit" className={`${btn} shrink-0 whitespace-nowrap`} disabled={!value.trim() || state === "sending"}>{state === "sent" ? "Send again" : "Send answer"}</button>
             <span className="text-sm text-muted-foreground" aria-live="polite">
-              {state === "sending" ? "Sending…" : state === "sent" ? "Sent ✓ Now tell William how you got it." : state === "error" ? "Didn't send. Try again." : ""}
+              {state === "sending" ? "Sending…" : state === "sent" ? "Sent ✓" : state === "error" ? "Didn't send. Try again." : ""}
             </span>
           </div>
         )}
@@ -245,15 +238,7 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
       )}
       </>,
         game: <>
-      {game && (
-        <section className="mt-5" aria-label={`Game: ${game.title}`}>
-          <p className="font-medium">{game.emoji} William has sent you a game: {game.title}</p>
-          <GameTopics slug={game.slug} label="What you're practising" className="mb-2" />
-          {mirror ? <p className="text-sm text-muted-foreground">(Playing on his screen.)</p> : (
-            <iframe title={game.title} src={gameUrl(game.slug, { preview })} className="h-[560px] w-full rounded-md border border-border bg-card" />
-          )}
-        </section>
-      )}
+      <GameOnScreen session={session} preview={preview} mirror={mirror} />
       </>,
         note: <>
       {note?.shared && note.body.trim() && (
@@ -268,7 +253,86 @@ function Question({ w, session, preview, answerKey, response, note, onLocal, mir
   );
 }
 
-function Finished({ log, notes, w, back }: { log: LiveAnswer[]; notes: Record<string, LiveNote>; w: Assignment | null; back: { href: string; label: string } }) {
+/** The small sign that William is there, before anything is on the screen. */
+function Ready({ mirror }: { mirror?: boolean }) {
+  return (
+    <div className="py-6 text-center">
+      <p className="text-3xl" aria-hidden>👋</p>
+      <p className={`mt-2 font-semibold ${mirror ? "text-lg" : "text-2xl"}`}>Your lesson has started</p>
+      <p className="mt-1 text-muted-foreground">Nothing to press. Things will appear here.</p>
+    </div>
+  );
+}
+
+/** His turn to be the teacher: after every answer, and whenever William asks (in a game too). */
+function Explain({ sent = false }: { sent?: boolean }) {
+  return (
+    <div className="my-3 rounded-md border-2 border-amber-400 bg-amber-50 px-4 py-3 text-amber-950" role="status">
+      <p className="text-lg font-semibold"><span aria-hidden>🗣 </span>Your turn to teach</p>
+      <p>{sent ? "Tell William how you got that answer." : "Stop for a moment and tell William what you're thinking."}</p>
+    </div>
+  );
+}
+
+/** Two questions; he taps the one he fancies and it opens. */
+function Choose({ w, session, mirror, onPicked }: { w: Assignment; session: LiveSession; mirror?: boolean; onPicked?: (patch: Partial<LiveSession>) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  async function pick(q: string, v: LiveSession["variant"]) {
+    if (busy) return;
+    setBusy(q); setFailed(false);
+    const { error } = await supabase.rpc("live_choose", { p_session: session.id, p_q: q, p_v: v });
+    if (error) { setBusy(null); setFailed(true); return; }
+    const picked = w.questions.find((x) => x.id === q);
+    onPicked?.({ stage: "question", question_id: q, variant: v, hints_shown: 0, visual: null, game: null, explain: false, question_started_at: new Date().toISOString(), pen: !!(picked && versionOf(picked, v).pen) });
+  }
+  return (
+    <div className="mt-3">
+      <h2 className={`font-semibold ${mirror ? "text-lg" : "text-2xl"}`}>You choose. Which one?</h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {(session.choices ?? []).map((c) => {
+          const q = w.questions.find((x) => x.id === c.q);
+          if (!q) return null;
+          return (
+            <button key={c.q + c.v} type="button" disabled={mirror || !!busy} onClick={() => void pick(c.q, c.v)}
+              className={`flex min-h-[120px] flex-col rounded-lg border-2 p-4 text-left ${busy === c.q ? "border-primary bg-primary/10" : "border-sky-300 bg-sky-50 text-sky-950 hover:border-sky-600"}`}>
+              <span className="text-lg font-semibold">{q.label ?? "Question"}{c.v === "challenge" ? " 🔥" : c.v === "steps" ? " 🪜" : ""}</span>
+              <span className="mt-1 line-clamp-3 text-sm"><Maths text={versionOf(q, c.v).prompt} /></span>
+            </button>
+          );
+        })}
+      </div>
+      {failed && <p className="mt-2 text-sm" role="alert">That didn't work. Try tapping it again.</p>}
+    </div>
+  );
+}
+
+/** The game William has put up. Each move is passed on to his console with the lesson's presence. */
+function GameOnScreen({ session, preview, mirror }: { session: LiveSession; preview: boolean; mirror?: boolean }) {
+  const game = session.game ? ARCADE.find((g) => g.slug === session.game) : null;
+  useEffect(() => {
+    if (!game || mirror) return;
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || (e.data as { type?: string })?.type !== "tutor-game") return;
+      beacon.tool = { kind: "game", ...((e.data as { state: Record<string, unknown> }).state) };
+      beacon.bump();
+    };
+    window.addEventListener("message", on);
+    return () => { window.removeEventListener("message", on); beacon.tool = null; beacon.bump(); };
+  }, [game?.slug, mirror]);
+  if (!game) return null;
+  return (
+    <section className="mt-5" aria-label={`Game: ${game.title}`}>
+      <p className="font-medium">{game.emoji} Game time: {game.title}</p>
+      <GameTopics slug={game.slug} label="What you're practising" className="mb-2" />
+      {mirror ? <p className="text-sm text-muted-foreground">(Playing on his screen.)</p> : (
+        <iframe title={game.title} src={gameUrl(game.slug, { preview })} className="h-[560px] w-full rounded-md border border-border bg-card" />
+      )}
+    </section>
+  );
+}
+
+function Finished({ log, notes, w, onClose }: { log: LiveAnswer[]; notes: Record<string, LiveNote>; w: Assignment | null; onClose: () => void }) {
   // One entry per question version: his last answer counts.
   const last = Object.values(Object.fromEntries(log.map((a) => [a.question_key, a])));
   const right = last.filter((a) => a.correct).length;
@@ -279,12 +343,12 @@ function Finished({ log, notes, w, back }: { log: LiveAnswer[]; notes: Record<st
   return (
     <div className={`${card} text-center`}>
       <p className="text-5xl" aria-hidden>🏆</p>
-      <h1 className="mt-2 text-2xl font-semibold">Lesson complete!</h1>
+      <h2 className="mt-2 text-2xl font-semibold">Lesson complete!</h2>
       <p className="mt-2 text-3xl" aria-label={`${stars} out of 5 stars`}>{"⭐".repeat(stars)}<span className="opacity-25">{"⭐".repeat(5 - stars)}</span></p>
       <p className="mt-2 text-lg"><span className="font-semibold text-primary">+{xp} XP</span> · {right} right out of {tried} answered{challenges ? ` · 🔥 ${challenges} Challenge${challenges > 1 ? "s" : ""} cracked` : ""}</p>
       <p className="mt-1 text-sm text-muted-foreground">Every answer helps William plan your next lesson. Great thinking today!</p>
       <div className="text-left"><SharedNotes notes={Object.values(notes).filter((n) => n.shared && n.body.trim())} w={w} /></div>
-      <Link href={back.href} className={`${btn} mt-4`}>{back.label}</Link>
+      <button type="button" onClick={onClose} className={`${btn} mt-4`}>Back to my dashboard</button>
     </div>
   );
 }

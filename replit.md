@@ -60,3 +60,10 @@ _Populate as you build — sharp edges, "always run X before Y" rules._
 - Lesson emails (booked, moved, cancelled, and a reminder 24 hours before by pg_cron) go to each pupil's "Lesson emails go to" address, studio@williamparsons.me by default, with an .ics invite and a Google Calendar link. Sent through Resend from tutoring@williamparsons.me; the key lives in `private.app_secrets`, never in git.
 - Answers to tests live in `assignment_keys` (tutor only) and are marked by the `submit_attempt` function, so pupils can't see them.
 - Games made in lessons still go in `src/data/games.ts`, so they appear on the public Resources pages; the portal's "Set work → Game" picks from the same list.
+
+## Live lessons (Dec 2026)
+
+- The pupil never joins or starts anything: `LiveStage` (LivePupil.tsx) sits at the top of his dashboard and appears when William starts a lesson. `LiveFollow.tsx` brings him back from other portal pages when something new is put up.
+- `live_sessions.stage` says what's on his screen: `ready`, `question`, `choice` (he taps one of two, through `live_choose()`), or `game`. `explain` shows "Your turn to teach".
+- A lesson plan lives on its questions: `loop` (round), `pair` (two neighbours = he picks one) and `then_game`. `nextStep()` in live.ts turns that into the console's Next button. Lesson 4 is the pattern to copy: easy win, one new idea, a pick of two, a game.
+- Test both screens without Supabase: `tests/live/` (a stand-in server on 5400 plus a two-browser Playwright run; it needs a lesson fixture exported to JSON).
