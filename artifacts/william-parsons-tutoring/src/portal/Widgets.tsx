@@ -3,6 +3,7 @@
 // comparison with the key on the server.
 import { useEffect, useState } from "react";
 import type { Widget } from "./types";
+import { FiltrationLabels } from "./Filtration";
 
 const isPrime = (n: number) => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
 export const pickAnswer = (nums: number[]) => [...nums].sort((a, b) => a - b).join(", ");
@@ -22,6 +23,7 @@ function FillIn({ w, value, onChange, disabled }: { w: Extract<Widget, { kind: "
   const [pPart, wPart] = w.predict ? (value.includes(";") ? [value.split(";")[0].trim(), value.split(";").slice(1).join(";")] : [value.trim(), ""]) : [null, value];
   const words = w.choices.map((_, i) => (wPart.split(",")[i] ?? "").trim());
   const emit = (p: string | null, ws: string[]) => onChange(fillAnswer(p, ws));
+  if (w.diagram?.kind === "filtration") return <FiltrationLabels spots={w.diagram.spots} bank={w.choices[0] ?? []} words={words} disabled={disabled} onChange={(ws) => emit(pPart, ws)} />;
   const parts = w.text.split(/(\{\d+\})/);
   return (
     <div className="space-y-3">
