@@ -20,6 +20,24 @@ const SHOW_EXTRAS = false;
 
 const KIND_ICON: Record<Assignment["kind"], string> = { timed_test: "⏱", practice: "✏️", simulation: "🔬", game: "🎮", link: "🔗", reading: "📖" };
 
+/** The way into the lesson, always first on the page. Same Meet room every time; the words change as the lesson gets close and starts. */
+function JoinBar({ url, next, live }: { url: string; next: Lesson | undefined; live: boolean }) {
+  const now = Date.now();
+  const mins = next ? Math.ceil((+new Date(next.starts_at) - now) / 60000) : null;
+  const on = live || (mins !== null && mins <= 0);
+  const soon = !on && mins !== null && mins <= 15;
+  const time = next && new Date(next.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const today = next && new Date(next.starts_at).toDateString() === new Date().toDateString();
+  const text = on ? "Your lesson has started" : soon ? `Your lesson starts in ${mins} minute${mins === 1 ? "" : "s"}`
+    : next ? `Next lesson: ${today ? `today at ${time}` : fmtWhen(next.starts_at)}` : "Your lesson link";
+  return (
+    <section aria-label="Join your lesson" className={`mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border-2 p-4 ${on ? "border-emerald-700 bg-emerald-700 text-white" : "border-emerald-500 bg-emerald-50 text-emerald-950"}`}>
+      <p className="font-medium" role="status">{text}</p>
+      <a href={url} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-[44px] items-center rounded-md px-5 text-sm font-semibold !no-underline ${on ? "bg-white !text-emerald-800" : "bg-emerald-700 !text-white"}`}>{on ? "Join now" : /meet\.google\.com/.test(url) ? "Open Google Meet" : "Open the lesson link"}</a>
+    </section>
+  );
+}
+
 /**
  * ZiChen's dashboard. William opens the same page from his own account with studentId + preview
  * ("View as ZiChen"): it looks and works exactly the same (tasks, games, ratings), but nothing is saved.
@@ -92,6 +110,8 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
 
   const now = new Date().toISOString();
   const next = lessons.find((l) => l.ends_at >= now && l.status === "scheduled");
+  // One Meet room for every lesson; a lesson with its own link wins.
+  const joinUrl = next?.mode === "in_person" ? null : (next?.meet_url ?? me?.meet_url ?? null);
   const lastDone = [...lessons].reverse().find((l) => l.ends_at < now);
   // Work unlocks when its lesson starts, so he only sees what he's ready for.
   const started = new Set(lessons.filter((l) => l.starts_at <= now).map((l) => l.id));
@@ -119,6 +139,7 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
     <Shell back={shellBack}>
       {preview && <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">This is {profile?.display_name.split(" ")[0] || "the pupil"}'s dashboard exactly as he sees it, and everything works: tasks, tests, games and ratings. Nothing you do here is saved to his record.</p>}
       <h1 className="text-2xl font-semibold">Hi {profile?.display_name.split(" ")[0]}!</h1>
+      {joinUrl && <JoinBar url={joinUrl} next={next} live={liveNow} />}
       {uid && <LiveStage uid={uid} preview={preview} onLive={setLiveNow} />}
       {/* During a lesson the rest of the page folds away, so there's one thing to look at. */}
       {liveNow && <button type="button" className="mt-6 min-h-[44px] text-sm underline" aria-expanded={showRest} onClick={() => setShowRest(!showRest)}>{showRest ? "Hide the rest of my dashboard" : "Show the rest of my dashboard"}</button>}
@@ -152,7 +173,6 @@ export function StudentHome({ studentId, preview = false }: { studentId?: string
                     )}
                     <Link href={previewHref(l.id)} className="mt-3 inline-flex min-h-[44px] items-center rounded-md border border-emerald-600 bg-white px-4 text-sm font-medium !text-emerald-800 !no-underline hover:bg-emerald-100">See what's coming →</Link>
                     {l.mode === "in_person" && l.location && <p className="mt-3 text-sm"><span className="font-medium">Where:</span> {l.location}</p>}
-                    {l.mode !== "in_person" && l.meet_url && <a href={l.meet_url} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-[44px] items-center rounded-md bg-emerald-700 px-4 text-sm font-medium !text-white !no-underline">{/meet\.google\.com/.test(l.meet_url) ? "Join on Google Meet" : "Join the lesson"}</a>}
                   </li>
                 );
                 if (past && sess) return (

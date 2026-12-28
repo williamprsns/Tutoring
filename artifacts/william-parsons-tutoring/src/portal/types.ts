@@ -14,6 +14,8 @@ export type Student = {
   profile_notes: string | null; parent_name: string | null; parent_email: string | null; notify_email: string;
   points: number; created_at: string;
   subjects: string[]; goals: string[];
+  /** The one Meet room used for every online lesson. */
+  meet_url: string | null;
 };
 
 export type Lesson = {

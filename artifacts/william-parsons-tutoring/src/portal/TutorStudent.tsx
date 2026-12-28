@@ -259,7 +259,7 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
     starts: lesson ? toLocalInput(lesson.starts_at) : lessons.length ? toLocalInput(new Date(+new Date(lessons[lessons.length - 1].starts_at) + 7 * 86400000).toISOString()) : "",
     minutes: lesson ? String(Math.round((+new Date(lesson.ends_at) - +new Date(lesson.starts_at)) / 60000)) : "60",
     focus: lesson?.focus ?? "", plan: lesson?.plan ?? "", homework: lesson?.homework ?? "",
-    meet_url: lesson?.meet_url ?? "", location: lesson?.location ?? "", status: lesson?.status ?? "draft",
+    meet_url: lesson?.meet_url ?? student.meet_url ?? "", location: lesson?.location ?? "", status: lesson?.status ?? "draft",
     mode: (lesson?.mode ?? "online") as "online" | "in_person",
   });
   const [current, setCurrent] = useState<Lesson | null>(lesson);
@@ -417,7 +417,7 @@ function LessonForm({ student, lesson, lessons, onDone }: { student: Full; lesso
         </div>
         {f.mode === "in_person"
           ? <label className={`${label} mt-2`}>Place<input className={input} value={f.location} onChange={set("location")} placeholder="e.g. 12 Example Road, London" /></label>
-          : <label className={`${label} mt-2`}>Meet link (made for you by Create calendar event, or paste one)<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>}
+          : <label className={`${label} mt-2`}>Meet link (the same one every lesson; change the usual one in Profile)<input className={input} value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>}
       </fieldset>
       <label className={`${label} sm:col-span-2`}>Private notes (only you)<textarea className={`${input} py-2`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       {lesson && f.status !== "draft" && (
@@ -799,14 +799,14 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
   const [f, setF] = useState({
     display_name: student.profiles.display_name, year_group: student.year_group ?? "", school: student.school ?? "",
     goals: student.goals?.length ? student.goals : student.goal ? [student.goal] : [], interests: student.interests ?? [], subjects: student.subjects ?? [],
-    profile_notes: student.profile_notes ?? "", parent_name: student.parent_name ?? "", parent_email: student.parent_email ?? "", notify_email: student.notify_email,
+    profile_notes: student.profile_notes ?? "", parent_name: student.parent_name ?? "", parent_email: student.parent_email ?? "", notify_email: student.notify_email, meet_url: student.meet_url ?? "",
   });
   const [opts, setOpts] = useState<Record<"interest" | "school" | "goal", string[]>>({ interest: [], school: [], goal: [] });
   const [stage, setStage] = useState(SUBJECTS_BY_STAGE.find((st) => (student.subjects ?? []).every((x) => st.subjects.includes(x)))?.stage ?? SUBJECTS_BY_STAGE[0].stage);
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const set = (k: "display_name" | "year_group" | "school" | "profile_notes" | "parent_name" | "parent_email" | "notify_email") => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const set = (k: "display_name" | "year_group" | "school" | "profile_notes" | "parent_name" | "parent_email" | "notify_email" | "meet_url") => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const loadOpts = () => supabase.from("profile_options").select("kind, value").order("value").then(({ data }) => {
     const o: Record<"interest" | "school" | "goal", string[]> = { interest: [], school: [], goal: [] };
     for (const r of (data as { kind: "interest" | "school" | "goal"; value: string }[] | null) ?? []) o[r.kind].push(r.value);
@@ -839,12 +839,13 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
     setError(null);
     if (!f.display_name.trim()) { setSaveState("error"); setError("Give him a name, then it saves."); return; }
     if (!/^\S+@\S+\.\S+$/.test(f.notify_email.trim())) { setSaveState("error"); setError("\"Lesson emails go to\" needs an email address, then it saves."); return; }
+    if (f.meet_url.trim() && !/^https:\/\/\S+$/.test(f.meet_url.trim())) { setSaveState("error"); setError("The Meet link needs to start with https://, then it saves."); return; }
     const [a, b] = await Promise.all([
       supabase.from("profiles").update({ display_name: f.display_name.trim() }).eq("id", student.id),
       supabase.from("students").update({
         year_group: f.year_group || null, school: f.school || null, goals: f.goals, goal: f.goals.join(", ") || null, subjects: f.subjects,
         profile_notes: f.profile_notes || null, interests: f.interests, parent_name: f.parent_name || null,
-        parent_email: f.parent_email || null, notify_email: f.notify_email.trim(),
+        parent_email: f.parent_email || null, notify_email: f.notify_email.trim(), meet_url: f.meet_url.trim() || null,
       }).eq("id", student.id),
     ]);
     if (a.error || b.error) { setSaveState("error"); setError((a.error ?? b.error)!.message); return; }
@@ -912,6 +913,7 @@ function ProfileTab({ student, reload }: { student: Full; reload: () => Promise<
         <label className={`${label} sm:col-span-2`}>More about him (optional notes)<textarea className={`${input} py-2`} rows={5} value={f.profile_notes} onChange={set("profile_notes")} /></label>
         <label className={label}>Parent's name<input className={input} value={f.parent_name} onChange={set("parent_name")} /></label>
         <label className={label}>Parent's email<input className={input} type="email" value={f.parent_email} onChange={set("parent_email")} /></label>
+        <label className={`${label} sm:col-span-2`}>Meet link for every lesson (new lessons use it, and it sits at the top of his dashboard)<input className={input} type="url" value={f.meet_url} onChange={set("meet_url")} placeholder="https://meet.google.com/…" /></label>
         <label className={`${label} sm:col-span-2`}>Lesson emails go to<input className={input} type="email" value={f.notify_email} onChange={set("notify_email")} /></label>
         {f.parent_email && f.notify_email !== f.parent_email && (
           <button type="button" className={`${btnGhost} sm:col-span-2`} onClick={() => setF({ ...f, notify_email: f.parent_email })}>Send lesson emails to {f.parent_email} instead</button>
