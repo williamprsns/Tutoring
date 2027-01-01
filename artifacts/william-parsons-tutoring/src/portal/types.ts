@@ -54,7 +54,9 @@ export type Widget = { kind: "pick"; from: number; to: number } | { kind: "tree"
   /** Put steps in order (items are stored jumbled; the key holds the right order). */
   | { kind: "order"; items: string[] }
   /** Sort items into groups (items stored jumbled). */
-  | { kind: "sort"; groups: string[]; items: string[] };
+  | { kind: "sort"; groups: string[]; items: string[] }
+  /** Fill each group's empty slots from one shared bank. Unlike sort, an item can be used in more than one group. */
+  | { kind: "match"; groups: { name: string; slots: number }[]; items: string[] };
 export type QVersion = { prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; hints?: string[]; pic?: string; pen?: boolean; year?: number; iseb?: boolean };
 export type Question = {
   id: string; prompt: string; type: "choice" | "number" | "text"; widget?: Widget; options?: string[]; marks?: number; image?: string; topic?: string;

@@ -13,6 +13,8 @@ import { cloneElement, type ReactElement } from "react";
 //   matrix:3,4,5/4,5,6/5,6,?   a grid of shapes, one row per "/", "?" for the missing one
 //   stack:3,2,1/2,1,1    towers of cubes on a floor, heights by row (back row first), left to right
 //   tri:2  tri:2h        a triangle with that many lines from the top corner to the base (h: plus a line across)
+//   house:106            a pentagon made of a square-cornered box with an isosceles roof; the top angle is given, the two sides marked ?
+//   fan:5                a regular polygon cut into triangles from its top corner, the middle angle there marked ?
 const STROKE = "currentColor";
 
 function regular(n: number, cx: number, cy: number, r: number) {
@@ -128,6 +130,33 @@ export function Pic({ spec, className = "" }: { spec?: string; className?: strin
         <polygon points={`${A} ${L} ${R}`} fill="none" stroke={STROKE} strokeWidth={2.5} strokeLinejoin="round" />
         {Array.from({ length: k }, (_, i) => { const t = (i + 1) / (k + 1); return <line key={i} x1={A[0]} y1={A[1]} x2={L[0] + t * (R[0] - L[0])} y2={L[1]} stroke={STROKE} strokeWidth={2} />; })}
         {across && <line x1={ends[0]} y1={midY} x2={ende[0]} y2={midY} stroke={STROKE} strokeWidth={2} />}
+      </svg>
+    );
+  }
+  if (kind === "house") {
+    const top = Math.max(40, Math.min(160, Number(arg) || 106)), hw = 84, wall = 84, cx = 110, y0 = 16;
+    const eave = y0 + hw / Math.tan((top * Math.PI) / 360), L = cx - hw, R = cx + hw, B = eave + wall;
+    const tick = (x1: number, y1: number, x2: number, y2: number) => { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, d = Math.hypot(x2 - x1, y2 - y1), nx = (-(y2 - y1) / d) * 7, ny = ((x2 - x1) / d) * 7; return <line x1={mx - nx} y1={my - ny} x2={mx + nx} y2={my + ny} stroke={STROKE} strokeWidth={2} />; };
+    return (
+      <svg viewBox={`0 0 220 ${(B + 12).toFixed(0)}`} width={240} className={box} role="img" aria-label={`A five-sided house shape. The two bottom corners are right angles, the top angle is ${top} degrees, the two roof sides are equal, and the two angles where the roof meets the walls are marked with question marks.`}>
+        <polygon points={`${cx},${y0} ${R},${eave} ${R},${B} ${L},${B} ${L},${eave}`} fill="none" stroke={STROKE} strokeWidth={2.5} strokeLinejoin="round" />
+        {tick(L, eave, cx, y0)}{tick(cx, y0, R, eave)}
+        <polyline points={`${L + 14},${B} ${L + 14},${B - 14} ${L},${B - 14}`} fill="none" stroke={STROKE} strokeWidth={2} />
+        <polyline points={`${R - 14},${B} ${R - 14},${B - 14} ${R},${B - 14}`} fill="none" stroke={STROKE} strokeWidth={2} />
+        <text x={cx} y={y0 + 32} textAnchor="middle" fontSize={17} fill={STROKE}>{top}°</text>
+        <text x={L + 16} y={eave + 12} textAnchor="middle" fontSize={20} fontWeight={700} fill={STROKE}>?</text>
+        <text x={R - 16} y={eave + 12} textAnchor="middle" fontSize={20} fontWeight={700} fill={STROKE}>?</text>
+      </svg>
+    );
+  }
+  if (kind === "fan") {
+    const n = Math.max(5, Math.min(9, Number(arg) || 5)), r = 92, cx = 100, cy = 102;
+    const pt = (i: number) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+    return (
+      <svg viewBox="0 0 200 200" width={220} className={box} role="img" aria-label={`A regular ${nameOf(String(n))} with straight lines from its top corner cutting it into ${n - 2} triangles. The middle angle at the top corner is marked with a question mark.`}>
+        <polygon points={Array.from({ length: n }, (_, i) => pt(i).map((v) => v.toFixed(1)).join(",")).join(" ")} fill="none" stroke={STROKE} strokeWidth={2.5} strokeLinejoin="round" />
+        {Array.from({ length: n - 3 }, (_, i) => { const [x, y] = pt(i + 2); return <line key={i} x1={cx} y1={cy - r} x2={x} y2={y} stroke={STROKE} strokeWidth={2} />; })}
+        <text x={cx} y={cy - r + 48} textAnchor="middle" fontSize={20} fontWeight={700} fill={STROKE}>?</text>
       </svg>
     );
   }

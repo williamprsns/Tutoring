@@ -45,6 +45,7 @@ export const VISUAL_KINDS: { kind: string; label: string; fields: { key: string;
   { kind: "mean", label: "Total, then share (mean)", fields: [{ key: "numbers", label: "Numbers (comma separated)", kind: "list" }, { key: "total", label: "Or a total to share", kind: "number" }, { key: "count", label: "Shared between", kind: "number" }] },
   { kind: "sequence", label: "Sequence with its gaps", fields: [{ key: "terms", label: "Terms (comma separated)", kind: "list" }] },
   { kind: "triangletypes", label: "Types of triangle (notes card: names, equal sides and equal angles)", fields: [{ key: "angle", label: "Two-answer example: an isosceles angle (blank to hide)", kind: "number" }] },
+  { kind: "polyfan", label: "Polygon cut into triangles from one corner (angle total)", fields: [{ key: "n", label: "Number of sides (3 to 10)", kind: "number" }] },
   { kind: "dissolve", label: "Dissolving on a scale (mass stays the same)", fields: [{ key: "solute", label: "Grams of solid", kind: "number" }, { key: "water", label: "Grams of water", kind: "number" }, { key: "what", label: "Solid (salt, sugar…)", kind: "text" }] },
   { kind: "balloon", label: "Sealed reaction on a scale (balloon fills, mass stays the same)", fields: [{ key: "mass", label: "Starting mass (g)", kind: "number" }] },
   { kind: "lifecycle", label: "Life cycle circle", fields: [{ key: "animal", label: "Animal", kind: "text" }, { key: "stages", label: "Stages in order (comma separated)", kind: "list" }] },
@@ -271,6 +272,7 @@ function Body({ kind, p, r, onTool, tool, readOnly }: { kind: string; p: P; r: b
     case "ladder": return <PrimeLadder n={num(p.n, 60)} r={r} />;
     case "twotrees": return <TwoTrees n={num(p.n, 36)} r={r} />;
     case "border": return <Border L={num(p.L, 25)} W={num(p.W, 10)} p={num(p.p, 2)} r={r} />;
+    case "polyfan": return <PolyFan n={num(p.n, 7)} r={r} />;
     case "triangletypes": return <TriangleTypes angle={num(p.angle, 0)} r={r} />;
     case "bricks": return <Bricks a={num(p.a, 36)} b={num(p.b, 60)} />;
     case "hundred": {
@@ -783,6 +785,25 @@ function TriangleTypes({ angle, r }: { angle: number; r: boolean }) {
           <p>2. {fmt(base)}° is one of the equal pair: {fmt(base)}° + {fmt(base)}° = {fmt(2 * base)}°, so the odd one is <Blank show={r}>{other > 0 ? `${fmt(other)}°` : "impossible (over 180°)"}</Blank>.</p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Any polygon cut into triangles from one corner. The cuts and the sum only show on reveal, so he can predict first. */
+function PolyFan({ n: raw, r }: { n: number; r: boolean }) {
+  const n = Math.max(3, Math.min(10, Math.round(raw))), R = 92;
+  const pt = (i: number): Pt => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [100 + R * Math.cos(a), 100 + R * Math.sin(a)]; };
+  const pts = Array.from({ length: n }, (_, i) => pt(i)), fills = ["#e0f2fe", "#fef3c7", "#dcfce7"];
+  const j = (ps: Pt[]) => ps.map((q) => q.map((v) => v.toFixed(1)).join(",")).join(" ");
+  return (
+    <div>
+      <svg viewBox="0 0 200 200" className="mx-auto h-auto w-full max-w-[260px]" role="img" aria-label={r ? `A ${n}-sided polygon cut into ${n - 2} triangles from one corner` : `A ${n}-sided polygon with one corner marked`}>
+        {r && Array.from({ length: n - 2 }, (_, i) => <polygon key={i} points={j([pts[0], pts[i + 1], pts[i + 2]])} fill={fills[i % 3]} stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />)}
+        <polygon points={j(pts)} fill={r ? "none" : "#e0f2fe"} stroke="currentColor" strokeWidth={2.5} strokeLinejoin="round" />
+        <circle cx={pts[0][0]} cy={pts[0][1]} r={5} fill="#b91c1c" />
+      </svg>
+      <p className="mt-2 text-lg">{n} sides. Cut from the red corner: <Blank show={r}>{n - 2}</Blank> triangle{n === 3 ? "" : "s"}.</p>
+      <p className="text-lg">Angles: <Blank show={r}>{n - 2} × 180° = {fmt((n - 2) * 180)}°</Blank></p>
     </div>
   );
 }

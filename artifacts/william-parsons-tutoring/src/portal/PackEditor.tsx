@@ -12,6 +12,7 @@ type Version = { id: string; questions: Question[]; answers: Record<string, stri
 const ANSWER_HELP: Record<string, string> = {
   tree: "Primes smallest first, with × between them, e.g. 2 × 2 × 3",
   sort: "Group: item, item; Group: item (groups in the order shown, items A to Z)",
+  match: "Group: item, item; Group: item (groups in the order shown, items A to Z; an item can be in several groups)",
   order: "The steps in the right order, with → between them",
   boxes: "One number per box, separated by commas, e.g. 8, 6",
   fill: "prediction; word, word, word (in gap order)",
@@ -134,7 +135,7 @@ export function PackEditor({ studentId, assignmentId }: { studentId: string; ass
                 <input className={input} value={ans[q.id] ?? ""} onChange={(e) => setAnswer(q.id, e.target.value)} placeholder="Leave blank to mark it yourself" />
                 {kind && ANSWER_HELP[kind] && <span className="mt-1 block text-xs text-muted-foreground">{ANSWER_HELP[kind]}</span>}
               </label>
-              {(kind === "sort" || kind === "order" || kind === "fill") && <p className="mt-1 text-xs text-muted-foreground">To change the items he sorts or orders, ask Claude.</p>}
+              {(kind === "sort" || kind === "match" || kind === "order" || kind === "fill") && <p className="mt-1 text-xs text-muted-foreground">To change the items he sorts or orders, ask Claude.</p>}
               <fieldset className="mt-2"><legend className="text-sm">Hints (general first, nearly the answer last)</legend>
                 <div className="grid gap-2">
                   {[0, 1, 2].map((j) => (

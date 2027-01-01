@@ -129,6 +129,69 @@ function SortGroups({ groups, items, value, onChange, disabled }: { groups: stri
   );
 }
 
+/** Answer format for match: the same as sort, except an item may appear under several groups. */
+export const matchAnswer = (groups: string[], placed: Record<string, string[]>) =>
+  groups.map((g) => `${g}: ${[...(placed[g] ?? [])].sort((a, b) => a.localeCompare(b)).join(", ")}`).join("; ");
+
+/** Match: each group has a set number of slots, filled from a bank that never runs out. Tap a group then tap what
+ *  belongs in it, or drag it in. Tap a filled slot to empty it. */
+function MatchSlots({ groups, items, value, onChange, disabled }: { groups: { name: string; slots: number }[]; items: string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
+  const names = groups.map((g) => g.name);
+  const [active, setActive] = useState(names[0]);
+  const [msg, setMsg] = useState("");
+  const placed: Record<string, string[]> = Object.fromEntries(names.map((n) => [n, []]));
+  for (const seg of value.split(";")) {
+    const i = seg.indexOf(":"); if (i < 0) continue;
+    const g = seg.slice(0, i).trim();
+    if (placed[g]) placed[g] = seg.slice(i + 1).split(",").map((x) => x.trim()).filter((x, j, a) => items.includes(x) && a.indexOf(x) === j);
+  }
+  const total = groups.reduce((n, g) => n + g.slots, 0), used = names.reduce((n, g) => n + placed[g].length, 0);
+  function put(name: string, item: string) {
+    if (disabled || !items.includes(item)) return;
+    setActive(name);
+    const g = groups.find((x) => x.name === name)!;
+    if (placed[name].includes(item)) { setMsg(`${name} already has that one.`); return; }
+    if (placed[name].length >= g.slots) { setMsg(`${name} is full. Tap one in it to take it out first.`); return; }
+    setMsg(""); onChange(matchAnswer(names, { ...placed, [name]: [...placed[name], item] }));
+  }
+  function take(name: string, item: string) { setMsg(""); setActive(name); onChange(matchAnswer(names, { ...placed, [name]: placed[name].filter((x) => x !== item) })); }
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {groups.map((g) => {
+          const on = !disabled && active === g.name;
+          return (
+            <div key={g.name} role="group" aria-label={g.name} className={`rounded-lg border-2 p-2 ${on ? "border-primary bg-primary/10" : "border-border bg-card"}`}
+              onDragOver={(e) => { if (!disabled) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); put(g.name, e.dataTransfer.getData("text/plain")); }}>
+              <button type="button" disabled={disabled} aria-pressed={on} onClick={() => { setActive(g.name); setMsg(""); }} className="flex min-h-[44px] w-full items-center justify-between gap-1 text-left text-base font-semibold">
+                {g.name}<span className="text-sm font-normal tabular-nums text-muted-foreground">{placed[g.name].length}/{g.slots}</span>
+              </button>
+              <div className="space-y-1.5">
+                {Array.from({ length: g.slots }, (_, i) => {
+                  const x = placed[g.name][i];
+                  return x
+                    ? <button key={i} type="button" disabled={disabled} aria-label={`Take ${x} out of ${g.name}`} onClick={() => take(g.name, x)} className="block min-h-[44px] w-full rounded-md border border-primary bg-card px-2 py-1 text-left text-sm">{x}</button>
+                    : <button key={i} type="button" disabled={disabled} aria-label={`Empty slot in ${g.name}`} onClick={() => { setActive(g.name); setMsg(""); }} className="block min-h-[44px] w-full rounded-md border border-dashed border-muted-foreground/60" />;
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {!disabled && (
+        <div>
+          <p className="mb-1 text-sm text-muted-foreground">Filling in <span className="font-semibold text-foreground">{active}</span>. Tap a different triangle to switch. You can use a card more than once.</p>
+          <div className="flex flex-wrap gap-2">
+            {items.map((x) => <button key={x} type="button" draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", x)} className={chip(false)} onClick={() => put(active, x)}>{x}</button>)}
+          </div>
+          <p className="mt-2 min-h-[1.25rem] text-sm text-amber-800" role="status">{msg}</p>
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground">{used === total ? "Every slot is full." : `${total - used} slot${total - used === 1 ? "" : "s"} left.`}</p>
+    </div>
+  );
+}
+
 /** Two or more labelled number boxes, for questions with more than one answer. Joined in order: "58, 52". */
 function Boxes({ ask, value, onChange, disabled }: { ask: string[]; value: string; onChange: (v: string) => void; disabled: boolean }) {
   const vals = ask.map((_, i) => (value.split(",")[i] ?? "").trim());
@@ -154,6 +217,7 @@ export function WidgetInput({ widget, value, onChange, disabled = false, onWork,
   if (widget.kind === "fill") return <FillIn w={widget} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "order") return <OrderSteps items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "sort") return <SortGroups groups={widget.groups} items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
+  if (widget.kind === "match") return <MatchSlots groups={widget.groups} items={widget.items} value={value} onChange={onChange} disabled={disabled} />;
   if (widget.kind === "boxes") return <Boxes ask={widget.ask} value={value} onChange={onChange} disabled={disabled} />;
   // Trees side by side as working; the answer is the number he types underneath.
   return (
